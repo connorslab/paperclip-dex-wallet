@@ -1,5 +1,5 @@
 import {connect,defaults,read,readBlock,mapLimit} from '../browser-net/transport.mjs';
-import {origins} from '../browser-net/blocks.mjs';
+import {origins,btcFallback} from '../browser-net/blocks.mjs';
 import {decode,verify,proof,minimum} from '../browser-net/headers.mjs';
 import {check,hash,hex,integer,reverse,txHash,sha} from '../browser-net/bytes.mjs';
 import {blockTransactions,parseTransaction} from '../browser-net/transaction.mjs';
@@ -8,7 +8,7 @@ import {ltc,readiness as ltcReady} from '../browser-ltc/index.mjs';
 
 const lookup=async (coin,path,max)=>JSON.parse(await read(origins[coin]+'/'+path,undefined,max));
 const keyFor=async s=>reverse(await sha(s));
-const btcPeer='https://mempool.space/api/';
+const btcPeer=btcFallback+'/';
 async function currentTip(coin,tip){
   const bases=[origins[coin]+'/'];
   bases.push(coin==='BTC'?btcPeer:xbtPeer);

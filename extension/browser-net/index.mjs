@@ -1,5 +1,5 @@
 import {check,hash,integer,reverse,sha} from "./bytes.mjs";
-import {connect,defaults,mapLimit,read,retryAfter} from "./transport.mjs";
+import {connect,defaults,mapLimit,read,retryAfter,walletServer} from "./transport.mjs";
 import {verify,proof,minimum,rewardFloor,depth} from "./headers.mjs";
 import {parseTransaction} from "./transaction.mjs";
 import {validate} from "./broadcast.mjs";
@@ -120,11 +120,10 @@ async function wallet(msg) {
   if (op==="swap-history") check(keyScript(script) || (typeof script==="string" && /^0020[a-f0-9]{64}$/.test(script)));
   if (op==="previous") check(hash(txid) && integer(at,rewards?rewardFloor(coin):minimum[coin],0x7fffffff));
   const expected=submit ? await validate(msg) : null;
-  const net=await connect(coin,endpoint);
-  try {
+  return walletServer(coin,endpoint,async(net,broadcast,fallback)=>{
     if (op==="previous") check(at<=net.height-5);
     const chain=await verify(net,coin,op==="previous"?at:undefined);
-    if (op==="test") return {height:chain.height};
+    if (op==="test") return {height:chain.height,fallback};
     if (op==="previous") return await previous(net,chain,coin,txid,at,rewards,false);
     if (op==="used") {
       const used=await mapLimit(scripts,async s=>await net.used(await keyFor(s)) ? s : null);
@@ -132,11 +131,11 @@ async function wallet(msg) {
     }
     if (op==="swap-history") return {rows:await history(net,await keyFor(script),128)};
     if (submit) {
-      check(await net.broadcast(msg.raw)===expected);
+      check(await broadcast(msg.raw)===expected);
       return {txid:expected};
     }
     return await outputs(net,chain,msg,rewards);
-  } finally { net.close(); }
+  });
 }
 
 async function probe(msg) {

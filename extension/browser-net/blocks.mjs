@@ -1,7 +1,8 @@
 import {check, bytes, hash, little, reverse} from "./bytes.mjs";
 
+export const btcFallback = "https://mempool.emzy.de/api";
 export const origins = {
-  BTC: "https://mempool.emzy.de/api",
+  BTC: "https://mempool.space/api",
   LTC: "https://litecoinspace.org/api",
   XBT: "https://mempool.guide/api"
 };

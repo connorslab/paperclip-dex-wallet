@@ -41,7 +41,7 @@ async function init(){
     const mode=make('select');
     mode.id=coin+'-mode';
     mode.setAttribute('aria-label',coin+' connection');
-    const origin={BTC:'mempool.emzy.de',XBT:'mempool.guide',LTC:'litecoinspace.org'}[coin];
+    const origin={BTC:'mempool.space',XBT:'mempool.guide',LTC:'litecoinspace.org'}[coin];
     mode.add(new Option('Public server','default'));
     mode.add(new Option('Custom Electrum','custom'));
     if(servers[coin]==='rpc'){
@@ -83,7 +83,7 @@ async function init(){
             if(seconds>0)timer=setTimeout(tick,1000);
           };
           tick();
-        }else result.textContent=r.height?'Connected · Block '+r.height:'Could not verify this connection.';
+        }else result.textContent=r.height?(r.fallback?'Emzy fallback':'Connected')+' · Block '+r.height:'Could not verify this connection.';
       }catch{result.textContent='Could not verify this server. Check the address and try again.'}
       finally{button.disabled=false}
     };

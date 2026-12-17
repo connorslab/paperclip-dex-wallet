@@ -98,6 +98,38 @@ async () => {
       await rejects(()=>signTransfer(raw,plan("max"),new Map([[rows[0].txid,proofs.get(rows[0].txid)]])));
       await rejects(()=>planTransfer(coin,keys,{...snap,rows:[rows[0],rows[0]]},recipient,"max",0));
     }
+    stage="Bitcoin public server fallback";
+    const originalFetch=globalThis.fetch;
+    try{
+      const {defaults,walletServer}=await import("./browser-net/transport.mjs");
+      const {genesis}=await import("./browser-net/headers.mjs");
+      const id="00000000000000000001d82da6ecccf08e07afa383f9212b0e1b95cc72430c00";
+      const header="00c0cd2f5020e5d6a59cf5acc8ab25e86ded4c3528c5216205ca01000000000000000000"+
+        "317c696ea6df187e55b05be2146a5afffa3d3f7d9c23c8cec147d52d9f8b3e0ea6a6776a3d35021742202ecb";
+      let posts=0,secondary=0,limited=false;
+      globalThis.fetch=async(url,options)=>{
+        const {hostname,pathname}=new URL(url),path=pathname.slice(5);
+        const primary=hostname==="mempool.space";
+        check(primary||hostname==="mempool.emzy.de");
+        if(!primary)secondary++;
+        if(options?.method==="POST"){posts++;return new Response("",{status:503})}
+        if(path==="block-height/0")return new Response(genesis.BTC);
+        if(path==="block-height/961640")return new Response(id);
+        if(path==="block/"+id+"/header")return new Response(header);
+        if(path==="blocks")return Response.json([{height:961640,id}]);
+        if(path.endsWith("/utxo"))return primary&&limited?new Response("",{status:429}):Response.json([]);
+        throw Error("Unexpected read");
+      };
+      const run=fn=>walletServer("BTC",defaults.BTC,fn);
+      const read=async(net,send,fallback)=>{await net.unspent("00".repeat(32));return fallback};
+      check(await run(read)===false&&secondary===0);
+      await rejects(()=>run(()=>{throw Error("Unverified chain")}));
+      await rejects(()=>run((net,send)=>send("mock")));
+      check(posts===1&&secondary===0);
+      limited=true;
+      check(await run(read)===true&&secondary>0);
+      check(await run(read)===true&&posts===1);
+    }finally{globalThis.fetch=originalFetch}
     stage="compact input count";
     const walletScript=scripts.BTC[0][0].script;
     const many=Array.from({length:253},(_,vout)=>({vout,script:walletScript,txid:"11".repeat(32),amount:"5000",height:95}));

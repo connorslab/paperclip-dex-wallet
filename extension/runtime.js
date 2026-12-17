@@ -5730,8 +5730,9 @@ zoo`.split("\n"));
   }
 
   // browser-net/blocks.mjs
+  var btcFallback = "https://mempool.emzy.de/api";
   var origins = {
-    BTC: "https://mempool.emzy.de/api",
+    BTC: "https://mempool.space/api",
     LTC: "https://litecoinspace.org/api",
     XBT: "https://mempool.guide/api"
   };
@@ -5760,8 +5761,12 @@ zoo`.split("\n"));
     XBT: "pool.paperclip-xbt.xyz:50002:s"
   });
   var cooldowns = /* @__PURE__ */ new Map();
+  var remaining = (origin) => Math.max(0, Math.ceil(((cooldowns.get(origin) ?? 0) - Date.now()) / 1e3));
+  var Unavailable = class extends Error {
+  };
   function retryAfter(coin) {
-    return Math.max(0, Math.min(45, Math.ceil(((cooldowns.get(origins[coin]) ?? 0) - Date.now()) / 1e3)));
+    const primary2 = remaining(origins[coin]);
+    return coin === "BTC" ? Math.min(primary2, remaining(btcFallback)) : primary2;
   }
   async function read(url, body, limit2 = 9e5, timeout = 12e3) {
     const raw = await download(url, body, limit2, timeout);
@@ -5783,9 +5788,10 @@ zoo`.split("\n"));
         ...body === void 0 ? {} : { method: "POST", body, headers: { "Content-Type": "text/plain" } }
       });
       if (response.status === 429) {
-        const base = Object.values(origins).find((origin) => url.startsWith(origin + "/"));
+        const base = [...Object.values(origins), btcFallback].find((origin) => url.startsWith(origin + "/"));
         if (base) cooldowns.set(base, Date.now() + 45e3);
       }
+      if (response.status === 429 || response.status === 408 || response.status >= 500) throw new Unavailable();
       check(response.ok && Number(response.headers.get("Content-Length")) <= limit2);
       const reader = response.body.getReader(), chunks = [];
       let size = 0;
@@ -5831,10 +5837,20 @@ zoo`.split("\n"));
     check(integer(status.block_height, 1, 2147483647) && hash(status.block_hash));
     return status.block_height;
   }
-  async function esplora(coin) {
-    check(!retryAfter(coin));
-    const base = origins[coin] + "/";
-    const get = (path2) => read(base + path2);
+  async function esplora(coin, origin = origins[coin]) {
+    if (remaining(origin)) throw new Unavailable();
+    const base = origin + "/";
+    const get = async (path2, limit2) => {
+      try {
+        return await read(base + path2, void 0, limit2, coin === "BTC" ? 25e3 : 12e3);
+      } catch (e) {
+        if (coin === "BTC" && (e instanceof TypeError || e.name === "AbortError" || e instanceof Unavailable)) {
+          cooldowns.set(origin, Date.now() + 45e3);
+          throw new Unavailable();
+        }
+        throw e;
+      }
+    };
     const json3 = async (path2) => JSON.parse(await get(path2));
     const idAt = async (h) => {
       check(integer(h, 0, 2147483647));
@@ -5933,7 +5949,7 @@ zoo`.split("\n"));
       proof: (id) => json3(tx(id) + "/merkle-proof"),
       // Settlement can inspect whole blocks including large transactions.
       // Wallet "previous" retains its smaller native message bound.
-      raw: (id) => read(base + tx(id) + "/hex", void 0, 8e6),
+      raw: (id) => get(tx(id) + "/hex", 8e6),
       broadcast: (raw) => read(base + "tx", raw, 4096),
       async rate() {
         if (coin === "BTC") {
@@ -5955,6 +5971,26 @@ zoo`.split("\n"));
     const url = new URL(endpoint);
     check(!url.hostname.includes("..") && !url.port.startsWith("0"));
     return url.href;
+  }
+  async function walletServer(coin, endpoint, operation) {
+    let attempted = false;
+    async function run2(fallback) {
+      const net = await (fallback ? esplora(coin, btcFallback) : connect(coin, endpoint));
+      try {
+        return await operation(net, (raw) => {
+          attempted = true;
+          return net.broadcast(raw);
+        }, fallback);
+      } finally {
+        net.close();
+      }
+    }
+    try {
+      return await run2(false);
+    } catch (e) {
+      if (attempted || coin !== "BTC" || endpoint !== defaults.BTC || !(e instanceof Unavailable)) throw e;
+      return run2(true);
+    }
   }
   async function electrum(coin, endpoint) {
     const ws = new WebSocket(wsURL(endpoint));
@@ -6417,11 +6453,10 @@ zoo`.split("\n"));
     if (op === "swap-history") check(keyScript(script) || typeof script === "string" && /^0020[a-f0-9]{64}$/.test(script));
     if (op === "previous") check(hash(txid) && integer(at, rewards ? rewardFloor(coin) : minimum[coin], 2147483647));
     const expected = submit ? await validate(msg) : null;
-    const net = await connect(coin, endpoint);
-    try {
+    return walletServer(coin, endpoint, async (net, broadcast, fallback) => {
       if (op === "previous") check(at <= net.height - 5);
       const chain = await verify(net, coin, op === "previous" ? at : void 0);
-      if (op === "test") return { height: chain.height };
+      if (op === "test") return { height: chain.height, fallback };
       if (op === "previous") return await previous(net, chain, coin, txid, at, rewards, false);
       if (op === "used") {
         const used = await mapLimit(scripts, async (s) => await net.used(await keyFor(s)) ? s : null);
@@ -6429,13 +6464,11 @@ zoo`.split("\n"));
       }
       if (op === "swap-history") return { rows: await history(net, await keyFor(script), 128) };
       if (submit) {
-        check(await net.broadcast(msg.raw) === expected);
+        check(await broadcast(msg.raw) === expected);
         return { txid: expected };
       }
       return await outputs(net, chain, msg, rewards);
-    } finally {
-      net.close();
-    }
+    });
   }
   async function probe(msg) {
     const { coin, endpoint, scripts, inclusion: inclusion2, watch } = msg;
@@ -11444,7 +11477,7 @@ zoo`.split("\n"));
   // browser-core/witness.mjs
   var lookup = async (coin, path, max) => JSON.parse(await read(origins[coin] + "/" + path, void 0, max));
   var keyFor2 = async (s) => reverse(await sha(s));
-  var btcPeer = "https://mempool.space/api/";
+  var btcPeer = btcFallback + "/";
   async function currentTip(coin, tip) {
     const bases = [origins[coin] + "/"];
     bases.push(coin === "BTC" ? btcPeer : xbtPeer);

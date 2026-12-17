@@ -1,6 +1,6 @@
 import {bytes, check, hash, integer, reverse} from "./bytes.mjs";
 import {decode, genesis, fork} from "./headers.mjs";
-import {origins, wire} from "./blocks.mjs";
+import {origins, wire, btcFallback} from "./blocks.mjs";
 
 export const defaults = Object.freeze({
   BTC:"bitcoin.stackwallet.com:50002:s",
@@ -8,10 +8,13 @@ export const defaults = Object.freeze({
   XBT:"pool.paperclip-xbt.xyz:50002:s"
 });
 
-// Honor the existing wallet cooldown response without ever replaying a request.
+// Isolate provider cooldowns. Only unavailable reads can switch providers.
 const cooldowns=new Map();
+const remaining=origin=>Math.max(0,Math.ceil(((cooldowns.get(origin)??0)-Date.now())/1000));
+class Unavailable extends Error {}
 export function retryAfter(coin) {
-  return Math.max(0,Math.min(45,Math.ceil(((cooldowns.get(origins[coin])??0)-Date.now())/1000)));
+  const primary=remaining(origins[coin]);
+  return coin==="BTC"?Math.min(primary,remaining(btcFallback)):primary;
 }
 
 export async function read(url, body, limit=900000, timeout=12000) {
@@ -31,9 +34,10 @@ async function download(url,body,limit,timeout) {
       referrerPolicy:"no-referrer",signal:controller.signal,
       ...(body===undefined ? {} : {method:"POST",body,headers:{"Content-Type":"text/plain"}})});
     if (response.status===429) {
-      const base=Object.values(origins).find(origin=>url.startsWith(origin+"/"));
+      const base=[...Object.values(origins),btcFallback].find(origin=>url.startsWith(origin+"/"));
       if (base) cooldowns.set(base,Date.now()+45000);
     }
+    if (response.status===429||response.status===408||response.status>=500) throw new Unavailable();
     check(response.ok && Number(response.headers.get("Content-Length"))<=limit);
     const reader=response.body.getReader(), chunks=[];
     let size=0;
@@ -74,10 +78,19 @@ function statusHeight(status) {
   check(integer(status.block_height,1,0x7fffffff) && hash(status.block_hash));
   return status.block_height;
 }
-async function esplora(coin) {
-  check(!retryAfter(coin));
-  const base=origins[coin]+"/";
-  const get=path=>read(base+path);
+async function esplora(coin,origin=origins[coin]) {
+  if(remaining(origin))throw new Unavailable();
+  const base=origin+"/";
+  const get=async (path,limit)=>{
+    try{return await read(base+path,undefined,limit,coin==="BTC"?25000:12000)}
+    catch(e){
+      if(coin==="BTC"&&(e instanceof TypeError||e.name==="AbortError"||e instanceof Unavailable)){
+        cooldowns.set(origin,Date.now()+45000);
+        throw new Unavailable();
+      }
+      throw e;
+    }
+  };
   const json=async path=>JSON.parse(await get(path));
   const idAt=async h=>{
     check(integer(h,0,0x7fffffff));
@@ -172,7 +185,7 @@ async function esplora(coin) {
     proof:id=>json(tx(id)+"/merkle-proof"),
     // Settlement can inspect whole blocks including large transactions.
     // Wallet "previous" retains its smaller native message bound.
-    raw:id=>read(base+tx(id)+"/hex",undefined,8000000),
+    raw:id=>get(tx(id)+"/hex",8000000),
     broadcast:raw=>read(base+"tx",raw,4096),
     async rate() {
       if (coin==="BTC") {
@@ -195,6 +208,26 @@ function wsURL(endpoint) {
   const url=new URL(endpoint);
   check(!url.hostname.includes("..") && !url.port.startsWith("0"));
   return url.href;
+}
+
+// Redo the whole read against a single verified tip. Custom endpoints and
+// two-source swap witnesses never participate. Invoking broadcast is final.
+export async function walletServer(coin,endpoint,operation) {
+  let attempted=false;
+  async function run(fallback){
+    const net=await (fallback?esplora(coin,btcFallback):connect(coin,endpoint));
+    try{
+      return await operation(net,raw=>{
+        attempted=true;
+        return net.broadcast(raw);
+      },fallback);
+    }finally{net.close()}
+  }
+  try{return await run(false)}
+  catch(e){
+    if(attempted||coin!=="BTC"||endpoint!==defaults.BTC||!(e instanceof Unavailable))throw e;
+    return run(true);
+  }
 }
 
 // One socket for the lifetime of a request. No reconnects, provider switching

@@ -25,12 +25,12 @@ Send max deducts the network fee before displaying the recipient amount for appr
 
 ## Connections and privacy
 
-The public defaults use HTTPS. The extension checks block data locally and uses additional sources during settlement. Read the services below before enabling automatic refresh.
+The public defaults use HTTPS. BTC starts with mempool.space. If a read times out or the service is unavailable or rate-limited, the wallet can repeat the check on mempool.emzy.de. Both providers may see your script hashes and IP. Custom servers stay pinned. The wallet never retries a broadcast automatically on another server. The extension checks block data locally and uses additional sources during settlement. Read the services below before enabling automatic refresh.
 
 | Activity | Network services |
 | --- | --- |
-| BTC, XBT and LTC default wallet queries | mempool.emzy.de, mempool.guide and litecoinspace.org respectively |
-| Additional settlement checks | mempool.space, mempool.kilombino.com and api.blockcypher.com |
+| BTC, XBT and LTC default wallet queries | mempool.space, mempool.guide and litecoinspace.org respectively |
+| Additional settlement checks | mempool.emzy.de, mempool.kilombino.com and api.blockcypher.com |
 | Monero | us.node.monero.one and node.sethforprivacy.com. If a witness is unavailable, the two-source check can restart using xmr.marritt.ca as a replacement. Choose Public RPC with fallback for swaps. |
 | Ethereum and Arc | ethereum-rpc.publicnode.com, ethereum-rpc.polkachu.com, rpc.mainnet.arc.io and arc.drpc.org |
 | Prices | xbt.live and api.coingecko.com |
