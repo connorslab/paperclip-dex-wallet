@@ -27,6 +27,8 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: tools/monero
       - run: node tools/monero/build.cjs
+      - run: node tools/build-workers.cjs
+      - run: git diff --exit-code --stat -- extension/runtime.js extension/watch.js
       - run: git diff --exit-code --stat -- extension/browser-xmr/
       - run: node --test tests/operator-compat.test.mjs
       - run: python package.py

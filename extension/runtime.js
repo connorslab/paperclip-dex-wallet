@@ -10508,8 +10508,7 @@ zoo`.split("\n"));
   var backupLimit = 16 * 1024 * 1024;
 
   // peer.mjs
-  var coins2 = { 2: "BTC", 22: "XBT" };
-  var directCoins = { ...coins2, 3: "LTC" };
+  var directCoins = { 2: "BTC", 22: "XBT", 3: "LTC" };
   var reviewCoins = { ...directCoins, 6: "XMR", 19: "ETH", 21: "USDC" };
   var maximum = 10000000n * 100000000n;
   function requireThat(ok, why) {
@@ -16019,13 +16018,13 @@ zoo`.split("\n"));
     return offscreen(m, progress, signal);
   }
   async function readiness2({ pay, get }) {
-    const coins3 = /* @__PURE__ */ new Set([pay, get]);
+    const coins2 = /* @__PURE__ */ new Set([pay, get]);
     let reason = "backup";
     try {
-      check7(coins3.size === 2 && [...coins3].every((c) => ["BTC", "LTC", "XBT", "ETH", "USDC", "XMR"].includes(c)));
-      check7(!(coins3.has("ETH") && coins3.has("USDC")));
+      check7(coins2.size === 2 && [...coins2].every((c) => ["BTC", "LTC", "XBT", "ETH", "USDC", "XMR"].includes(c)));
+      check7(!(coins2.has("ETH") && coins2.has("USDC")));
       await checkStorage();
-      if (coins3.has("XMR")) {
+      if (coins2.has("XMR")) {
         reason = "xmr";
         const { xmrConfig, xmrAccount } = await api.storage.local.get(["xmrConfig", "xmrAccount"]);
         const server = xmrConfig?.mode ?? (xmrAccount ? "linked" : "default");
@@ -16035,10 +16034,10 @@ zoo`.split("\n"));
       }
       reason = "nodes";
       for (const [asset, type, chain] of [["ETH", "eth-read", 1], ["USDC", "arc-read", 5042]]) {
-        if (coins3.has(asset)) await gasMarket(chain, [0, 1].map((source) => async (method, ...params) => (await evm({ type, source, method, params })).result));
+        if (coins2.has(asset)) await gasMarket(chain, [0, 1].map((source) => async (method, ...params) => (await evm({ type, source, method, params })).result));
       }
-      if (coins3.has("XBT") || coins3.has("BTC")) await witness2({ type: "tips" });
-      if (coins3.has("LTC")) check7(await witness2({ type: "ltc-ready" }) === true);
+      if (coins2.has("XBT") || coins2.has("BTC")) await witness2({ type: "tips" });
+      if (coins2.has("LTC")) check7(await witness2({ type: "ltc-ready" }) === true);
       return { ready: true };
     } catch {
       return { ready: false, reason };
