@@ -26,7 +26,7 @@ export function cacheFor(account,password){
   }
   return {
     async restore(w,m){
-      let keysData,cacheData;
+      let keysData,cacheData,restored;
       try{
         const record=await store(account);
         if(!record)return w;
@@ -34,10 +34,17 @@ export function cacheFor(account,password){
         cacheData=new Uint8Array(raw);
         const [keys,empty]=await w.getData();
         keysData=keys; empty.fill(0);
-        const restored=await m.openWalletFull({networkType:"mainnet",password,keysData,cacheData,proxyToWorker:false});
+        restored=await m.openWalletFull({networkType:"mainnet",password,keysData,cacheData,proxyToWorker:false});
+        const height=await restored.getHeight();
+        if(!Number.isSafeInteger(height)||height<0||height>=1e7||
+           await restored.getPrimaryAddress()!==await w.getPrimaryAddress()||
+           await restored.isViewOnly()!==await w.isViewOnly())throw Error("Invalid scan checkpoint");
         await w.close(false);
         return restored;
-      }catch{return w}
+      }catch{
+        try{await restored?.close(false)}catch{/* Discard an unusable checkpoint. */}
+        return w;
+      }
       finally{keysData?.fill(0);cacheData?.fill(0)}
     },
     async save(w){

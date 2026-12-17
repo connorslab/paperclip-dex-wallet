@@ -4,13 +4,36 @@ import {check, servers, tip, transport, RESTORE} from "./network.mjs";
 export {DAEMONS} from "./network.mjs";
 
 const key=v=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v);
+// Account zero includes the primary at index zero. Receive slots start at one.
+const GAP=100,MAX_INDEX=50000;
+function windowEnd(rows){
+  check(rows.length>0&&rows.length<=MAX_INDEX+1);
+  let highest=0;
+  for(const [i,row] of rows.entries()){
+    check(row.getIndex()===i&&row.getAccountIndex()===0);
+    if(row.getIsUsed())highest=i;
+  }
+  return Math.max(rows.length-1,Math.min(MAX_INDEX,highest+GAP));
+}
+async function prepareWindow(w,keys,through){
+  const count=keys.count??GAP;
+  check(count===20||count===GAP);
+  const rows=await w.getSubaddresses(0);
+  through=Math.max(through,windowEnd(rows));
+  for(let i=rows.length;i<=through;i++){
+    const row=await w.createSubaddress(0);
+    check(row.getIndex()===i&&row.getAccountIndex()===0);
+  }
+  check(await w.getAddress(0,1)===keys.first&&await w.getAddress(0,count)===keys.last);
+  return through;
+}
 export async function create(keys,restoreHeight=RESTORE){
   check(/^4[1-9A-HJ-NP-Za-km-z]{94}$/.test(keys.primary)&&key(keys.view)&&
     (keys.spend===undefined||key(keys.spend))&&key(keys.password)&&
     Number.isSafeInteger(restoreHeight)&&restoreHeight>=0&&restoreHeight<1e7);
   const w=await monero.createWalletFull({networkType:"mainnet",proxyToWorker:false,
     primaryAddress:keys.primary,privateViewKey:keys.view,privateSpendKey:keys.spend,
-    password:keys.password,restoreHeight,accountLookahead:1,subaddressLookahead:101});
+    password:keys.password,restoreHeight,accountLookahead:1,subaddressLookahead:GAP+1});
   try{
     check(await w.getPrimaryAddress()===keys.primary&&await w.isViewOnly()===(keys.spend===undefined));
     return w;
@@ -29,17 +52,6 @@ export async function withWallet(keys,{server="default",restoreHeight=RESTORE,on
       const target=await tip(uri);
       check(restoreHeight<target);
       onProgress({progress:"open",target});
-      w=await create(keys,restoreHeight);
-      if(cache)w=await cache.restore(w,monero);
-      check(await w.getPrimaryAddress()===keys.primary);
-      if(keys.first!==undefined){
-        check([20,100].includes(keys.count??100));
-        const count=keys.count??100;
-        let subs=await w.getSubaddresses(0);
-        for(let i=subs.length;i<=count;i++)await w.createSubaddress(0);
-        check(await w.getAddress(0,1)===keys.first&&await w.getAddress(0,count)===keys.last);
-      }
-      await w.setDaemonConnection(uri,false);
       const listener=new monero.MoneroWalletListener();
       let last=0;
       listener.onSyncProgress=async height=>{
@@ -47,12 +59,32 @@ export async function withWallet(keys,{server="default",restoreHeight=RESTORE,on
           last=Date.now();onProgress({progress:"scan",start:height,target});
         }
       };
-      onProgress({progress:"scan",start:Math.max(await w.getHeight(),restoreHeight),target});
-      await w.sync(listener);
+      let through=keys.first===undefined?0:GAP;
+      for(;;){
+        w=await create(keys,restoreHeight);
+        if(cache)w=await cache.restore(w,monero);
+        check(await w.getPrimaryAddress()===keys.primary);
+        if(through)through=await prepareWindow(w,keys,through);
+        await w.setDaemonConnection(uri,false);
+        const start=Math.max(await w.getHeight(),restoreHeight);
+        check(Number.isSafeInteger(start));
+        onProgress({progress:"scan",start,target});
+        await w.sync(listener,start);
+        const height=await w.getHeight();
+        check(Number.isSafeInteger(height)&&height>=target&&await w.isSynced()&&
+          Math.abs(height-await w.getDaemonHeight())<=2);
+        if(!through)break;
+        const rows=await w.getSubaddresses(0),next=windowEnd(rows);
+        check(rows.length>through);
+        if(next===through)break;
+        // Newly visible payments can precede the payment that exposed them.
+        // Reopen the pre-scan checkpoint and replay only the unsaved blocks.
+        // Never clear an established wallet's outgoing or pending history.
+        through=next;
+        await w.close(false);
+        w=undefined;
+      }
       onProgress({progress:"verify",target});
-      const height=await w.getHeight();
-      check(Number.isSafeInteger(height)&&height>=target&&await w.isSynced()&&
-        Math.abs(height-await w.getDaemonHeight())<=2);
       if(cache)await cache.save(w);
       const relay=w.relayTx.bind(w);
       w.relayTx=async tx=>{

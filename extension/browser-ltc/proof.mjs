@@ -30,15 +30,28 @@ export async function inclusion(txid,branch,pos,root){
 // Build a second branch from the independent provider's complete block order.
 // Duplicate only an unpaired right edge. Never accept a truncated page.
 export async function branchFor(ids,txid,pos,root){
-  check(integer(pos,1,ids.length-1)&&ids[pos]===txid&&ids.every(hash)&&new Set(ids).size===ids.length);
-  const branch=[];
+  return (await verifiedOrder(ids,root))(txid,pos);
+}
+
+// Only publish an accessor after verifying the complete ordered Merkle tree.
+// Each lookup returns its own array so callers cannot alter cached evidence.
+export async function verifiedOrder(ids,root){
+  check(Array.isArray(ids)&&integer(ids.length,2,20000)&&ids.every(hash)&&new Set(ids).size===ids.length);
+  ids=ids.slice();
+  const levels=[];
   while(ids.length>1){
-    branch.push(ids[pos^1]??ids[pos]);
+    levels.push(ids);
     const row=ids;
     ids=await mapLimit(Array.from({length:Math.ceil(row.length/2)},(_,i)=>i*2),
       i=>pair(row[i],row[i+1]??row[i]),32);
-    pos>>>=1;
   }
   check(ids[0]===root);
-  return branch;
+  return (txid,pos)=>{
+    check(integer(pos,1,levels[0].length-1)&&levels[0][pos]===txid);
+    return levels.map(row=>{
+      const sibling=row[pos^1]??row[pos];
+      pos>>>=1;
+      return sibling;
+    });
+  };
 }

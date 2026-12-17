@@ -1,11 +1,11 @@
 // Read-only Litecoin settlement sidecar. No URLs, wallet scripts or transaction
 // bytes are accepted from callers. Both witnesses must independently agree.
 import {check,hash,integer,reverse,sha} from "../browser-net/bytes.mjs";
-import {origins} from "../browser-net/blocks.mjs";
-import {genesis} from "../browser-net/headers.mjs";
-import {connect,defaults,read} from "../browser-net/transport.mjs";
+import {origins,wire} from "../browser-net/blocks.mjs";
+import {genesis,decode} from "../browser-net/headers.mjs";
+import {connect,defaults,read,retryAfter} from "../browser-net/transport.mjs";
 import {START,END,verifyHeaders} from "./headers.mjs";
-import {branchFor,inclusion,transaction} from "./proof.mjs";
+import {verifiedOrder,inclusion,transaction} from "./proof.mjs";
 
 const SPACE="https://litecoinspace.org/api", CYPHER="https://api.blockcypher.com/v1/ltc/main";
 const active=new Map();
@@ -18,18 +18,97 @@ function shared(key,fn){
 }
 const json=url=>shared(url,async()=>JSON.parse(await read(url,undefined,1600000)));
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-let nextRead=0;
+const throttleKey="paperclipLtcBlockCypher";
+const session=(globalThis.browser??globalThis.chrome)?.storage?.session;
+let queue=Promise.resolve(), nextRead=0, cooldown=0;
+async function loadThrottle(){
+  if(session){
+    const row=(await session.get(throttleKey))[throttleKey];
+    if(row){
+      if(Number.isFinite(row.cooldown))cooldown=Math.max(cooldown,row.cooldown);
+      if(Number.isFinite(row.nextRead))nextRead=Math.max(nextRead,row.nextRead);
+    }
+  }
+  check(Date.now()>=cooldown);
+}
+async function saveThrottle(){
+  if(session)await session.set({[throttleKey]:{cooldown,nextRead}});
+}
+function pause(value){
+  const now=Date.now();
+  const retry=/^\d+$/.test(value??"")?now+Number(value)*1000:Date.parse(value);
+  // No retry timer. A new user observation can proceed after the pause.
+  cooldown=Math.max(cooldown,now+60000,Number.isFinite(retry)?retry:0);
+}
+
+// Read the response status here because the generic bounded reader hides
+// Retry-After. Never follow redirects, forward credentials or retry a request.
+async function cypherRead(url,until){
+  await loadThrottle();
+  const wait=nextRead-Date.now();
+  check(performance.now()+Math.max(0,wait)<until);
+  if(wait>0)await sleep(wait);
+  check(performance.now()<until&&Date.now()>=cooldown);
+  nextRead=Date.now()+370;
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),Math.min(12000,until-performance.now()));
+  try{
+    const res=await fetch(url,{credentials:"omit",redirect:"error",cache:"no-store",
+      referrerPolicy:"no-referrer",signal:controller.signal});
+    if(res.status===429)pause(res.headers.get("Retry-After"));
+    check(res.ok&&Number(res.headers.get("Content-Length"))<=1600000);
+    const reader=res.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});
+    let size=0,text="";
+    for(;;){
+      const {done,value}=await reader.read();
+      if(done)break;
+      size+=value.length;
+      check(size<=1600000);
+      text+=decoder.decode(value,{stream:true});
+    }
+    return JSON.parse(text+decoder.decode());
+  }finally{
+    clearTimeout(timer);
+    controller.abort();
+    await saveThrottle();
+  }
+}
 function cypher(path,until){
   const url=CYPHER+path;
-  return shared(url,async()=>{
-    const slot=Math.max(nextRead,performance.now());
-    check(slot<until);
-    nextRead=slot+370;
-    const wait=slot-performance.now();
-    if(wait>0)await sleep(wait);
-    check(performance.now()<until);
-    return JSON.parse(await read(url,undefined,1600000));
+  return shared(url,()=>{
+    // Serialize actual dispatch, not just planned slots. A 429 from an
+    // earlier read must stop even callers that were already waiting.
+    const run=()=>cypherRead(url,until);
+    const task=queue.then(()=>globalThis.navigator?.locks&&session?
+      navigator.locks.request(throttleKey,run):run());
+    queue=task.catch(()=>{});
+    return task;
   });
+}
+
+let cypherGenesis=false,space;
+async function checkGenesis(until){
+  if(cypherGenesis)return;
+  const base=await cypher("/blocks/0?limit=1",until);
+  check(base.height===0&&base.hash===genesis.LTC);
+  cypherGenesis=true;
+}
+async function spaceNet(){
+  // connect's batch reader is bound to its initial header page. Reuse it
+  // only when a newly decoded, fresh header still identifies that exact tip.
+  const prior=space;
+  if(prior){
+    check(!retryAfter("LTC"));
+    const latest=await json(SPACE+"/blocks");
+    check(Array.isArray(latest)&&integer(latest.length,1,10));
+    const {height,id}=latest[0];
+    const block=await decode("LTC",height,wire(latest[0],"LTC"));
+    check(block.digest===id&&Math.abs(Date.now()/1000-block.time)<7200);
+    if(height===prior.height&&id===prior.tip)return prior;
+  }
+  const net=await connect("LTC",defaults.LTC);
+  space=net;
+  return net;
 }
 
 function sats(n){
@@ -38,13 +117,17 @@ function sats(n){
 }
 async function open(until,display){
   check(origins.LTC===SPACE);
-  const [net,base,head]=await Promise.all([
-    connect("LTC",defaults.LTC),cypher("/blocks/0?limit=1",until),cypher("",until)
+  await loadThrottle();
+  const [net,head]=await Promise.all([
+    shared("space",spaceNet),shared("cypher-head",async()=>{
+      await checkGenesis(until);
+      return cypher("",until);
+    })
   ]);
-  check(base.height===0&&base.hash===genesis.LTC&&head.name==="LTC.main"&&
+  check(head.name==="LTC.main"&&
     integer(net.height,START,END)&&head.height===net.height&&head.hash===net.tip);
   const finish=async()=>{
-    const [tip,other]=await Promise.all([read(SPACE+"/blocks/tip/hash"),cypher("",until)]);
+    const [tip,other]=await Promise.all([shared("space-tip",()=>read(SPACE+"/blocks/tip/hash")),cypher("",until)]);
     check(tip===net.tip&&other.name==="LTC.main"&&other.hash===tip&&other.height===net.height);
   };
   if(display)return {net,finish};
@@ -55,7 +138,19 @@ async function open(until,display){
   return {net,floor,rate,finish};
 }
 
+const orders=new Map();
 async function secondBranch(block,at,txid,pos,until){
+  const key="order:"+at+":"+block.digest+":"+block.root;
+  const order=orders.get(key)??await shared(key,async()=>{
+    const verified=await fetchOrder(block,at,until);
+    if(orders.size>=4)orders.delete(orders.keys().next().value);
+    orders.set(key,verified);
+    return verified;
+  });
+  return order(txid,pos);
+}
+
+async function fetchOrder(block,at,until){
   const ids=[];
   let count;
   do{
@@ -66,7 +161,7 @@ async function secondBranch(block,at,txid,pos,until){
     count=b.n_tx;
     ids.push(...b.txids);
   }while(ids.length<count);
-  return branchFor(ids,txid,pos,block.root);
+  return verifiedOrder(ids,block.root);
 }
 
 async function availability(net,chain,m,at,output,other){

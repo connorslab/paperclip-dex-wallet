@@ -1,4 +1,4 @@
-# Paperclip DEX Wallet · Browser preview 0.8.38
+# Paperclip DEX Wallet · Browser preview 0.8.39
 
 **For testing in a fresh, empty browser profile only. This build can sign and broadcast on mainnet. Do not import an existing wallet, deposit funds or use it to manage an active swap.** The invite-only [Paperclip DEX](https://dex.paperclip-xbt.xyz/) uses BasicSwap-compatible orders advertised over Nostr.
 
@@ -6,7 +6,7 @@ The wallet runs in the browser. Key derivation, transaction construction, signin
 
 ## Setup
 
-Download the browser ZIP and SHA256SUMS from the [browser preview](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.38-preview.1). Compare the SHA-256 digest for your file before loading it.
+Download the browser ZIP and SHA256SUMS from the [browser preview](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.39-preview.1). Compare the SHA-256 digest for your file before loading it.
 
 - **Chromium-based desktop browsers** · Extract paperclip-dex-wallet-chromium.zip to a permanent folder. Open the browser's Extensions manager, enable developer mode, select Load unpacked and choose the folder containing manifest.json. Use a new profile. The Chromium extension ID matches the older desktop build.
 - **Firefox desktop** · In a new test profile, open about:debugging, choose This Firefox, then Load Temporary Add-on and select paperclip-dex-wallet-firefox.zip. This build is unsigned. [Mozilla signing](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/) is required for normal installation. Temporary installations can disappear on restart.
@@ -36,7 +36,24 @@ Keep the browser open and the wallet unlocked during monitoring. Browser shutdow
 
 ## Test scope
 
-Wallet creation, restore, address rotation, background Monero scans and connection to the invite-only DEX were tested in disposable profiles. Monero send, subaddress receive, funding, lock detection and sweep were exercised on an isolated regression chain using the browser wallet engine. The test changed network configuration for the isolated chain. It did not execute a funded cross-chain mainnet swap. Provider outages, throttling or disagreement can block settlement, including Litecoin checks. Independent review and testing on additional operating systems remain outstanding.
+Wallet creation, restore, address rotation, background Monero scans and connection to the invite-only DEX were tested in disposable profiles. Monero send, subaddress receive, funding, lock detection and sweep were exercised on an isolated regression chain using the browser wallet engine. The test changed network configuration for the isolated chain. It did not execute a funded cross-chain mainnet swap. Provider outages, throttling or disagreement can block settlement, including Litecoin checks. Independent review remains outstanding.
+
+### Reproduce the offline checks
+
+The [browser workflow](https://github.com/connorslab/paperclip-dex-wallet/actions/workflows/browsers.yml?query=branch%3Abrowser-preview-038) tests disposable profiles on Windows, macOS and Ubuntu. The browser checks exercise the packaged screens, vault restore, Monero signing and view-only wallets, subaddress derivation, encrypted cache restore and BasicSwap proofs. Firefox first installs the original ZIP, then uses a temporary copy with a test launcher. No test scripts ship in the ZIPs.
+
+With Node 24, Python 3.12 and Firefox installed, use an isolated Python environment and run these commands from the checkout.
+
+```sh
+python -m pip install playwright==1.56.0 selenium==4.36.0
+python -m playwright install chromium
+python package.py
+python tests/browsers.py chromium
+python tests/browsers.py firefox
+node --test tests/operator-compat.test.mjs
+```
+
+The operator tests use synthetic peers for both directions of XMR swaps with XBT, BTC, LTC, ETH and Arc USDC. They cover recovery after a restart, an expired bid, duplicate receipts and a lost relay response. They do not establish interoperability with a live counterparty.
 
 ## Packaging
 

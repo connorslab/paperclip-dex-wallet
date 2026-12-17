@@ -50,6 +50,11 @@ export async function verifyHeaders(net,at,now=Math.floor(Date.now()/1000)){
   async function append(start,list){
     for(let i=0;i<list.length;i+=32){
       const group=list.slice(i,i+32);
+      const known=group.map((raw,j)=>cache.get(start+i+j));
+      if(known.every((b,j)=>b&&b.raw===group[j])){
+        blocks.push(...known);
+        continue;
+      }
       blocks.push(...await Promise.all(group.map((s,j)=>checked(start+i+j,s))));
       if(i+32<list.length)await new Promise(resolve=>setTimeout(resolve,0));
     }

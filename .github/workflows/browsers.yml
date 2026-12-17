@@ -21,6 +21,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install playwright==1.56.0 selenium==4.36.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test tests/operator-compat.test.mjs
       - run: python package.py
       - run: python -m playwright install chromium
       - run: python tests/browsers.py chromium

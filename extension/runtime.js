@@ -11063,6 +11063,11 @@ zoo`.split("\n"));
     async function append(start, list2) {
       for (let i = 0; i < list2.length; i += 32) {
         const group = list2.slice(i, i + 32);
+        const known = group.map((raw, j) => cache2.get(start + i + j));
+        if (known.every((b, j) => b && b.raw === group[j])) {
+          blocks.push(...known);
+          continue;
+        }
         blocks.push(...await Promise.all(group.map((s, j) => checked(start + i + j, s))));
         if (i + 32 < list2.length) await new Promise((resolve) => setTimeout(resolve, 0));
       }
@@ -11130,21 +11135,28 @@ zoo`.split("\n"));
     }
     check(id === root2);
   }
-  async function branchFor(ids, txid, pos, root2) {
-    check(integer(pos, 1, ids.length - 1) && ids[pos] === txid && ids.every(hash) && new Set(ids).size === ids.length);
-    const branch = [];
+  async function verifiedOrder(ids, root2) {
+    check(Array.isArray(ids) && integer(ids.length, 2, 2e4) && ids.every(hash) && new Set(ids).size === ids.length);
+    ids = ids.slice();
+    const levels = [];
     while (ids.length > 1) {
-      branch.push(ids[pos ^ 1] ?? ids[pos]);
+      levels.push(ids);
       const row = ids;
       ids = await mapLimit(
         Array.from({ length: Math.ceil(row.length / 2) }, (_, i) => i * 2),
         (i) => pair(row[i], row[i + 1] ?? row[i]),
         32
       );
-      pos >>>= 1;
     }
     check(ids[0] === root2);
-    return branch;
+    return (txid, pos) => {
+      check(integer(pos, 1, levels[0].length - 1) && levels[0][pos] === txid);
+      return levels.map((row) => {
+        const sibling = row[pos ^ 1] ?? row[pos];
+        pos >>>= 1;
+        return sibling;
+      });
+    };
   }
 
   // browser-ltc/index.mjs
@@ -11157,18 +11169,96 @@ zoo`.split("\n"));
   }
   var json2 = (url) => shared(url, async () => JSON.parse(await read(url, void 0, 16e5)));
   var sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  var throttleKey = "paperclipLtcBlockCypher";
+  var session = (globalThis.browser ?? globalThis.chrome)?.storage?.session;
+  var queue = Promise.resolve();
   var nextRead = 0;
+  var cooldown = 0;
+  async function loadThrottle() {
+    if (session) {
+      const row = (await session.get(throttleKey))[throttleKey];
+      if (row) {
+        if (Number.isFinite(row.cooldown)) cooldown = Math.max(cooldown, row.cooldown);
+        if (Number.isFinite(row.nextRead)) nextRead = Math.max(nextRead, row.nextRead);
+      }
+    }
+    check(Date.now() >= cooldown);
+  }
+  async function saveThrottle() {
+    if (session) await session.set({ [throttleKey]: { cooldown, nextRead } });
+  }
+  function pause(value) {
+    const now = Date.now();
+    const retry = /^\d+$/.test(value ?? "") ? now + Number(value) * 1e3 : Date.parse(value);
+    cooldown = Math.max(cooldown, now + 6e4, Number.isFinite(retry) ? retry : 0);
+  }
+  async function cypherRead(url, until) {
+    await loadThrottle();
+    const wait = nextRead - Date.now();
+    check(performance.now() + Math.max(0, wait) < until);
+    if (wait > 0) await sleep(wait);
+    check(performance.now() < until && Date.now() >= cooldown);
+    nextRead = Date.now() + 370;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), Math.min(12e3, until - performance.now()));
+    try {
+      const res = await fetch(url, {
+        credentials: "omit",
+        redirect: "error",
+        cache: "no-store",
+        referrerPolicy: "no-referrer",
+        signal: controller.signal
+      });
+      if (res.status === 429) pause(res.headers.get("Retry-After"));
+      check(res.ok && Number(res.headers.get("Content-Length")) <= 16e5);
+      const reader = res.body.getReader(), decoder = new TextDecoder("utf-8", { fatal: true });
+      let size = 0, text = "";
+      for (; ; ) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.length;
+        check(size <= 16e5);
+        text += decoder.decode(value, { stream: true });
+      }
+      return JSON.parse(text + decoder.decode());
+    } finally {
+      clearTimeout(timer);
+      controller.abort();
+      await saveThrottle();
+    }
+  }
   function cypher(path, until) {
     const url = CYPHER + path;
-    return shared(url, async () => {
-      const slot = Math.max(nextRead, performance.now());
-      check(slot < until);
-      nextRead = slot + 370;
-      const wait = slot - performance.now();
-      if (wait > 0) await sleep(wait);
-      check(performance.now() < until);
-      return JSON.parse(await read(url, void 0, 16e5));
+    return shared(url, () => {
+      const run2 = () => cypherRead(url, until);
+      const task = queue.then(() => globalThis.navigator?.locks && session ? navigator.locks.request(throttleKey, run2) : run2());
+      queue = task.catch(() => {
+      });
+      return task;
     });
+  }
+  var cypherGenesis = false;
+  var space;
+  async function checkGenesis(until) {
+    if (cypherGenesis) return;
+    const base = await cypher("/blocks/0?limit=1", until);
+    check(base.height === 0 && base.hash === genesis.LTC);
+    cypherGenesis = true;
+  }
+  async function spaceNet() {
+    const prior = space;
+    if (prior) {
+      check(!retryAfter("LTC"));
+      const latest = await json2(SPACE + "/blocks");
+      check(Array.isArray(latest) && integer(latest.length, 1, 10));
+      const { height, id } = latest[0];
+      const block = await decode("LTC", height, wire(latest[0], "LTC"));
+      check(block.digest === id && Math.abs(Date.now() / 1e3 - block.time) < 7200);
+      if (height === prior.height && id === prior.tip) return prior;
+    }
+    const net = await connect("LTC", defaults.LTC);
+    space = net;
+    return net;
   }
   function sats(n) {
     check(Number.isFinite(n) && n > 0 && n <= 1e6);
@@ -11176,14 +11266,17 @@ zoo`.split("\n"));
   }
   async function open(until, display) {
     check(origins.LTC === SPACE);
-    const [net, base, head] = await Promise.all([
-      connect("LTC", defaults.LTC),
-      cypher("/blocks/0?limit=1", until),
-      cypher("", until)
+    await loadThrottle();
+    const [net, head] = await Promise.all([
+      shared("space", spaceNet),
+      shared("cypher-head", async () => {
+        await checkGenesis(until);
+        return cypher("", until);
+      })
     ]);
-    check(base.height === 0 && base.hash === genesis.LTC && head.name === "LTC.main" && integer(net.height, START, END) && head.height === net.height && head.hash === net.tip);
+    check(head.name === "LTC.main" && integer(net.height, START, END) && head.height === net.height && head.hash === net.tip);
     const finish = async () => {
-      const [tip, other] = await Promise.all([read(SPACE + "/blocks/tip/hash"), cypher("", until)]);
+      const [tip, other] = await Promise.all([shared("space-tip", () => read(SPACE + "/blocks/tip/hash")), cypher("", until)]);
       check(tip === net.tip && other.name === "LTC.main" && other.hash === tip && other.height === net.height);
     };
     if (display) return { net, finish };
@@ -11193,7 +11286,18 @@ zoo`.split("\n"));
     const rate = Math.max(floor, sats(fees.hourFee * 1e3), sats(head.medium_fee_per_kb), sats(head.low_fee_per_kb));
     return { net, floor, rate, finish };
   }
+  var orders = /* @__PURE__ */ new Map();
   async function secondBranch(block, at, txid, pos, until) {
+    const key = "order:" + at + ":" + block.digest + ":" + block.root;
+    const order2 = orders.get(key) ?? await shared(key, async () => {
+      const verified = await fetchOrder(block, at, until);
+      if (orders.size >= 4) orders.delete(orders.keys().next().value);
+      orders.set(key, verified);
+      return verified;
+    });
+    return order2(txid, pos);
+  }
+  async function fetchOrder(block, at, until) {
     const ids = [];
     let count;
     do {
@@ -11202,7 +11306,7 @@ zoo`.split("\n"));
       count = b.n_tx;
       ids.push(...b.txids);
     } while (ids.length < count);
-    return branchFor(ids, txid, pos, block.root);
+    return verifiedOrder(ids, block.root);
   }
   async function availability(net, chain, m, at, output3, other) {
     const { txid, index } = m;

@@ -74,14 +74,19 @@ async function receipt(wallet,m,height){
   const txs=await wallet.getTxs({isConfirmed:true,includeOutputs:true});
   check(Array.isArray(txs)&&txs.length<=4096);
   if(!txs.length)return null;
-  // Each swap uses a fresh address. Reject additional receipts, even dust.
-  check(txs.length===1);
-  const [tx]=txs, txid=hash(tx.getHash()), at=tx.getHeight();
-  const depth=height-at, locked=tx.getIsLocked(), amount=BigInt(m.amount);
-  check((!m.lockTxid||txid===m.lockTxid)&&positive(at)&&at>=m.firstHeight&&at<height&&
+  // BasicSwap matches the agreed amount. After restart the journal can
+  // additionally identify one exact lock among otherwise equal payments.
+  // Unexpected funds alone must never look like an empty address.
+  const amount=BigInt(m.amount);
+  const matches=txs.filter(tx=>tx.getIncomingAmount()===amount&&
+    (!m.lockTxid||tx.getHash()===m.lockTxid));
+  check(matches.length===1);
+  const [tx]=matches, txid=hash(tx.getHash()), at=tx.getHeight();
+  const depth=height-at, locked=tx.getIsLocked();
+  check(positive(at)&&at>=m.firstHeight&&at<height&&
     tx.getIsConfirmed()===true&&tx.getIsIncoming()===true&&!tx.getIsOutgoing()&&
     tx.getNumConfirmations()===depth&&tx.getUnlockTime()===0n&&
-    tx.getIsDoubleSpendSeen()===false&&typeof locked==="boolean"&&tx.getIncomingAmount()===amount);
+    tx.getIsDoubleSpendSeen()===false&&typeof locked==="boolean");
   const transfers=tx.getIncomingTransfers(), outputs=tx.getOutputsWallet();
   check(transfers.length===1&&outputs.length===1);
   const [transfer]=transfers,[output]=outputs;
@@ -121,7 +126,9 @@ async function prepare(wallet,m,locking,service,height){
       {address:to,amount:net},{address:m.feeAddress,amount:service}
     ]});
   }else{
-    check(history.length===0&&total===net&&funds===net);
+    // The selected key image and exact input and payout checks below
+    // restrict this sweep to the lock, even with other wallet funds.
+    check(history.length===0&&funds>=net);
     const found=await receipt(wallet,m,height);
     check(found?.lock.ready);
     tx=await wallet.sweepOutput({...options,accountIndex:0,address:to,keyImage:found.image});
