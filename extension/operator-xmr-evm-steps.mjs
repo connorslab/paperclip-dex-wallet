@@ -9,6 +9,7 @@ import {Transaction,toQuantity as q} from "./evidence/ethers.js";
 import {escrow} from "./evidence/engine.mjs";
 import {finalizedSnapshot} from "./evidence/finalized.mjs";
 import {feePreview} from "./operator-fees.mjs";
+import {claimGasRequest} from "./operator-fees.mjs";
 import {fundingHold} from "./operator-evm-gas.mjs";
 import {settlementAddress} from "./operator-evm-account.mjs";
 import {openXmrEvm} from "./operator-xmr-evm.mjs";
@@ -52,12 +53,16 @@ async function binding(raw,s){
     a.minimum===a.receive&&fee.chain===chain&&(owner?a.pay===asset:a.pay==="XMR"&&a.get===asset)&&
     address(from)&&from===s.account&&from===await settlementAddress(raw,chain,index)&&
     address(external)&&![from,escrow,stable,feeAddress].includes(external),"account binding");
+  const gasBudget=owner&&a.gasRequest?claimGasRequest(asset):"0";
+  const gasTarget=owner&&a.gasRequest?a.claimer?.toLowerCase():undefined;
+  if(gasTarget)check(address(gasTarget)&&![from,external,escrow,stable,feeAddress].includes(gasTarget)&&
+    amount(a.gasRequest)>0n&&amount(a.gasRequest)<=20n*amount(gasBudget),"claim gas binding");
   for(const id of await operatorOffers(raw)){
     if(id===s.offer)continue;
     const other=(await operatorSession(raw,id)).settlementAccount;
     check(!other||other.chain!==chain||other.index!==index&&other.address!==from,"duplicate account");
   }
-  return {offer:s.offer,bid:a.bid,chain,index,address:from,external,asset,owner,
+  return {offer:s.offer,bid:a.bid,chain,index,address:from,external,asset,owner,gasBudget,gasTarget,
     pay:a.pay,get:a.get,send:a.send,receive:a.receive,duration:a.lock,feeAddress,
     principal:String(owner?amount(net)*scale:0n),charge:String(owner?fee.amount*scale:0n)};
 }
@@ -67,12 +72,13 @@ function costs(b,fees){
   check(price>0n&&price<=(b.chain===1?5000000000n:1000000000000n)&&
     amount(fees.maxPriorityFeePerGas)<=price&&amount(fees.gasLimit)===gas&&
     amount(fees.maxTotalFee)===gas*price,"budget");
-  const networkFee=price*(b.owner?3n*gas+42000n:gas+21000n);
+  const networkFee=price*(b.owner?3n*gas+42000n+(b.gasTarget?21000n:0n):gas+21000n);
   // A reserve increases the deposit only. Keep the existing aggregate
   // and per-action spending caps, including grants saved before 0.19.6.
   const hold=fees.fundingReserve===undefined?gas*price:amount(fees.fundingReserve);
   check(hold>=gas*price,"funding reserve");
-  const required=b.owner?amount(b.principal)+amount(b.charge)+networkFee-gas*price+hold:hold;
+  const required=b.owner?amount(b.principal)+amount(b.charge)+networkFee-gas*price+hold+
+    amount(b.gasBudget):hold;
   return {networkFee:String(networkFee),required:String(required),total:String(required)};
 }
 
@@ -119,7 +125,8 @@ export async function quoteXmrEvm(raw,s,account,reviewedFees){
   if(e?.attempt||s.evmComplete||s.settlement||unused(s,b))required=0n;
   else if(b.owner&&s.lock){
     const ready=s.readySigned?0n:amount(fees.maxTotalFee);
-    required=amount(b.charge)+ready+hold+42000n*amount(fees.maxFeePerGas);
+    required=amount(b.charge)+ready+hold+42000n*amount(fees.maxFeePerGas)+
+      (e?.history?.drip?0n:amount(b.gasBudget));
   }
   const delta=required-amount(available);
   check(same(s,await operatorSession(raw,s.offer)),"stale quote");
@@ -275,6 +282,8 @@ async function run(raw,input,grant,live){
     if(api.unused)check(action==="withdraw","unused deposit");
     if(expired)check(evidence.destination===b.external&&evidence.nonce===0,"return destination");
     if(action==="release")check(state.stage>=2&&state.id===d.swap,"release");
+    if(action==="drip")check(b.gasTarget&&evidence.destination===b.gasTarget&&
+      amount(evidence.amount)>0n&&amount(evidence.amount)<=amount(b.gasBudget),"claim gas transfer");
     if(action==="claim"||action==="refund")
       check(state.settlement===d.hash&&state.outcome===(action==="claim"?"claimed":"refunded"),"settlement");
     check(await current(),"stale confirmation");
@@ -356,7 +365,14 @@ async function run(raw,input,grant,live){
     if(state.finalized>=second&&time<third-3600)return submit("refund");
     if(state.stage===1&&time<first-3600){
       const lock=await scanMoneroLock(raw,s,live);
-      if(lock?.ready)return submit("release");
+      if(lock?.ready){
+        if(b.gasTarget&&!history.drip){
+          const {result}=await finalizedSnapshot(b.chain,readers,async(provider,{head})=>({
+            balance:await provider.request({method:"eth_getBalance",params:[b.gasTarget,head.number]})}));
+          if(quantity(result.balance)<amount(b.gasBudget))return submit("drip");
+        }
+        return submit("release");
+      }
       if(!lock&&!s.xmrTxid&&state.finalized>=first-7200)return submit("refund");
     }
     return s;

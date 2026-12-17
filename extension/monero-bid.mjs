@@ -6,6 +6,7 @@ import {ed25519, keccak_256} from "./monero-lib.mjs";
 import {hex, unhex} from "./transaction.mjs";
 import {encode, decode, utxoMinimum} from "./peer.mjs";
 import {inspectMoneroShare, inspectMoneroParticipants, inspectMoneroSwap} from "./monero-swap.mjs";
+import {claimGasRequest} from "./operator-fees.mjs";
 
 const first = 9000, chunk = 11000, size = 48893;
 const count = Math.ceil((size - first) / chunk);
@@ -88,7 +89,9 @@ function evmTerms(a) {
   const asset = a.pay === "XMR" ? a.get : a.pay;
   check((a.get === "XMR") !== (a.pay === "XMR") && ["ETH","USDC"].includes(asset) &&
     a.kind === 7 && [1,2].includes(a.protocol) && a.flexible === false &&
-    a.gasRequest === undefined, "Unsupported EVM Monero offer");
+    (a.gasRequest === undefined || a.get === "XMR" &&
+      /^[1-9][0-9]{0,17}$/.test(a.gasRequest) &&
+      BigInt(a.gasRequest) <= 20n*BigInt(claimGasRequest(asset))), "Unsupported EVM Monero offer");
   return [bidVersion(a), unhex(a.offer,28), 600, amount(a.receive,a.get), amount(a.send,a.pay)];
 }
 
@@ -111,7 +114,7 @@ export function buildMoneroEvmBid(a,share) {
 export function buildMoneroEvmAccept(a,bid,share) {
   evmTerms(a);
   return encode(18,unhex(bid,28),a.get==="XMR"?claimer(a.claimer):null,
-    ...evmShare(share),text(moneroEscrow));
+    ...evmShare(share),text(moneroEscrow),a.get==="XMR"&&a.gasRequest?BigInt(a.gasRequest):null);
 }
 export function buildMoneroLeaderAccept(bid,leader,contract) {
   const payload = encode(7,unhex(bid,28),...participant(leader),...contractBytes(contract));
@@ -200,7 +203,7 @@ function commitment(point) {
 function readParent(a,round,bid,parent,raw,splits,proposals) {
   const {type,role} = round;
   const evm = type===17 || type===18;
-  const fields = evm ? decode(raw,type,type===17?"ibiiibbbb":"bbbbb",false) :
+  const fields = evm ? decode(raw,type,type===17?"ibiiibbbb":"bbbbbi",false) :
     decode(raw,type,type===13?"bbbbb":undefined);
   const index = type===5 || type===17 ? 7 : 3;
   const viewShare = fields[index];
@@ -213,6 +216,12 @@ function readParent(a,round,bid,parent,raw,splits,proposals) {
       if (role==="follower") {
         proposals.claimer = new TextDecoder().decode(fields[index-1]);
         check(a.claimer===undefined || a.claimer===proposals.claimer, "Changed EVM claimer");
+        if(type===18&&fields[6]!==undefined){
+          const asset=a.pay==="XMR"?a.get:a.pay;
+          check(a.get==="XMR"&&fields[6]>0n&&fields[6]<=20n*BigInt(claimGasRequest(asset)),
+            "Excessive EVM claim gas request");
+          proposals.gasRequest=String(fields[6]);
+        }
       }
     } else {
       pin.lockKey = share.lockKey = hex(fields[index-1]);

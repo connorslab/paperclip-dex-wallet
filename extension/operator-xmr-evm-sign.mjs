@@ -16,7 +16,7 @@ import {Transaction,Signature,toQuantity} from "./evidence/ethers.js";
 import {finalizedSnapshot} from "./evidence/finalized.mjs";
 import {escrow} from "./evidence/engine.mjs";
 import {settlementAddress,validateSettlementFunds} from "./operator-evm-account.mjs";
-import {feePreview} from "./operator-fees.mjs";
+import {feePreview,claimGasRequest} from "./operator-fees.mjs";
 import {gasMarket,checkReviewedGas,fundingHold} from "./operator-evm-gas.mjs";
 import {openXmrEvm} from "./operator-xmr-evm.mjs";
 
@@ -121,7 +121,9 @@ async function budget(plan,d,caps,readers,prior){
     const net=String(value/10000000000n);
     const charge=feePreview(d.chain===1?"ETH":"USDC",net).amount*10000000000n;
     const refund=prior?total:fundingHold(view.market,true,max);
-    check(BigInt(balanceWei)>=value+charge+2n*total+refund+42000n*max);
+    const drip=caps.gasBudget?BigInt(caps.gasBudget)+
+      (BigInt(caps.gasBudget)>0n?21000n*max:0n):0n;
+    check(BigInt(balanceWei)>=value+charge+2n*total+refund+42000n*max+drip);
   }
   return {fees,balanceWei};
 }
@@ -191,6 +193,36 @@ async function transferPlan(api,s,action,readers,prior,caps){
     until:now()+60,funds,tx:{from:address,to,value:toQuantity(value),data:"0x"}};
 }
 
+// A BasicSwap XMR maker may ask for claim gas when the extension owns the EVM
+// lock. Fund only this claim's bounded shortfall, never the aggregate request
+// for the maker's other swaps. The address is pinned in the signed acceptance.
+async function dripPlan(api,s,readers,prior,caps,observeXmr){
+  const {approved:a,settlementAccount:d}=s,asset=a.pay;
+  const budget=BigInt(claimGasRequest(asset)),target=a.claimer?.toLowerCase();
+  check(a.get==="XMR"&&a.pay===asset&&a.gasRequest&&
+    BigInt(a.gasRequest)>0n&&BigInt(a.gasRequest)<=20n*budget&&
+    /^0x[0-9a-f]{40}$/.test(target)&&
+    ![d.address,d.external.toLowerCase(),escrow.toLowerCase(),
+      feePreview(asset,a.send).address.toLowerCase()].includes(target),"claim gas target");
+  check(s.lock&&s.xmrTxid&&s.xmrDepth>=10&&!s.readySigned&&
+    !s.xmrEvm?.history?.drip,"claim gas stage");
+  const lock=await observeXmr({address:s.joint,amount:a.receive,txid:s.xmrTxid});
+  check(lock?.ready&&lock.txid===s.xmrTxid,"unconfirmed Monero lock");
+  const state=await api.inspect();
+  check(state.stage===1&&state.lock===s.lock&&
+    state.finalized<state.deadlines[0]-3600,"claim gas deadline");
+  const funds=await xmrEvmFunds(d,readers,{transfer:true,anchor:prior??state,
+    prior:prior?.fees??caps,destinations:[d.address,target]});
+  const {result}=await finalizedSnapshot(d.chain,readers,async(provider,{head})=>({
+    balance:await provider.request({method:"eth_getBalance",params:[target,head.number]})}));
+  const balance=BigInt(result.balance),shortfall=budget>balance?budget-balance:0n;
+  check(shortfall>0n&&shortfall<=BigInt(a.gasRequest)&&
+    BigInt(funds.balanceWei)>=shortfall+BigInt(funds.fees.maxTotalFee),"claim gas shortfall");
+  return {chain:d.chain,action:"drip",revision:s.revision,bid:a.bid,swap:state.id,
+    height:funds.height,block:funds.block,until:now()+60,funds,gasBudget:String(budget),
+    tx:{from:d.address,to:target,value:toQuantity(shortfall),data:"0x"}};
+}
+
 // Passing the journal's existing draft revalidates it without signing again.
 export async function signXmrEvmDraft(raw,session,action,caps,io,prior){
   let copy;
@@ -225,7 +257,7 @@ export async function signXmrEvmDraft(raw,session,action,caps,io,prior){
     }
     const scalar=()=>withMoneroBidKeys(copy,s.nonce,s.offer,derive);
     // Release does not carry a scalar, but must still belong to this wallet.
-    if(["release","fee","withdraw"].includes(action))(await scalar()).fill(0);
+    if(["release","drip","fee","withdraw"].includes(action))(await scalar()).fill(0);
     const expired=s.xmrEvm?.expiredBid===true;
     if(expired)check(action==="withdraw"&&caps.offer===s.offer&&caps.external===d.external&&nonce===0);
     const api=expired?await verifyExpiredXmrEvmBid(raw,s,verifyProof):
@@ -260,6 +292,7 @@ export async function signXmrEvmDraft(raw,session,action,caps,io,prior){
       return {...metadata,address,nonce,until,fees,signed:signed.serialized,hash:signed.hash};
     }
     if(action==="fee"||action==="withdraw")return await draft(await transferPlan(api,s,action,readers,prior,caps));
+    if(action==="drip")return await draft(await dripPlan(api,s,readers,prior,caps,observeXmr));
     return await (action==="claim"||action==="refund"?api.plan(action,draft):
       draft(await api.plan(action,undefined,prior?.start)));
   }catch{throw Error("XMR settlement signature refused")}

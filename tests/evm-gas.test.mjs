@@ -160,6 +160,24 @@ for(const chain of [1,5042]){
       await assert.rejects(quoteXmrEvm(null,s,null,q));
     }
   });
+  test(chain+" XMR maker claim gas reserves one bounded transfer",async()=>{
+    const s=session(chain,true,"XMR"),asset=chain===1?"ETH":"USDC";
+    const one=BigInt(claimGasRequest(asset));
+    s.approved.gasRequest=String(2n*one);
+    s.approved.claimer="0x"+"33".repeat(20);
+    const market=await gasMarket(chain,fixture.readers=pair(chain,{tip:0n}));
+    const quote=await quoteXmrEvm(null,s,null);
+    assert.equal(quote.gasBudget,String(one));
+    assert.equal(quote.gasTarget,s.approved.claimer);
+    assert.equal(BigInt(quote.networkFee),market.ceiling*(3n*market.gas+63000n));
+    assert.equal(BigInt(quote.required),BigInt(quote.principal)+BigInt(quote.charge)+
+      (2n*market.gas+63000n)*market.ceiling+BigInt(quote.fundingReserve)+one);
+    s.approved.gasRequest=String(21n*one);
+    await assert.rejects(quoteXmrEvm(null,s,null));
+    s.approved.gasRequest=String(one);
+    s.approved.claimer=s.account;
+    await assert.rejects(quoteXmrEvm(null,s,null));
+  });
 }
 const read=(method,params=[])=>evm({type:"eth-read",source:0,method,params});
 function replies(...results){

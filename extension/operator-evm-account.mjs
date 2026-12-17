@@ -65,10 +65,10 @@ function envelope(request,chain){
   const now=Date.now();
   check(Object.keys(request).sort().join()==="action,address,expires,unsigned"&&
     validChain(chain)&&address(from)&&Number.isSafeInteger(expires)&&now<expires&&expires<=now+60000&&
-    ["lock","release","refund","claim","fee","withdraw"].includes(action)&&
+    ["lock","release","refund","claim","drip","fee","withdraw"].includes(action)&&
     typeof unsigned==="string"&&unsigned.length<=1026&&/^0x02(?:[a-f0-9]{2})+$/.test(unsigned));
   const tx=Transaction.from(unsigned),net=networks[chain];
-  const simple=action==="fee"||action==="withdraw";
+  const simple=action==="drip"||action==="fee"||action==="withdraw";
   const floor=simple?21000n:action==="claim"?net.gas:net[action];
   check(tx.type===2&&!tx.isSigned()&&tx.unsignedSerialized===unsigned&&tx.chainId===BigInt(chain)&&
     tx.to&&tx.accessList.length===0&&Number.isSafeInteger(tx.nonce)&&tx.nonce>=0&&tx.nonce<Number.MAX_SAFE_INTEGER&&

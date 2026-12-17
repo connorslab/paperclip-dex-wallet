@@ -45,7 +45,7 @@ export async function moneroProposal(keys,kind,prover=local){
 function readView(history,pin){
   const raw=history.find(row=>row.id===pin.parent)?.payload;
   const type=parseInt(raw?.slice(0,2),16);
-  const schema=({17:"ibiiibbbb",18:"bbbbb",13:"bbbbb"})[type];
+  const schema=({17:"ibiiibbbb",18:"bbbbbi",13:"bbbbb"})[type];
   const value=decode(raw,type,schema,false)[type===5||type===17?7:3];
   check(point(value).toHex()===pin.view);
   return value;
