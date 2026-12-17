@@ -1,3 +1,4 @@
+import {bidVersion,needsHeader} from "./negotiated.mjs";
 import {minimumLock} from "./lock-policy.mjs";
 // Offline signed-peer negotiation. There is no transport, persistence, wallet,
 // or permission to act on the returned proposals here.
@@ -127,7 +128,7 @@ export async function prepareMoneroRound(approved,history,{sender,share,seal,now
     const outbox=[];
     async function append(payload) {
       const {mid,event}=await seal(payload,dst,now);
-      rows.push({id:mid,sent:now,ttl:3600,signer:src,src,dst,bound:true,payload});
+      rows.push({id:mid,sent:now,ttl:3600,signer:src,src,dst,bound:true,headerSigned:needsHeader(approved),payload});
       outbox.push(event);
       return mid;
     }
@@ -183,7 +184,7 @@ function roundPosition(a,next,bid,m) {
     seq=Number(index);
   } else if (type===next.type) {
     // Bids start with protocol and offer ID. Replies start with bid ID.
-    const prefix=first ? encode(type,type===17?1:8,unhex(a.offer,28)) : encode(type,unhex(bid,28));
+    const prefix=first ? encode(type,bidVersion(a),unhex(a.offer,28)) : encode(type,unhex(bid,28));
     if (!m.payload.startsWith(prefix)) return;
   } else return;
   if ((first && a.bid!==undefined && a.bid!==parent) ||

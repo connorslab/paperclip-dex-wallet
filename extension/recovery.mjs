@@ -93,7 +93,7 @@ function journal(id, record, revision, network="regtest") {
 function validate(t, share) {
   if (
     t.network !== "regtest" ||
-    !["BTC", "XBT"].includes(t.chain) ||
+    !["BTC", "XBT", "LTC"].includes(t.chain) ||
     !["claim", "refund"].includes(t.branch) ||
     !Number.isSafeInteger(t.vout) ||
     t.vout < 0 ||
@@ -474,7 +474,7 @@ export async function resumeJointSpend(entropy, id, observed) {
         typeof sig !== "string" ||
         sig.length < 18 ||
         sig.length > 146 ||
-        !sig.endsWith(t.chain === "BTC" ? "01" : "21")
+        !sig.endsWith(t.chain === "XBT" ? "21" : "01")
       )
         throw Error("Invalid signature type");
       peer = await recover(
@@ -486,7 +486,9 @@ export async function resumeJointSpend(entropy, id, observed) {
       );
       const fn = ec.Point.Fn;
       full = fn.toBytes(fn.add(fn.fromBytes(share), fn.fromBytes(peer)));
-      const chain = t.chain === "BTC" ? "XBT" : "BTC";
+      const chain = t.approved?.pay ?? (t.chain === "BTC" ? "XBT" : "BTC");
+      if (chain === t.chain || !["BTC", "XBT", "LTC"].includes(chain))
+        throw Error("Invalid recovery chain");
       const joint = bytes(t.joint, 33),
         destination = bytes(t.destination, 22);
       const txid = bytes(t.jointId, 32),

@@ -67,9 +67,9 @@
   }
   function aoutput(out, instance) {
     abytes(out, void 0, "output");
-    const min = instance.outputLen;
-    if (!(out.length >= min)) {
-      throw new RangeError('"output" expected length >= ' + min);
+    const min2 = instance.outputLen;
+    if (!(out.length >= min2)) {
+      throw new RangeError('"output" expected length >= ' + min2);
     }
   }
   function clean(...arrays) {
@@ -255,7 +255,7 @@
     view2.setUint32(byteOffset, isLE2 ? l : h, isLE2);
     view2.setUint32(byteOffset + 4, isLE2 ? h : l, isLE2);
   }
-  function _primeRoots(out, fn2, check40) {
+  function _primeRoots(out, fn2, check41) {
     let h = 0;
     for (let p = 2, i = 0; i < out.length; p++) {
       let d = 2;
@@ -267,7 +267,7 @@
         h = (h << 5) - h + w | 0;
       }
     }
-    if (h !== check40)
+    if (h !== check41)
       throw new Error("invalid SHA2 constants");
     return out;
   }
@@ -752,12 +752,12 @@
   function isPosBig(n2) {
     return typeof n2 === "bigint" && _0n <= n2;
   }
-  function inRange(n2, min, max) {
-    return isPosBig(n2) && isPosBig(min) && isPosBig(max) && min <= n2 && n2 < max;
+  function inRange(n2, min2, max2) {
+    return isPosBig(n2) && isPosBig(min2) && isPosBig(max2) && min2 <= n2 && n2 < max2;
   }
-  function aInRange(title, n2, min, max) {
-    if (!inRange(n2, min, max))
-      throw new RangeError("expected valid " + title + ": " + min + " <= n < " + max + ", got " + n2);
+  function aInRange(title, n2, min2, max2) {
+    if (!inRange(n2, min2, max2))
+      throw new RangeError("expected valid " + title + ": " + min2 + " <= n < " + max2 + ", got " + n2);
   }
   function bitLen(n2) {
     if (n2 < _0n)
@@ -1154,10 +1154,10 @@
     const invertedZs = FpInvertBatch(c.Fp, points.map((p) => p.Z));
     return points.map((p, i) => c.fromAffine(p.toAffine(invertedZs[i])));
   }
-  function validateW(W2, bits, min = 1) {
+  function validateW(W2, bits, min2 = 1) {
     anumber2(W2, "windowSize");
-    if (W2 < min || W2 > bits)
-      throw new RangeError("invalid window size, expected [" + min + ".." + bits + "], got W=" + W2);
+    if (W2 < min2 || W2 > bits)
+      throw new RangeError("invalid window size, expected [" + min2 + ".." + bits + "], got W=" + W2);
   }
   function validateTableBytes(numPoints, fpBytes) {
     const bytes8 = numPoints * (4 * fpBytes + 128);
@@ -1241,12 +1241,12 @@
     return d;
   }
   function wnafWalk(zero2, tables, digits) {
-    let max = 0;
+    let max2 = 0;
     for (const d of digits)
-      max = Math.max(max, d.length);
+      max2 = Math.max(max2, d.length);
     let acc = zero2;
-    for (let bit = max - 1; bit >= 0; bit--) {
-      if (bit !== max - 1)
+    for (let bit = max2 - 1; bit >= 0; bit--) {
+      if (bit !== max2 - 1)
         acc = acc.double();
       for (let i = 0; i < digits.length; i++) {
         const w = digits[i][bit];
@@ -6945,7 +6945,7 @@ zoo`.split("\n"));
             throw new Error(`HDKey: invalid extended key length: expected 78 bytes, got ${keyBuffer.length}`);
           }
           const keyView = createView(keyBuffer);
-          const version3 = keyView.getUint32(0, false);
+          const version2 = keyView.getUint32(0, false);
           const opt = {
             versions,
             depth: keyBuffer[4],
@@ -6955,7 +6955,7 @@ zoo`.split("\n"));
           };
           const key2 = keyBuffer.slice(45);
           const isPriv = key2[0] === 0;
-          if (version3 !== versions[isPriv ? "private" : "public"]) {
+          if (version2 !== versions[isPriv ? "private" : "public"]) {
             throw new Error("Version mismatch");
           }
           if (isPriv) {
@@ -7131,19 +7131,19 @@ zoo`.split("\n"));
             xpub: this.publicExtendedKey
           };
         }
-        serialize(version3, key2) {
+        serialize(version2, key2) {
           if (!this._chainCode) {
             throw new Error("No chainCode set");
           }
           abytes(key2, 33);
-          return concatBytes(toU32(version3, "version"), new Uint8Array([this.depth]), toU32(this.parentFingerprint, "parentFingerprint"), toU32(this.index, "index"), this._chainCode, key2);
+          return concatBytes(toU32(version2, "version"), new Uint8Array([this.depth]), toU32(this.parentFingerprint, "parentFingerprint"), toU32(this.index, "index"), this._chainCode, key2);
         }
       };
       /*! Bundled license information:
-      
+
       @scure/bip39/index.js:
         (*! scure-bip39 - MIT License (c) 2022 Patricio Palladino, Paul Miller (paulmillr.com) *)
-      
+
       @noble/curves/utils.js:
       @noble/curves/abstract/modular.js:
       @noble/curves/abstract/curve.js:
@@ -7151,10 +7151,10 @@ zoo`.split("\n"));
       @noble/curves/abstract/weierstrass.js:
       @noble/curves/secp256k1.js:
         (*! noble-curves - MIT License (c) 2022 Paul Miller (paulmillr.com) *)
-      
+
       @scure/base/index.js:
         (*! scure-base - MIT License (c) 2022 Paul Miller (paulmillr.com) *)
-      
+
       @scure/bip32/index.js:
         (*! scure-bip32 - MIT License (c) 2022 Patricio Palladino, Paul Miller (paulmillr.com) *)
       */
@@ -7175,11 +7175,11 @@ zoo`.split("\n"));
       seed.fill(0);
     }
   }
-  function accountPaths(version3) {
-    if (version3 !== 1 && version3 !== 2) throw Error("Unknown wallet layout");
+  function accountPaths(version2) {
+    if (version2 !== 1 && version2 !== 2) throw Error("Unknown wallet layout");
     return {
-      BTC: version3 === 1 ? "m/84'/0'/0'" : "m/84'/0'/1'",
-      XBT: version3 === 1 ? "m/84'/0'/1'" : "m/84'/0'/0'",
+      BTC: version2 === 1 ? "m/84'/0'/0'" : "m/84'/0'/1'",
+      XBT: version2 === 1 ? "m/84'/0'/1'" : "m/84'/0'/0'",
       LTC: "m/84'/2'/0'"
     };
   }
@@ -7544,8 +7544,8 @@ zoo`.split("\n"));
     return digest(chain2, tx, [tx], 0);
   }
   function digest(chain2, tx, inputs, index) {
-    const { txid, vout, sequence, version: version3, locktime, script, prevAmount, outputs } = tx;
-    if (!["BTC", "XBT", "LTC"].includes(chain2) || version3 !== 2 || locktime !== 0 || !(txid instanceof Uint8Array) || txid.length !== 32 || !txid.some(Boolean) || !Array.isArray(outputs) || !outputs.length || outputs.length > 3)
+    const { txid, vout, sequence, version: version2, locktime, script, prevAmount, outputs } = tx;
+    if (!["BTC", "XBT", "LTC"].includes(chain2) || version2 !== 2 || locktime !== 0 || !(txid instanceof Uint8Array) || txid.length !== 32 || !txid.some(Boolean) || !Array.isArray(outputs) || !outputs.length || outputs.length > 3)
       throw Error("Unsupported swap transaction");
     const outpoint2 = outpointOf(tx);
     const prevouts = cat(...inputs.map(outpointOf));
@@ -7557,7 +7557,7 @@ zoo`.split("\n"));
     if (chain2 === "BTC" || chain2 === "LTC") {
       return hash256(
         cat(
-          le(version3),
+          le(version2),
           hash256(prevouts),
           hash256(sequences),
           outpoint2,
@@ -7577,7 +7577,7 @@ zoo`.split("\n"));
         tag,
         tag,
         bytes(0, 33),
-        le(version3),
+        le(version2),
         le(locktime),
         bytes(0),
         sha256(prevouts),
@@ -8073,6 +8073,1140 @@ zoo`.split("\n"));
       needsAttention = (stage) => !["draft", "draft cancelled", "owner refunded", "recovered", "BTC received", "XBT received", "LTC received", "ETH received", "USDC received", "XMR received"].includes(stage);
       backupLimit = 16 * 1024 * 1024;
       archiveKey = (entropy2, salt, network) => keyFor(entropy2, "archive/v1/" + layout(entropy2), salt, network);
+    }
+  });
+
+  // broadcast.mjs
+  var broadcast_exports = {};
+  __export(broadcast_exports, {
+    channel: () => channel
+  });
+  var channel;
+  var init_broadcast = __esm({
+    "broadcast.mjs"() {
+      channel = "72373018062357d60a06802d7dfb553572f4eb87936e67488e5d2e62ce20f2f9";
+    }
+  });
+
+  // transaction.mjs
+  function unhex(s, size2) {
+    if (typeof s !== "string" || !s.length || s.length > 8e5 || s.length % 2 || size2 !== void 0 && s.length !== size2 * 2 || /[^0-9a-f]/.test(s))
+      throw Error("Malformed hex");
+    return Uint8Array.from(s.match(/../g), (n2) => parseInt(n2, 16));
+  }
+  function concat(...buffers) {
+    const out = new Uint8Array(buffers.reduce((n2, b2) => n2 + b2.length, 0));
+    let at = 0;
+    for (const b2 of buffers) {
+      out.set(b2, at);
+      at += b2.length;
+    }
+    return out;
+  }
+  function rewardHeight(coin, height, parentMtp) {
+    if (!["BTC", "XBT"].includes(coin) || !Number.isSafeInteger(height) || height <= 0)
+      throw Error("Invalid mining reward");
+    if (coin === "BTC") return height + 100;
+    if (height < 979919) return height + 6480;
+    if (!Number.isSafeInteger(parentMtp) || parentMtp <= 0) throw Error("Missing parent time");
+    return height + (parentMtp >= 1819756800 ? 100 : 25920);
+  }
+  function transaction(raw, reward = false, coin) {
+    if (!(raw instanceof Uint8Array) || raw.length > 4e5)
+      throw Error("Bad transaction size");
+    let at = 0;
+    const take = (n2) => {
+      if (at + n2 > raw.length) throw Error("Truncated transaction");
+      at += n2;
+      return raw.slice(at - n2, at);
+    };
+    const number5 = (n2) => take(n2).reduceRight((v, b2) => v * 256 + b2, 0);
+    const count2 = (max2) => {
+      const tag2 = number5(1);
+      const n2 = tag2 < 253 ? tag2 : tag2 === 253 ? number5(2) : number5(4);
+      if (tag2 > 253 || n2 > max2 || tag2 === 253 && n2 < 253)
+        throw Error("Invalid compact size");
+      return n2;
+    };
+    const version2 = number5(4);
+    const marker = raw[at] === 0;
+    const flags = marker ? (number5(1), number5(1)) : 0;
+    if (marker && flags !== 1 && !(coin === "LTC" && (flags === 8 || flags === 9)))
+      throw Error("Invalid witness marker");
+    const segwit2 = !!(flags & 1);
+    const start = at;
+    const spent = /* @__PURE__ */ new Set();
+    const inputs = Array.from({ length: count2(512) }, () => {
+      const txid = take(32).reverse(), vout = number5(4);
+      const key2 = hex2(txid) + ":" + vout;
+      if ((reward === true ? txid.some(Boolean) || vout !== 4294967295 : !txid.some(Boolean)) || spent.has(key2))
+        throw Error("Invalid funding input");
+      spent.add(key2);
+      return { txid, vout, script: take(count2(1e4)), sequence: number5(4) };
+    });
+    if (reward === true && (inputs.length !== 1 || inputs[0].script.length < 2 || inputs[0].script.length > 100))
+      throw Error("Malformed mining reward");
+    let total = 0n;
+    const outputs = Array.from({ length: count2(reward === true ? 4096 : 512) }, () => {
+      const amount6 = take(8).reduceRight((v, b2) => v * 256n + BigInt(b2), 0n);
+      total += amount6;
+      if (total > 2100000000000000n) throw Error("Output overflow");
+      return { amount: amount6, script: take(count2(1e4)) };
+    });
+    const end = at;
+    if (segwit2) {
+      for (const input of inputs)
+        input.witness = Array.from(
+          { length: count2(128) },
+          () => take(count2(1e4))
+        );
+      if (!inputs.some((i) => i.witness.length)) throw Error("Empty witness");
+    }
+    if (flags & 8 && number5(1) !== 0) throw Error("Unsupported MWEB body");
+    const locktime = number5(4);
+    if (at !== raw.length || !inputs.length || !outputs.length)
+      throw Error("Malformed transaction");
+    const stripped = concat(
+      raw.slice(0, 4),
+      raw.slice(start, end),
+      raw.slice(-4)
+    );
+    return {
+      version: version2,
+      inputs,
+      outputs,
+      locktime,
+      segwit: segwit2,
+      strippedSize: stripped.length,
+      id: hex2(hash2562(stripped).reverse())
+    };
+  }
+  function lockOutput(raw, script, amount6) {
+    const tx = transaction(raw);
+    const matches3 = tx.outputs.map((o, n2) => hex2(o.script) === script ? n2 : -1).filter((n2) => n2 >= 0);
+    if (tx.version !== 2 || matches3.length !== 1 || tx.outputs[matches3[0]].amount !== amount6)
+      throw Error("Lock script, amount or output count mismatch");
+    return { txid: tx.id, vout: matches3[0], amount: amount6, script };
+  }
+  function confirmedLock(...args) {
+    return confirmedOutput(false, ...args);
+  }
+  function confirmedDeposit(...args) {
+    return confirmedOutput(true, ...args);
+  }
+  function confirmedOutput(deposit2, expected, chain2, raw, proof, anchor3, minDepth) {
+    if (!["BTC", "XBT"].includes(chain2) || anchor3.chain !== chain2 || !Number.isSafeInteger(minDepth) || minDepth < 1 || !Number.isSafeInteger(anchor3.depth) || anchor3.depth < minDepth || anchor3.unspent !== true || anchor3.txid !== expected.txid || anchor3.vout !== expected.vout || anchor3.script !== expected.script || anchor3.amount !== String(expected.amount))
+      throw Error("Unconfirmed or spent lock");
+    const lock3 = deposit2 ? depositOutput(unhex(raw), expected) : lockOutput(unhex(raw), expected.script, expected.amount);
+    if (lock3.txid !== expected.txid || lock3.vout !== expected.vout)
+      throw Error("Unexpected lock outpoint");
+    let hash8 = unhex(lock3.txid, 32).reverse(), pos = proof.pos, width = anchor3.count;
+    if (!Number.isSafeInteger(width) || width < 2 || width > 1e6 || !Number.isSafeInteger(pos) || pos < 1 || pos >= width || !Array.isArray(proof.branch) || proof.branch.length > 20)
+      throw Error("Invalid merkle position");
+    for (const item of proof.branch) {
+      const sibling = unhex(item, 32).reverse();
+      if (width === 1 || (pos ^ 1) >= width !== (hex2(sibling) === hex2(hash8)))
+        throw Error("Invalid merkle branch");
+      hash8 = hash2562(pos & 1 ? concat(sibling, hash8) : concat(hash8, sibling));
+      pos >>= 1;
+      width = Math.ceil(width / 2);
+    }
+    if (width !== 1 || hex2(hash8.reverse()) !== anchor3.root)
+      throw Error("Wrong merkle root");
+    return lock3;
+  }
+  function depositOutput(raw, expected, reward = false, coin) {
+    const tx = transaction(raw, reward, coin);
+    const output3 = tx.outputs[expected.vout];
+    if (![1, 2].includes(tx.version) || tx.id !== expected.txid || !Number.isSafeInteger(expected.vout) || !output3 || output3.amount !== expected.amount || hex2(output3.script) !== expected.script)
+      throw Error("Deposit outpoint mismatch");
+    return { txid: tx.id, vout: expected.vout, amount: output3.amount, script: expected.script };
+  }
+  var hex2, hash2562;
+  var init_transaction = __esm({
+    "transaction.mjs"() {
+      init_crypto_lib();
+      hex2 = (b2) => Array.from(b2, (n2) => n2.toString(16).padStart(2, "0")).join("");
+      hash2562 = (b2) => sha256(sha256(b2));
+    }
+  });
+
+  // envelope.mjs
+  var envelope_exports = {};
+  __export(envelope_exports, {
+    openEvent: () => openEvent,
+    signedHash: () => signedHash,
+    verifyWork: () => verifyWork
+  });
+  function signedHash(header2, recipient, payload) {
+    check(header2.length === 64 && header2[0] === 2 && header2[1] === 3 && recipient.length === 33);
+    return sha256(concat(tagHash, tagHash, header2, recipient, payload));
+  }
+  async function verifyWork(raw, compact) {
+    check(Number.isInteger(compact) && compact > 0 && compact <= 4294967295 && raw.length > 108);
+    const shift = BigInt(8 * ((compact >>> 24) - 3));
+    const target = BigInt.asUintN(256, BigInt(compact & 8388607) << shift);
+    const nonce = raw.slice(4, 8);
+    const key2 = await crypto.subtle.importKey(
+      "raw",
+      concat(...Array(8).fill(nonce)),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"]
+    );
+    const work = new Uint8Array(await crypto.subtle.sign("HMAC", key2, raw.slice(4)));
+    check(target > 0n && hex2(work.slice(0, 4)) === hex2(raw.slice(0, 4)) && BigInt("0x" + hex2(work.reverse())) <= target);
+  }
+  async function openEvent(event2, recipient, now5, requiredWork) {
+    const { id: id5, pubkey, created_at, kind, tags, content, sig } = event2;
+    check(
+      kind === 4859 && typeof content === "string" && content.length <= 9e4 && Number.isSafeInteger(now5) && Number.isSafeInteger(created_at) && created_at <= now5 + 60 && created_at > now5 - 86400 * 7 && Array.isArray(tags) && tags.length <= 8 && tags.every(
+        (t2) => Array.isArray(t2) && t2.length <= 4 && t2.every((s) => typeof s === "string" && s.length <= 128)
+      )
+    );
+    const tag2 = (k) => tags.filter((t2) => t2[0] === k).map((t2) => t2[1]);
+    check(
+      tag2("t").length === 1 && tag2("t")[0] === "bsx" && tag2("expiration").length === 1
+    );
+    const eventHash = sha256(
+      utf8(JSON.stringify([0, pubkey, created_at, kind, tags, content]))
+    );
+    check(
+      hex2(eventHash) === id5 && schnorr.verify(unhex(sig, 64), eventHash, unhex(pubkey, 32))
+    );
+    const raw = Uint8Array.from(atob(content), (c) => c.charCodeAt(0));
+    const headerSigned = raw[9] === 3;
+    const bound = headerSigned || raw[9] === 2;
+    check(
+      raw.length >= 124 && raw[8] === 2 && (bound || raw[9] === 1) && raw[10] === 0 && read(raw.slice(104, 108)) === raw.length - 108 && raw[39] >= 2 && raw[39] <= 3
+    );
+    const stamp = raw.slice(11, 19), sent2 = read(stamp), ttl = read(raw.slice(19, 23));
+    check(
+      Number.isSafeInteger(sent2) && sent2 <= now5 + 60 && sent2 <= created_at + 60 && ttl > 0 && ttl <= 7 * 86400 && sent2 + ttl > now5 && String(sent2 + ttl) === tag2("expiration")[0]
+    );
+    if (requiredWork !== void 0) await verifyWork(raw, requiredWork);
+    const iv = raw.slice(23, 39), cipher = raw.slice(108);
+    const point4 = secp256k1.getSharedSecret(recipient, raw.slice(39, 72));
+    const material = new Uint8Array(
+      await crypto.subtle.digest("SHA-512", sha256(point4))
+    );
+    point4.fill(0);
+    let plain;
+    try {
+      const mac = await crypto.subtle.importKey(
+        "raw",
+        material.subarray(32),
+        { name: "HMAC", hash: "SHA-256" },
+        false,
+        ["verify"]
+      );
+      const data = bound ? concat(raw.slice(8, 72), raw.slice(104)) : concat(stamp, iv, cipher);
+      check(await crypto.subtle.verify("HMAC", mac, raw.slice(72, 104), data));
+      const aes = await crypto.subtle.importKey(
+        "raw",
+        material.subarray(0, 32),
+        "AES-CBC",
+        false,
+        ["decrypt"]
+      );
+      plain = new Uint8Array(
+        await crypto.subtle.decrypt({ name: "AES-CBC", iv }, aes, cipher)
+      );
+    } finally {
+      material.fill(0);
+    }
+    check(
+      plain.length > 91 && plain[0] === 249 && plain[1] === 0 && plain[22] >= 31 && plain[22] <= 34 && read(plain.slice(87, 91)) === plain.length - 91
+    );
+    const payload = plain.slice(91);
+    const body = !headerSigned && bound ? concat(raw.slice(8, 10), stamp, secp256k1.getPublicKey(recipient), payload) : payload;
+    const digest8 = headerSigned ? signedHash(raw.slice(8, 72), secp256k1.getPublicKey(recipient), payload) : sha256(sha256(body));
+    const compact = plain.slice(23, 87);
+    const signer = secp256k1.recoverPublicKey(
+      concat(Uint8Array.of(plain[22] - 31), compact),
+      digest8,
+      { prehash: false }
+    );
+    check(
+      hex2(hash1602(signer)) === hex2(plain.slice(2, 22)) && secp256k1.verify(compact, digest8, signer, {
+        prehash: false,
+        lowS: true,
+        format: "compact"
+      })
+    );
+    return {
+      id: hex2(concat(stamp.reverse(), ripemd160(raw.slice(8)))),
+      sent: sent2,
+      ttl,
+      signer: hex2(signer),
+      payload: hex2(payload),
+      bound,
+      ...headerSigned ? { headerSigned: true } : {}
+    };
+  }
+  var utf8, read, hash1602, check, tagHash;
+  var init_envelope = __esm({
+    "envelope.mjs"() {
+      init_crypto_lib();
+      init_transaction();
+      utf8 = (s) => new TextEncoder().encode(s);
+      read = (b2) => b2.reduceRight((v, n2) => v * 256 + n2, 0);
+      hash1602 = (b2) => ripemd160(sha256(b2));
+      check = (ok) => {
+        if (!ok) throw Error("Invalid BasicSwap envelope");
+      };
+      tagHash = sha256(utf8("Particl SMSG 2.3"));
+    }
+  });
+
+  // negotiated.mjs
+  function threshold(kind) {
+    if (kind === 5) return 9;
+    if (kind === 7) return 2;
+    if (kind === 1) return 6;
+    throw Error("Unsupported swap protocol");
+  }
+  async function negotiate(a, ad) {
+    const current7 = threshold(a.kind);
+    if (a.protocol < current7 || ad.bound && !ad.headerSigned) return current7 - 1;
+    if (a.protocol === 9 && [a.get, a.pay].includes("XBT")) {
+      const pins = await (globalThis.browser ?? globalThis.chrome)?.storage?.local?.get?.("legacyXbtMakers");
+      if (Array.isArray(pins?.legacyXbtMakers) && pins.legacyXbtMakers.includes(a.maker)) return current7 - 1;
+    }
+    return current7;
+  }
+  function bidVersion(a) {
+    const current7 = threshold(a.kind);
+    const v = a.bidProtocol === void 0 ? current7 - 1 : a.bidProtocol;
+    if (v !== current7 - 1 && !(v === current7 && a.protocol >= current7))
+      throw Error("Invalid saved bid protocol");
+    return v;
+  }
+  var needsHeader, negotiated;
+  var init_negotiated = __esm({
+    "negotiated.mjs"() {
+      needsHeader = (a) => bidVersion(a) >= threshold(a.kind);
+      negotiated = (a, m) => !needsHeader(a) || m?.headerSigned === true && m.bound === true;
+    }
+  });
+
+  // rehearsal.mjs
+  function refundScript(a, b2, lock3) {
+    const n2 = [];
+    for (let i = lock3; i; i >>>= 8) n2.push(i & 255);
+    if (n2.at(-1) & 128) n2.push(0);
+    const csv = lock3 < 17 ? [80 + lock3] : [n2.length, ...n2];
+    return Uint8Array.of(
+      99,
+      81,
+      178,
+      117,
+      ...lockScript(a, b2),
+      103,
+      ...csv,
+      178,
+      117,
+      33,
+      ...b2,
+      172,
+      104
+    );
+  }
+  var init_rehearsal = __esm({
+    "rehearsal.mjs"() {
+      init_crypto_lib();
+      init_swap_sign();
+      init_adaptor();
+    }
+  });
+
+  // preflight.mjs
+  function confirmationAllowance(coin) {
+    if (!isUtxoChain(coin)) throw Error("Unsupported funding chain");
+    return 6 * 3 * (coin === "LTC" ? 150 : 600);
+  }
+  function check2(ok) {
+    if (!ok) throw Error("Unverified transaction");
+  }
+  function coordinationScript(chain2) {
+    check2(isUtxoChain(chain2) && Object.hasOwn(fees, chain2));
+    const script = fees[chain2];
+    check2(/^0014[0-9a-f]{40}$/.test(script) && !/^00140{40}$/.test(script) && (chain2 !== "LTC" || script !== fees.BTC && script !== fees.XBT));
+    return script;
+  }
+  function coordination(chain2, net) {
+    const script = coordinationScript(chain2);
+    check2(typeof net === "bigint" && net > 0n);
+    const amount6 = (net * 200n + 9799n) / 9800n;
+    check2(amount6 >= 546n && net + amount6 <= 2100000000000000n);
+    return { amount: amount6, script };
+  }
+  function verifyPayment(plan2, raw) {
+    const { chain: chain2, input, joint: joint2, amount: amount6, change, networkFee, limit: limit2 } = plan2;
+    const tx = transaction(unhex(raw));
+    const fee4 = coordination(chain2, amount6);
+    const inputs = Array.isArray(input) ? input : [input];
+    check2(
+      typeof networkFee === "bigint" && networkFee > 0n && typeof limit2 === "bigint" && networkFee <= limit2 && limit2 <= 100000n && inputs.length > 0 && inputs.length <= 32 && inputs.length === tx.inputs.length && inputs.every((i) => typeof i.amount === "bigint" && i.amount > 0n && i.amount <= 2100000000000000n)
+    );
+    const rest = inputs.reduce((sum2, i) => sum2 + i.amount, 0n) - amount6 - fee4.amount - networkFee;
+    const scripts = [joint2, fee4.script];
+    if (rest) scripts.push(change);
+    check2(
+      (!rest || rest >= 546n) && new Set(scripts).size === scripts.length && inputs.every((i) => !scripts.includes(i.script)) && scripts.every(
+        (s) => typeof s === "string" && /^0014[0-9a-f]{40}$/.test(s)
+      )
+    );
+    const funding4 = { ...tx, inputs: tx.inputs.map((v, i) => ({ ...v, prevAmount: inputs[i].amount, script: unhex(inputs[i].script, 22) })) };
+    inputs.forEach((prev, i) => verifyInput(chain2, tx, prev, 4294967294, funding4, i));
+    const expected = [{ amount: amount6, script: joint2 }, fee4];
+    if (rest) expected.push({ amount: rest, script: change });
+    check2(
+      tx.outputs.length === expected.length && tx.outputs.every(
+        (o, i) => o.amount === expected[i].amount && hex2(o.script) === expected[i].script
+      )
+    );
+    return tx.id;
+  }
+  function verifyInput(chain2, tx, input, sequence, funding4, index = 0) {
+    const vin = tx.inputs[index];
+    check2(
+      isUtxoChain(chain2) && (input.chain === void 0 || input.chain === chain2) && tx.version === 2 && tx.locktime === 0 && tx.segwit && (funding4 || tx.inputs.length === 1) && hex2(vin.txid) === input.txid && vin.vout === input.vout && !vin.script.length && vin.sequence === sequence && vin.witness.length === 2 && vin.witness[0].at(-1) === (chain2 === "XBT" ? 33 : 1)
+    );
+    const [signature2, pub4] = vin.witness;
+    const script = keyScript(pub4);
+    check2(
+      pub4.length === 33 && input.script === "0014" + hex2(script.slice(3, 23))
+    );
+    const digest8 = funding4 ? fundingDigest(chain2, funding4, index) : spendDigest(chain2, {
+      ...tx,
+      txid: vin.txid,
+      vout: vin.vout,
+      sequence: vin.sequence,
+      script,
+      prevAmount: input.amount
+    });
+    check2(
+      secp256k1.verify(signature2.slice(0, -1), digest8, pub4, {
+        prehash: false,
+        lowS: true,
+        format: "der"
+      })
+    );
+  }
+  function verifyRecovery(plan2, raw) {
+    const { chain: chain2, txid, joint: joint2, amount: amount6, destination: destination3, networkFee, limit: limit2 } = plan2;
+    const tx = transaction(unhex(raw));
+    check2((plan2.vout === void 0 || plan2.vout === 0) && typeof amount6 === "bigint" && amount6 <= 2100000000000000n && typeof networkFee === "bigint" && networkFee > 0n && typeof limit2 === "bigint" && networkFee <= limit2 && limit2 <= 100000n && typeof destination3 === "string" && /^0014[0-9a-f]{40}$/.test(destination3) && destination3 !== joint2 && amount6 - networkFee >= 546n && tx.outputs.length === 1 && tx.outputs[0].amount === amount6 - networkFee && hex2(tx.outputs[0].script) === destination3);
+    verifyInput(chain2, tx, { txid, vout: 0, amount: amount6, script: joint2 }, 0);
+    return tx.id;
+  }
+  function verifyInclusion(chain2, expected, response, tip, minDepth) {
+    const lock3 = lockOutput(
+      unhex(response.raw),
+      expected.script,
+      expected.amount
+    );
+    check2(lock3.txid === expected.txid && lock3.vout === expected.vout);
+    return verifyProof(chain2, response, tip, minDepth);
+  }
+  function verifyDeposit(chain2, expected, response, tip, minDepth, walletInput = false) {
+    const reward = walletInput === true && response.pos === 0;
+    if (reward) check2(tip.coinbase === true && tip.headerVerified === true && tip.height >= rewardHeight(chain2, response.at, tip.parentMtp));
+    depositOutput(unhex(response.raw), expected, reward, chain2);
+    return verifyProof(chain2, response, tip, minDepth, reward);
+  }
+  function spends(raw, outpoint2) {
+    unhex(outpoint2.txid, 32);
+    const tx = transaction(unhex(raw));
+    return tx.inputs.some(
+      (i) => hex2(i.txid) === outpoint2.txid && i.vout === outpoint2.vout
+    ) ? tx.id : null;
+  }
+  function verifySpend(chain2, outpoint2, response, tip, minDepth) {
+    check2(spends(response.raw, outpoint2));
+    return verifyProof(chain2, response, tip, minDepth);
+  }
+  function verifyProof(chain2, response, tip, minDepth, reward = false) {
+    check2(
+      isUtxoChain(chain2) && response.coin === chain2 && tip.chain === chain2 && response.tip === tip.hash && response.height === tip.height && Number.isSafeInteger(tip.height) && Number.isSafeInteger(response.at) && response.at > 0 && Number.isSafeInteger(minDepth) && minDepth > 0 && tip.height - response.at + 1 >= minDepth
+    );
+    unhex(tip.hash, 32);
+    const tx = transaction(unhex(response.raw), reward, chain2);
+    check2(tx.strippedSize !== 64);
+    let hash8 = unhex(tx.id, 32).reverse(), pos = response.pos;
+    check2(
+      Array.isArray(response.branch) && response.branch.length <= 20 && Number.isSafeInteger(pos) && pos >= (reward ? 0 : 1) && pos < 2 ** response.branch.length
+    );
+    for (const sibling of response.branch) {
+      const other = unhex(sibling, 32).reverse();
+      check2(!(pos & 1) || hex2(hash8) !== hex2(other));
+      hash8 = sha256(sha256(pos & 1 ? concat(other, hash8) : concat(hash8, other)));
+      pos >>>= 1;
+    }
+    check2(hex2(hash8.reverse()) === response.root);
+    return {
+      txid: tx.id,
+      height: response.at,
+      depth: tip.height - response.at + 1
+    };
+  }
+  var isUtxoChain, fees;
+  var init_preflight = __esm({
+    "preflight.mjs"() {
+      init_transaction();
+      init_crypto_lib();
+      init_swap_sign();
+      isUtxoChain = (chain2) => ["BTC", "XBT", "LTC"].includes(chain2);
+      fees = Object.freeze({
+        BTC: "0014655c537dfab000a3864e926dfbc9c796ea684bde",
+        XBT: "0014fa654b8076f0de2315aea28a3a9276e02bd3e571",
+        LTC: "001486c4d7e8f7dba28e55e6e65e0e17b2156d61c1ce"
+      });
+    }
+  });
+
+  // peer.mjs
+  var peer_exports = {};
+  __export(peer_exports, {
+    claimSignatures: () => claimSignatures,
+    createBid: () => createBid,
+    decode: () => decode,
+    encode: () => encode3,
+    fillAmount: () => fillAmount,
+    fundSecond: () => fundSecond,
+    hasDirectNostr: () => hasDirectNostr,
+    hasOfferTime: () => hasOfferTime,
+    inspect: () => inspect,
+    inspectOperator: () => inspectOperator,
+    inspectUtxo: () => inspectOperator,
+    matchesProtocol: () => matchesProtocol,
+    operatorBid: () => operatorBid,
+    operatorClaim: () => operatorClaim,
+    operatorRefundReply: () => operatorRefundReply,
+    prepareFunding: () => prepareFunding,
+    proofHash: () => proofHash,
+    proven: () => proven,
+    recordId: () => recordId,
+    refundReply: () => refundReply,
+    resumeClaim: () => resumeClaim,
+    utxoMinimum: () => utxoMinimum,
+    utxoProtocol: () => utxoProtocol,
+    verifyLocks: () => verifyLocks,
+    verifyOfferEvent: () => verifyOfferEvent
+  });
+  function utxoProtocol(get, pay) {
+    const supported2 = Object.values(directCoins);
+    if (get === pay || !supported2.includes(get) || !supported2.includes(pay)) return null;
+    return get === "LTC" || pay === "LTC" ? 8 : 9;
+  }
+  function matchesProtocol(get, pay, version2) {
+    const standard = utxoProtocol(get, pay);
+    return standard !== null && (version2 === standard || version2 === 9);
+  }
+  function utxoMinimum(chain2) {
+    requireThat(Object.values(directCoins).includes(chain2), "Unsupported UTXO chain");
+    return chain2 === "LTC" ? 100000n : 25000n;
+  }
+  function validAmounts(a, b2, o, payment) {
+    return o[6] >= utxoMinimum(a) && o[6] <= o[4] && o[4] <= maximum && o[5] >= utxoMinimum(b2) && o[5] <= maximum && payment >= utxoMinimum(b2);
+  }
+  function requireThat(ok, why) {
+    if (!ok) throw Error(why);
+  }
+  function varint(n2) {
+    const out = [];
+    n2 = BigInt(n2);
+    requireThat(n2 >= 0n && n2 <= 0x7fffffffffffffffn, "Bad integer");
+    while (n2 > 127n) {
+      out.push(Number(n2 & 127n) | 128);
+      n2 >>= 7n;
+    }
+    return bytes3(...out, Number(n2));
+  }
+  function encode3(type, ...values) {
+    const chunks = [bytes3(type)];
+    values.forEach((v, i) => {
+      if (v === null) return;
+      const tag2 = (i + 1) * 8;
+      if (v instanceof Uint8Array)
+        chunks.push(varint(tag2 + 2), varint(v.length), v);
+      else chunks.push(varint(tag2), varint(v));
+    });
+    return hex2(concat(...chunks));
+  }
+  function decode(raw, type, layout2 = schema[type], required = type !== 1) {
+    const b2 = unhex(raw);
+    requireThat(b2[0] === type && b2.length <= 65536, "Unexpected swap message");
+    let at = 1, last = 0;
+    function read2() {
+      let n2 = 0n;
+      for (let i = 0; i < 9 && at < b2.length; i++) {
+        const x = b2[at++];
+        n2 |= BigInt(x & 127) << BigInt(i * 7);
+        if (x < 128) {
+          requireThat(!i || x !== 0, "Nonminimal integer");
+          return n2;
+        }
+      }
+      throw Error("Malformed integer");
+    }
+    const fields2 = [];
+    while (at < b2.length) {
+      const tag2 = Number(read2()), field2 = Math.floor(tag2 / 8), wire = tag2 % 8;
+      requireThat(
+        field2 > last && layout2[field2 - 1] === (wire === 0 ? "i" : wire === 2 ? "b" : "!"),
+        "Unexpected field"
+      );
+      last = field2;
+      const value2 = read2();
+      requireThat(value2 > 0n, "Default field");
+      if (!wire) fields2[field2] = value2;
+      else {
+        requireThat(value2 <= BigInt(b2.length - at), "Truncated field");
+        fields2[field2] = b2.slice(at, at + Number(value2));
+        at += Number(value2);
+      }
+    }
+    if (required)
+      for (let i = 1; i <= layout2.length; i++)
+        requireThat(fields2[i] !== void 0, "Missing field");
+    return fields2;
+  }
+  function proofHash(label2, pub4, id5) {
+    return sha256(
+      concat(utf82("proof " + label2 + " owned for swap"), pub4, unhex(id5, 28))
+    );
+  }
+  function hasDirectNostr(field2) {
+    if (!field2 || field2.length > 256) return false;
+    const routes = String.fromCharCode(...field2).split(",");
+    const seen2 = /* @__PURE__ */ new Set();
+    for (const route2 of routes) {
+      const name = route2.startsWith("b.") ? route2.slice(2) : route2;
+      if (!["smsg", "simplex", "nostr"].includes(name) || seen2.has(name))
+        return false;
+      seen2.add(name);
+    }
+    return routes.includes("nostr");
+  }
+  async function verifyOfferEvent(o, event2, now5 = Math.floor(Date.now() / 1e3)) {
+    const { openEvent: openEvent2 } = await Promise.resolve().then(() => (init_envelope(), envelope_exports));
+    const { channel: channel2 } = await Promise.resolve().then(() => (init_broadcast(), broadcast_exports));
+    const msg = await openEvent2(event2, unhex(channel2, 32), now5);
+    const evmCount = [o.pay, o.get].filter((c) => c === "ETH" || c === "USDC").length;
+    const m = decode(msg.payload, 1, evmCount ? "iiiiiiiiii------ii-ibb" : "iiiiiiiiii----iiii-ib");
+    const text7 = new TextDecoder("utf-8", { fatal: true });
+    const escrow3 = "0x7df19ad2321ad2da0f20e9c1d51378d9eb100ea6";
+    const direct2 = utxoProtocol(o.get, o.pay);
+    const xmr = o.get === "XMR" || o.pay === "XMR";
+    const matchProtocol = evmCount ? evmCount === 1 && (o.protocol === 1 || o.protocol === 2 || o.protocol === 9 && [o.pay, o.get].includes("XBT")) && o.kind === 7 && text7.decode(m[22]).toLowerCase() === escrow3 : (direct2 ? matchesProtocol(o.get, o.pay, o.protocol) : xmr && [8, 9].includes(o.protocol)) && o.kind === 5 && m[15] > 0n && m[16] > 0n && (!direct2 || m[7] >= 600n && m[7] <= 172800n && validAmounts(o.get, o.pay, m, m[5]));
+    requireThat(
+      msg.id === o.id && matchProtocol && Number(m[1]) === o.protocol && reviewCoins[m[2]] === o.get && reviewCoins[m[3]] === o.pay && o.pay !== o.get && String(m[4]) === o.receive && String(m[5]) === o.send && String(m[6]) === o.minimum && msg.sent + Number(m[7]) === o.expires && o.expires > now5 && Number(m[8]) === o.unit && Number(m[9]) === o.lock && Number(m[10]) === o.kind && (m[17] ?? 0n) === BigInt(o.variable) && (m[18] ?? 0n) === BigInt(o.flexible) && hasDirectNostr(m[21]),
+      "Signed offer differs from displayed terms"
+    );
+    return msg.signer;
+  }
+  function proven(proof, label2, id5) {
+    const pub4 = proof.slice(0, 33);
+    requireThat(
+      proof.length === 97 && secp256k1.verify(proof.slice(33), proofHash(label2, pub4, id5), pub4, options),
+      "Invalid " + label2 + " ownership proof"
+    );
+    return pub4;
+  }
+  function fillAmount(full, payment, min2, variable, requested) {
+    requireThat(min2 > 0n && payment > 0n && requested >= min2 && requested <= full && (requested === full || variable === true), "Invalid fill size");
+    const amount6 = (payment * requested + full - 1n) / full;
+    requireThat(
+      (amount6 * full - payment * requested) * 10000n <= payment * requested,
+      "Partial fill outside fixed rate"
+    );
+    return amount6;
+  }
+  function terms(approved2, offer, network = "regtest") {
+    const o = decode(offer.payload, 1);
+    const ids = network === "main" ? directCoins : coins;
+    const a = ids[o[2]], b2 = ids[o[3]];
+    const protocol = utxoProtocol(a, b2);
+    requireThat(
+      approved2.network === network && approved2.offer === offer.id && o[7] > 0n && (network !== "main" || (approved2.minimum === void 0 || BigInt(approved2.minimum) === o[6]) && (approved2.variable === void 0 || approved2.variable === (o[17] === 1n)) && (approved2.flexible === void 0 || approved2.flexible === false)) && (offer.sent === void 0 || Number.isSafeInteger(offer.sent) && BigInt(approved2.expires) <= BigInt(offer.sent) + o[7]) && approved2.maker === offer.src && !!approved2.maker && !!approved2.taker && approved2.maker !== approved2.taker && a && b2 && a !== b2 && a === approved2.get && b2 === approved2.pay && (network === "main" ? matchesProtocol(a, b2, Number(o[1])) && (approved2.protocol ?? protocol) === Number(o[1]) : o[1] === BigInt(protocol)) && o[10] === 5n && !o[18] && (!o[17] || o[17] === 1n) && fillAmount(o[4], o[5], o[6], o[17] === 1n, BigInt(approved2.receive)) === BigInt(approved2.send) && validAmounts(a, b2, o, BigInt(approved2.send)) && o[8] === BigInt(approved2.unit) && o[9] === BigInt(approved2.lock) && o[15] > 0n && o[16] > 0n && o[15] <= BigInt(approved2.maxRate) && o[16] <= BigInt(approved2.maxRate) && hasDirectNostr(o[21]),
+      "Offer outside approval"
+    );
+    const n2 = o[8] === 1n ? o[9] : (o[9] + 511n) / 512n;
+    requireThat(
+      [1n, 2n].includes(o[8]) && n2 > 0n && n2 <= 65535n,
+      "Unsafe relative lock"
+    );
+    return { a, b: b2, csv: Number(n2) + (o[8] === 2n ? 4194304 : 0), rate: o[15] };
+  }
+  function createBid(approved2, offer, keys, validFor, now5) {
+    terms(approved2, offer);
+    return bidPayload(approved2, offer, keys, validFor, now5);
+  }
+  function hasOfferTime(expires, now5 = Math.floor(Date.now() / 1e3)) {
+    return Number.isSafeInteger(expires) && Number.isSafeInteger(now5) && expires - now5 >= 120;
+  }
+  function operatorBid(approved2, offer, keys, now5) {
+    operatorTerms(approved2, offer);
+    requireThat(
+      Number.isSafeInteger(now5) && now5 >= 0 && hasOfferTime(approved2.expires, now5) && (offer.sent === void 0 || now5 >= offer.sent - 60) && (keys.identity === void 0 || hex2(secp256k1.getPublicKey(keys.identity)) === approved2.taker),
+      "Invalid operator bid deadline or identity"
+    );
+    return bidPayload(approved2, offer, keys, 600, now5);
+  }
+  function messageTime(id5) {
+    unhex(id5, 28);
+    const time3 = Number(BigInt("0x" + id5.slice(0, 16)));
+    requireThat(Number.isSafeInteger(time3) && time3 > 0, "Invalid SMSG time");
+    return time3;
+  }
+  function hasEnvelope(offer) {
+    return offer.ttl !== void 0 || offer.bound !== void 0;
+  }
+  function operatorTerms(approved2, offer) {
+    const protocol = utxoProtocol(approved2.get, approved2.pay);
+    if (hasEnvelope(offer)) {
+      requireThat(
+        offer.signer === approved2.maker && offer.sent === messageTime(offer.id) && Number.isSafeInteger(offer.ttl) && offer.ttl > 0 && offer.ttl <= 7 * 86400 && Number.isSafeInteger(approved2.expires) && approved2.expires > offer.sent,
+        "Invalid offer envelope"
+      );
+    }
+    requireThat(
+      protocol && approved2.maxRate === 1e5 && (approved2.protocol === void 0 || matchesProtocol(approved2.get, approved2.pay, approved2.protocol)) && (approved2.kind === void 0 || approved2.kind === 5) && (approved2.id === void 0 || approved2.id === offer.id) && (offer.signer === void 0 || offer.signer === offer.src) && [1, 2].includes(approved2.unit) && Number.isSafeInteger(approved2.lock) && unhex(approved2.destination, 20).some(Boolean) && secp256k1.utils.isValidPublicKey(unhex(approved2.maker, 33)) && secp256k1.utils.isValidPublicKey(unhex(approved2.taker, 33)),
+      "Unsupported operator terms"
+    );
+    return terms(approved2, offer, "main");
+  }
+  function bidPayload(approved2, offer, keys, validFor, now5) {
+    requireThat(
+      Number.isSafeInteger(now5) && Number.isSafeInteger(approved2.expires) && now5 < approved2.expires && Number.isSafeInteger(validFor) && validFor >= 600 && validFor <= 3600,
+      "Invalid bid time"
+    );
+    requireThat(secp256k1.utils.isValidSecretKey(keys.view), "Invalid view key");
+    const pub4 = secp256k1.getPublicKey(keys.share);
+    const lock3 = secp256k1.getPublicKey(keys.lock);
+    const local6 = [pub4, lock3, secp256k1.getPublicKey(keys.view)];
+    if (keys.identity !== void 0) local6.push(secp256k1.getPublicKey(keys.identity));
+    checkSwapKeys(local6);
+    const proof = concat(
+      pub4,
+      secp256k1.sign(proofHash("kbsf", pub4, offer.id), keys.share, options)
+    );
+    return encode3(
+      5,
+      approved2.kind === 5 ? bidVersion(approved2) : 8,
+      unhex(offer.id, 28),
+      validFor,
+      approved2.receive,
+      approved2.send,
+      lock3,
+      keys.view,
+      proof,
+      unhex(approved2.destination, 20),
+      utf82("nostr")
+    );
+  }
+  function checkSwapKeys(keys) {
+    requireThat(keys.every((k) => k.length === 33 && secp256k1.utils.isValidPublicKey(k)) && new Set(keys.map((k) => hex2(k.slice(1)))).size === keys.length, "Repeated or invalid swap key");
+  }
+  function checkSpend(raw, prev, script, sequence, fee4, destination3) {
+    const t2 = transaction(raw), [input] = t2.inputs, [out] = t2.outputs;
+    requireThat(
+      t2.version === 2 && !t2.segwit && t2.locktime === 0 && t2.inputs.length === 1 && !input.script.length && hex2(input.txid) === prev.txid && input.vout === prev.vout && input.sequence === sequence && t2.outputs.length === 1 && out.amount >= 546n && prev.amount - out.amount === fee4 && (destination3 ? hex2(out.script) === destination3 : /^0014[0-9a-f]{40}$/.test(hex2(out.script))),
+      "Invalid spend outpoint, sequence, destination or fee"
+    );
+    return {
+      ...t2,
+      txid: input.txid,
+      vout: input.vout,
+      sequence,
+      prevAmount: prev.amount,
+      script
+    };
+  }
+  function verifySig(chain2, tx, pub4, sig) {
+    requireThat(
+      sig.at(-1) === (chain2 === "XBT" ? 33 : 1) && secp256k1.verify(sig.slice(0, -1), spendDigest(chain2, tx), pub4, {
+        ...options,
+        format: "der"
+      }),
+      "Invalid refund signature"
+    );
+  }
+  async function inspect(approved2, messages) {
+    return inspectTranscript(approved2, messages, "regtest");
+  }
+  async function inspectOperator(approved2, messages) {
+    return inspectTranscript(approved2, messages, "main");
+  }
+  function stockReply(approved2, offer, bid, m) {
+    return offer.bound === false && approved2.stockBid === bid.id && m.bound === false && m.signer === approved2.maker && Number.isSafeInteger(m.received) && m.received >= messageTime(bid.id) && m.payload.slice(2, 62) === "0a1c" + bid.id;
+  }
+  function checkTimeline(approved2, messages) {
+    const [offer, bid] = messages;
+    if (approved2.kind === 5) requireThat(messages.slice(1).every((m) => negotiated(approved2, m)), "Wrong SMSG version");
+    const start = messageTime(bid.id);
+    requireThat(
+      start >= offer.sent - 60 && hasOfferTime(approved2.expires, start),
+      "Bid outside offer lifetime"
+    );
+    let prior = start;
+    for (let i = 2; i < messages.length; i++) {
+      const m = messages[i], stock = i !== 3 && stockReply(approved2, offer, bid, m);
+      const time3 = stock ? m.received : messageTime(m.id);
+      if (i !== 3 && !stock) requireThat(
+        m.bound === true && m.signer === approved2.maker && m.sent === time3 && Number.isSafeInteger(m.ttl) && m.ttl > 0 && m.ttl <= 7 * 86400,
+        "Unauthenticated maker reply"
+      );
+      requireThat(
+        time3 >= prior - 60 && (i !== 2 || time3 < start + 600 + 60),
+        "Out-of-order swap message"
+      );
+      prior = Math.max(prior, time3);
+    }
+  }
+  async function inspectTranscript(approved2, messages, network) {
+    requireThat(
+      messages.length >= 3 && messages.length <= 6,
+      "Incomplete transcript"
+    );
+    const [offer, bid] = messages;
+    const { a, b: b2, csv, rate } = network === "main" ? operatorTerms(approved2, offer) : terms(approved2, offer);
+    const authenticated = network === "main" && hasEnvelope(offer);
+    if (authenticated) checkTimeline(approved2, messages);
+    const ids = /* @__PURE__ */ new Set();
+    const [, f2, l, s, c, r] = messages.map(({ id: id5, src, dst, payload, signer, bound }, i) => {
+      unhex(id5, 28);
+      requireThat(!ids.has(id5), "Duplicate envelope");
+      ids.add(id5);
+      const forward = i === 1 || i === 3;
+      if (i)
+        requireThat(
+          src === (forward ? approved2.taker : approved2.maker) && (network !== "main" || (signer === void 0 || signer === src) && (bound === void 0 || bound === true || !forward && authenticated && stockReply(approved2, offer, bid, messages[i]))) && dst === (forward ? approved2.maker : approved2.taker),
+          "Unexpected peer"
+        );
+      const m = decode(payload, types[i]);
+      if (i > 1) requireThat(hex2(m[1]) === bid.id, "Wrong bid");
+      return m;
+    });
+    requireThat(
+      f2[1] === BigInt(approved2.kind === 5 ? bidVersion(approved2) : 8) && hex2(f2[2]) === offer.id && f2[3] >= 600n && f2[3] <= (authenticated ? 600n : 3600n) && f2[4] === BigInt(approved2.receive) && f2[5] === BigInt(approved2.send) && hex2(f2[9]) === approved2.destination && f2[9].length === 20 && hex2(f2[10]) === hex2(utf82("nostr")) && secp256k1.utils.isValidSecretKey(f2[7]) && secp256k1.utils.isValidSecretKey(l[3]),
+      "Changed bid"
+    );
+    const follower = f2[6], leader = l[2];
+    const x = proven(f2[8], "kbsf", offer.id), y2 = proven(l[4], "kbsl", bid.id);
+    checkSwapKeys([x, y2, follower, leader, secp256k1.getPublicKey(f2[7]), secp256k1.getPublicKey(l[3])]);
+    const joint2 = secp256k1.Point.fromBytes(x).add(secp256k1.Point.fromBytes(y2)).toBytes(true);
+    const script = lockScript(leader, follower), back = refundScript(leader, follower, csv);
+    requireThat(
+      hex2(script) === hex2(l[6]) && hex2(back) === hex2(l[8]),
+      "Bad lock or refund script"
+    );
+    const lock3 = lockOutput(l[5], p2wsh(script), f2[4]);
+    const fee4 = (vsize2) => (BigInt(vsize2) * rate + 999n) / 1000n;
+    const refund = checkSpend(l[7], lock3, script, csv, fee4(150), p2wsh(back));
+    verifySig(a, refund, leader, l[10]);
+    const vsize = 82 + Math.ceil((153 + back.length) / 4);
+    const refundSpend = checkSpend(
+      l[9],
+      { txid: refund.id, vout: 0, amount: refund.outputs[0].amount },
+      back,
+      1,
+      fee4(vsize)
+    );
+    const second = {
+      chain: b2,
+      amount: f2[5],
+      script: "0014" + hex2(keyScript(joint2).slice(3, 23))
+    };
+    if (s) {
+      verifySig(a, refund, follower, s[3]);
+      await verifyEncrypted(follower, y2, spendDigest(a, refundSpend), s[2]);
+    }
+    let claim;
+    if (c) {
+      requireThat(
+        hex2(proven(c[3], "key", bid.id)) === hex2(leader),
+        "Wrong leader"
+      );
+      claim = checkSpend(
+        c[2],
+        lock3,
+        script,
+        0,
+        fee4(150) + 12n,
+        "0014" + approved2.destination
+      );
+      if (r) await verifyEncrypted(leader, x, spendDigest(a, claim), r[2]);
+    }
+    return {
+      a,
+      b: b2,
+      lock: lock3,
+      second,
+      joint: joint2,
+      leader,
+      follower,
+      x,
+      y: y2,
+      refund,
+      refundSpend,
+      refundCipher: s?.[2],
+      claim,
+      release: r?.[2]
+    };
+  }
+  async function verifyLocks(approved2, messages, locks) {
+    requireThat(
+      [5, 6].includes(messages.length) && locks.length === messages.length - 4,
+      "Missing lock proof"
+    );
+    const t2 = await inspect(approved2, messages);
+    for (const [i, { raw, proof, anchor: anchor3 }] of locks.entries()) {
+      const expected = i ? lockOutput(unhex(raw), t2.second.script, t2.second.amount) : t2.lock;
+      confirmedLock(expected, i ? t2.b : t2.a, raw, proof, anchor3, approved2.depth);
+    }
+    return t2;
+  }
+  async function fundSecond(approved2, messages, locks, deposit2, key2, changeKey) {
+    requireThat(messages.length === 5, "Unexpected funding stage");
+    const { b: b2, second, joint: joint2 } = await verifyLocks(approved2, messages, locks);
+    const { raw, proof, anchor: anchor3 } = deposit2;
+    const { txid, vout, fee: fee4, coordinator, coordinationFee } = approved2.funding;
+    const amount6 = BigInt(approved2.funding.amount);
+    const script = concat(
+      bytes3(0, 20),
+      keyScript(secp256k1.getPublicKey(key2)).slice(3, 23)
+    );
+    confirmedDeposit(
+      { txid, vout, amount: amount6, script: hex2(script) },
+      b2,
+      raw,
+      proof,
+      anchor3,
+      approved2.depth
+    );
+    const change = amount6 - second.amount - BigInt(fee4) - BigInt(coordinationFee);
+    requireThat(change === 0n || change >= 546n && changeKey?.length === 33 && secp256k1.utils.isValidPublicKey(changeKey), "Invalid wallet change");
+    const prev = { txid: unhex(txid, 32), vout, amount: amount6, script };
+    const signed2 = fundLock(b2, key2, prev, {
+      chain: b2,
+      joint: joint2,
+      txid: prev.txid,
+      vout,
+      prevAmount: amount6,
+      amount: second.amount,
+      fee: BigInt(fee4),
+      maxFee: BigInt(approved2.funding.maxFee),
+      coordinator: unhex(coordinator, 33),
+      coordinationFee: BigInt(coordinationFee),
+      changeKey
+    });
+    const out = lockOutput(signed2.raw, second.script, second.amount);
+    const outputs = transaction(signed2.raw).outputs;
+    requireThat(
+      outputs.length === (change ? 3 : 2) && outputs[1].amount === BigInt(coordinationFee) && (!change || outputs[2].amount === change && hex2(outputs[2].script) === "0014" + hex2(keyScript(changeKey).slice(3, 23))),
+      "Unexpected payment or change"
+    );
+    requireThat(
+      out.txid === hex2(signed2.id) && out.vout === 0,
+      "Unexpected funding output"
+    );
+    return hex2(signed2.raw);
+  }
+  function recordId(bid) {
+    return hex2(sha256(unhex(bid, 28)));
+  }
+  async function prepareFunding(entropy2, approved2, messages, locks, deposit2, keys) {
+    const t2 = await verifyLocks(approved2, messages, locks);
+    requireThat(approved2.network === "regtest" && messages.length === 5 && hex2(secp256k1.getPublicKey(keys.lock)) === hex2(t2.follower) && hex2(secp256k1.getPublicKey(keys.share)) === hex2(t2.x), "Wrong funding state");
+    const { branch = 0, index = 0 } = approved2.funding;
+    return withAddressKey(entropy2, t2.b, branch, index, async (secret, change) => {
+      const raw = await fundSecond(approved2, messages, locks, deposit2, secret, change);
+      const jointId = transaction(unhex(raw)).id;
+      if (approved2.operator) {
+        const p = approved2.funding;
+        const input = { txid: p.txid, vout: p.vout, amount: BigInt(p.amount), script: deposit2.anchor.script };
+        const plan2 = {
+          chain: t2.b,
+          input,
+          joint: t2.second.script,
+          amount: t2.second.amount,
+          networkFee: BigInt(p.fee),
+          limit: BigInt(p.maxFee),
+          change: "0014" + hex2(keyScript(change).slice(3, 23))
+        };
+        requireThat(verifyPayment(plan2, raw) === jointId, "Unverified funding transaction");
+      }
+      const existing = await withCheckpoint(entropy2, recordId(messages[1].id), async (stored) => {
+        requireThat(stored.raw === raw && stored.jointId === jointId, "Conflicting lock");
+        return stored.raw;
+      }, true);
+      if (existing) return existing;
+      await checkpoint(entropy2, recordId(messages[1].id), keys.share, {
+        network: "regtest",
+        chain: t2.a,
+        branch: "refund",
+        vout: 0,
+        jointId,
+        amount: String(t2.second.amount),
+        fee: approved2.funding.maxFee,
+        destination: "0014" + hex2(keyScript(change).slice(3, 23)),
+        spendId: t2.refundSpend.id,
+        peer: hex2(t2.y),
+        signer: hex2(t2.follower),
+        joint: hex2(t2.joint),
+        digest: hex2(spendDigest(t2.a, t2.refundSpend)),
+        encrypted: hex2(t2.refundCipher),
+        lockKey: hex2(keys.lock),
+        approved: { ...approved2, secondTxid: jointId },
+        messages,
+        raw
+      });
+      return raw;
+    });
+  }
+  async function resumeClaim(entropy2, bid, release, locks) {
+    return withCheckpoint(entropy2, recordId(bid), async (t2, share) => {
+      requireThat(t2.messages[1].id === bid && t2.approved.secondTxid === t2.jointId && transaction(unhex(t2.raw)).id === t2.jointId, "Wrong funding record");
+      const lock3 = unhex(t2.lockKey, 32);
+      try {
+        return await claimSignatures(t2.approved, [...t2.messages, release], locks, { lock: lock3, share });
+      } finally {
+        lock3.fill(0);
+      }
+    });
+  }
+  async function claimSignatures(approved2, messages, locks, keys) {
+    requireThat(messages.length === 6, "Missing lock release");
+    const { a, leader, follower, x, claim, release } = await verifyLocks(
+      approved2,
+      messages,
+      locks
+    );
+    requireThat(
+      locks[1].anchor.txid === approved2.secondTxid && locks[1].anchor.vout === 0,
+      "Wrong second lock"
+    );
+    return signClaim(approved2, { a, leader, follower, x, claim, release }, keys);
+  }
+  async function operatorClaim(approved2, messages, keys) {
+    requireThat(messages.length === 6, "Missing release");
+    checkLocalBid(approved2, messages, keys);
+    const t2 = await inspectOperator(approved2, messages);
+    const sigs = await signClaim(approved2, t2, keys);
+    const { signedBytes: signedBytes2 } = await Promise.resolve().then(() => (init_swap_sign(), swap_sign_exports));
+    return { txid: t2.claim.id, raw: hex2(signedBytes2(t2.claim, [new Uint8Array(), ...sigs.map((s) => unhex(s)), t2.claim.script])) };
+  }
+  async function signClaim(approved2, { a, leader, follower, x, claim, release }, keys) {
+    requireThat(
+      hex2(secp256k1.getPublicKey(keys.lock)) === hex2(follower) && hex2(secp256k1.getPublicKey(keys.share)) === hex2(x),
+      "Wrong local keys"
+    );
+    const revealed = await decrypt(
+      leader,
+      keys.share,
+      spendDigest(a, claim),
+      release
+    );
+    const first2 = concat(revealed, bytes3(a === "XBT" ? 33 : 1));
+    verifySig(a, claim, leader, first2);
+    const last = signLockSpend(a, claim, keys.lock, {
+      chain: a,
+      leader,
+      follower,
+      txid: claim.txid,
+      vout: claim.vout,
+      prevAmount: claim.prevAmount,
+      sequence: 0,
+      destination: unhex("0014" + approved2.destination),
+      maxFee: claim.prevAmount - claim.outputs[0].amount
+    });
+    return [hex2(first2), hex2(last)];
+  }
+  async function refundReply(approved2, messages, keys) {
+    return buildReply(approved2, messages, keys, inspect);
+  }
+  async function operatorRefundReply(approved2, messages, keys) {
+    checkLocalBid(approved2, messages, keys);
+    return buildReply(approved2, messages, keys, inspectOperator);
+  }
+  function checkLocalBid(approved2, messages, keys) {
+    requireThat(
+      (keys.identity === void 0 || hex2(secp256k1.getPublicKey(keys.identity)) === approved2.taker) && (keys.view === void 0 || hex2(keys.view) === hex2(decode(messages[1].payload, 5)[7])),
+      "Wrong local keys"
+    );
+  }
+  async function buildReply(approved2, messages, keys, verify4) {
+    requireThat(messages.length === 3, "Unexpected negotiation stage");
+    const { a, leader, follower, x, y: y2, refund, refundSpend } = await verify4(
+      approved2,
+      messages
+    );
+    requireThat(
+      hex2(secp256k1.getPublicKey(keys.lock)) === hex2(follower) && hex2(secp256k1.getPublicKey(keys.share)) === hex2(x),
+      "Wrong local keys"
+    );
+    const signature2 = signLockSpend(a, refund, keys.lock, {
+      chain: a,
+      leader,
+      follower,
+      txid: refund.txid,
+      vout: refund.vout,
+      prevAmount: refund.prevAmount,
+      sequence: refund.sequence,
+      destination: refund.outputs[0].script,
+      maxFee: refund.prevAmount - refund.outputs[0].amount
+    });
+    const encrypted = await encrypt(keys.lock, y2, spendDigest(a, refundSpend));
+    return encode3(8, unhex(messages[1].id, 28), encrypted, signature2);
+  }
+  var utf82, bytes3, coins, directCoins, reviewCoins, maximum, types, options, schema, p2wsh;
+  var init_peer = __esm({
+    "peer.mjs"() {
+      init_negotiated();
+      init_crypto_lib();
+      init_transaction();
+      init_swap_sign();
+      init_rehearsal();
+      init_adaptor();
+      init_vault();
+      init_preflight();
+      init_recovery();
+      utf82 = (s) => new TextEncoder().encode(s);
+      bytes3 = (...xs) => Uint8Array.of(...xs);
+      coins = { 2: "BTC", 22: "XBT" };
+      directCoins = { ...coins, 3: "LTC" };
+      reviewCoins = { ...directCoins, 6: "XMR", 19: "ETH", 21: "USDC" };
+      maximum = 10000000n * 100000000n;
+      types = [1, 5, 7, 8, 9, 10];
+      options = { prehash: false, lowS: true, format: "compact" };
+      schema = {
+        1: "iiiiiiiiii----iii--ib",
+        5: "ibiiibbbbb",
+        7: "bbbbbbbbbb",
+        8: "bbb",
+        9: "bbb",
+        10: "bb"
+      };
+      p2wsh = (s) => "0020" + hex2(sha256(s));
+    }
+  });
+
+  // listing.mjs
+  async function checkListing(s, dispatch) {
+    const { offer: id5, approved: a } = s;
+    const result = await dispatch({ type: "nostr-offer", id: id5, maker: a.maker });
+    if (result?.active !== true || result.id !== id5 || result.maker !== a.maker || a.expires <= Math.floor(Date.now() / 1e3)) throw Error("Refresh the signed offer before bidding");
+  }
+  var init_listing = __esm({
+    "listing.mjs"() {
+      init_crypto_lib();
+      init_broadcast();
+      init_envelope();
+      init_peer();
+      init_transaction();
     }
   });
 
@@ -9393,7 +10527,7 @@ zoo`.split("\n"));
       };
       nr = er(1, 136, 32);
       /*! Bundled license information:
-      
+
       @noble/curves/utils.js:
       @noble/curves/abstract/modular.js:
       @noble/curves/abstract/curve.js:
@@ -9404,267 +10538,13 @@ zoo`.split("\n"));
     }
   });
 
-  // transaction.mjs
-  function unhex(s, size2) {
-    if (typeof s !== "string" || !s.length || s.length > 8e5 || s.length % 2 || size2 !== void 0 && s.length !== size2 * 2 || /[^0-9a-f]/.test(s))
-      throw Error("Malformed hex");
-    return Uint8Array.from(s.match(/../g), (n2) => parseInt(n2, 16));
-  }
-  function concat(...buffers) {
-    const out = new Uint8Array(buffers.reduce((n2, b2) => n2 + b2.length, 0));
-    let at = 0;
-    for (const b2 of buffers) {
-      out.set(b2, at);
-      at += b2.length;
-    }
-    return out;
-  }
-  function rewardHeight(coin, height, parentMtp) {
-    if (!["BTC", "XBT"].includes(coin) || !Number.isSafeInteger(height) || height <= 0)
-      throw Error("Invalid mining reward");
-    if (coin === "BTC") return height + 100;
-    if (height < 979919) return height + 6480;
-    if (!Number.isSafeInteger(parentMtp) || parentMtp <= 0) throw Error("Missing parent time");
-    return height + (parentMtp >= 1819756800 ? 100 : 25920);
-  }
-  function transaction(raw, reward = false) {
-    if (!(raw instanceof Uint8Array) || raw.length > 4e5)
-      throw Error("Bad transaction size");
-    let at = 0;
-    const take = (n2) => {
-      if (at + n2 > raw.length) throw Error("Truncated transaction");
-      at += n2;
-      return raw.slice(at - n2, at);
-    };
-    const number5 = (n2) => take(n2).reduceRight((v, b2) => v * 256 + b2, 0);
-    const count2 = (max) => {
-      const tag2 = number5(1);
-      const n2 = tag2 < 253 ? tag2 : tag2 === 253 ? number5(2) : number5(4);
-      if (tag2 > 253 || n2 > max || tag2 === 253 && n2 < 253)
-        throw Error("Invalid compact size");
-      return n2;
-    };
-    const version3 = number5(4);
-    const segwit2 = raw[at] === 0;
-    if (segwit2 && number5(2) !== 256) throw Error("Invalid witness marker");
-    const start = at;
-    const spent = /* @__PURE__ */ new Set();
-    const inputs = Array.from({ length: count2(512) }, () => {
-      const txid = take(32).reverse(), vout = number5(4);
-      const key2 = hex2(txid) + ":" + vout;
-      if ((reward === true ? txid.some(Boolean) || vout !== 4294967295 : !txid.some(Boolean)) || spent.has(key2))
-        throw Error("Invalid funding input");
-      spent.add(key2);
-      return { txid, vout, script: take(count2(1e4)), sequence: number5(4) };
-    });
-    if (reward === true && (inputs.length !== 1 || inputs[0].script.length < 2 || inputs[0].script.length > 100))
-      throw Error("Malformed mining reward");
-    let total = 0n;
-    const outputs = Array.from({ length: count2(reward === true ? 4096 : 512) }, () => {
-      const amount6 = take(8).reduceRight((v, b2) => v * 256n + BigInt(b2), 0n);
-      total += amount6;
-      if (total > 2100000000000000n) throw Error("Output overflow");
-      return { amount: amount6, script: take(count2(1e4)) };
-    });
-    const end = at;
-    if (segwit2) {
-      for (const input of inputs)
-        input.witness = Array.from(
-          { length: count2(128) },
-          () => take(count2(1e4))
-        );
-      if (!inputs.some((i) => i.witness.length)) throw Error("Empty witness");
-    }
-    const locktime = number5(4);
-    if (at !== raw.length || !inputs.length || !outputs.length)
-      throw Error("Malformed transaction");
-    const stripped = concat(
-      raw.slice(0, 4),
-      raw.slice(start, end),
-      raw.slice(-4)
-    );
-    return {
-      version: version3,
-      inputs,
-      outputs,
-      locktime,
-      segwit: segwit2,
-      strippedSize: stripped.length,
-      id: hex2(hash2562(stripped).reverse())
-    };
-  }
-  function lockOutput(raw, script, amount6) {
-    const tx = transaction(raw);
-    const matches3 = tx.outputs.map((o, n2) => hex2(o.script) === script ? n2 : -1).filter((n2) => n2 >= 0);
-    if (tx.version !== 2 || matches3.length !== 1 || tx.outputs[matches3[0]].amount !== amount6)
-      throw Error("Lock script, amount or output count mismatch");
-    return { txid: tx.id, vout: matches3[0], amount: amount6, script };
-  }
-  function confirmedLock(...args) {
-    return confirmedOutput(false, ...args);
-  }
-  function confirmedDeposit(...args) {
-    return confirmedOutput(true, ...args);
-  }
-  function confirmedOutput(deposit2, expected, chain2, raw, proof, anchor3, minDepth) {
-    if (!["BTC", "XBT"].includes(chain2) || anchor3.chain !== chain2 || !Number.isSafeInteger(minDepth) || minDepth < 1 || !Number.isSafeInteger(anchor3.depth) || anchor3.depth < minDepth || anchor3.unspent !== true || anchor3.txid !== expected.txid || anchor3.vout !== expected.vout || anchor3.script !== expected.script || anchor3.amount !== String(expected.amount))
-      throw Error("Unconfirmed or spent lock");
-    const lock3 = deposit2 ? depositOutput(unhex(raw), expected) : lockOutput(unhex(raw), expected.script, expected.amount);
-    if (lock3.txid !== expected.txid || lock3.vout !== expected.vout)
-      throw Error("Unexpected lock outpoint");
-    let hash8 = unhex(lock3.txid, 32).reverse(), pos = proof.pos, width = anchor3.count;
-    if (!Number.isSafeInteger(width) || width < 2 || width > 1e6 || !Number.isSafeInteger(pos) || pos < 1 || pos >= width || !Array.isArray(proof.branch) || proof.branch.length > 20)
-      throw Error("Invalid merkle position");
-    for (const item of proof.branch) {
-      const sibling = unhex(item, 32).reverse();
-      if (width === 1 || (pos ^ 1) >= width !== (hex2(sibling) === hex2(hash8)))
-        throw Error("Invalid merkle branch");
-      hash8 = hash2562(pos & 1 ? concat(sibling, hash8) : concat(hash8, sibling));
-      pos >>= 1;
-      width = Math.ceil(width / 2);
-    }
-    if (width !== 1 || hex2(hash8.reverse()) !== anchor3.root)
-      throw Error("Wrong merkle root");
-    return lock3;
-  }
-  function depositOutput(raw, expected, reward = false) {
-    const tx = transaction(raw, reward);
-    const output3 = tx.outputs[expected.vout];
-    if (![1, 2].includes(tx.version) || tx.id !== expected.txid || !Number.isSafeInteger(expected.vout) || !output3 || output3.amount !== expected.amount || hex2(output3.script) !== expected.script)
-      throw Error("Deposit outpoint mismatch");
-    return { txid: tx.id, vout: expected.vout, amount: output3.amount, script: expected.script };
-  }
-  var hex2, hash2562;
-  var init_transaction = __esm({
-    "transaction.mjs"() {
-      init_crypto_lib();
-      hex2 = (b2) => Array.from(b2, (n2) => n2.toString(16).padStart(2, "0")).join("");
-      hash2562 = (b2) => sha256(sha256(b2));
-    }
-  });
-
-  // broadcast.mjs
-  var broadcast_exports = {};
-  __export(broadcast_exports, {
-    channel: () => channel
-  });
-  var channel;
-  var init_broadcast = __esm({
-    "broadcast.mjs"() {
-      channel = "72373018062357d60a06802d7dfb553572f4eb87936e67488e5d2e62ce20f2f9";
-    }
-  });
-
-  // envelope.mjs
-  var envelope_exports = {};
-  __export(envelope_exports, {
-    openEvent: () => openEvent
-  });
-  async function openEvent(event2, recipient, now5) {
-    const { id: id5, pubkey, created_at, kind, tags, content, sig } = event2;
-    check(
-      kind === 4859 && typeof content === "string" && content.length <= 9e4 && Number.isSafeInteger(now5) && Number.isSafeInteger(created_at) && created_at <= now5 + 60 && created_at > now5 - 86400 * 7 && Array.isArray(tags) && tags.length <= 8 && tags.every(
-        (t2) => Array.isArray(t2) && t2.length <= 4 && t2.every((s) => typeof s === "string" && s.length <= 128)
-      )
-    );
-    const tag2 = (k) => tags.filter((t2) => t2[0] === k).map((t2) => t2[1]);
-    check(
-      tag2("t").length === 1 && tag2("t")[0] === "bsx" && tag2("expiration").length === 1
-    );
-    const eventHash = sha256(
-      utf8(JSON.stringify([0, pubkey, created_at, kind, tags, content]))
-    );
-    check(
-      hex2(eventHash) === id5 && schnorr.verify(unhex(sig, 64), eventHash, unhex(pubkey, 32))
-    );
-    const raw = Uint8Array.from(atob(content), (c) => c.charCodeAt(0));
-    const bound = raw[9] === 2;
-    check(
-      raw.length >= 124 && raw[8] === 2 && (bound || raw[9] === 1) && raw[10] === 0 && read(raw.slice(104, 108)) === raw.length - 108 && raw[39] >= 2 && raw[39] <= 3
-    );
-    const stamp = raw.slice(11, 19), sent2 = read(stamp), ttl = read(raw.slice(19, 23));
-    check(
-      Number.isSafeInteger(sent2) && sent2 <= now5 + 60 && sent2 <= created_at + 60 && ttl > 0 && ttl <= 7 * 86400 && sent2 + ttl > now5 && String(sent2 + ttl) === tag2("expiration")[0]
-    );
-    const iv = raw.slice(23, 39), cipher = raw.slice(108);
-    const point4 = secp256k1.getSharedSecret(recipient, raw.slice(39, 72));
-    const material = new Uint8Array(
-      await crypto.subtle.digest("SHA-512", sha256(point4))
-    );
-    point4.fill(0);
-    let plain;
-    try {
-      const mac = await crypto.subtle.importKey(
-        "raw",
-        material.subarray(32),
-        { name: "HMAC", hash: "SHA-256" },
-        false,
-        ["verify"]
-      );
-      const data = bound ? concat(raw.slice(8, 72), raw.slice(104)) : concat(stamp, iv, cipher);
-      check(await crypto.subtle.verify("HMAC", mac, raw.slice(72, 104), data));
-      const aes = await crypto.subtle.importKey(
-        "raw",
-        material.subarray(0, 32),
-        "AES-CBC",
-        false,
-        ["decrypt"]
-      );
-      plain = new Uint8Array(
-        await crypto.subtle.decrypt({ name: "AES-CBC", iv }, aes, cipher)
-      );
-    } finally {
-      material.fill(0);
-    }
-    check(
-      plain.length > 91 && plain[0] === 249 && plain[1] === 0 && plain[22] >= 31 && plain[22] <= 34 && read(plain.slice(87, 91)) === plain.length - 91
-    );
-    const payload = plain.slice(91);
-    const body = bound ? concat(raw.slice(8, 10), stamp, secp256k1.getPublicKey(recipient), payload) : payload;
-    const digest8 = sha256(sha256(body));
-    const compact = plain.slice(23, 87);
-    const signer = secp256k1.recoverPublicKey(
-      concat(Uint8Array.of(plain[22] - 31), compact),
-      digest8,
-      { prehash: false }
-    );
-    check(
-      hex2(hash1602(signer)) === hex2(plain.slice(2, 22)) && secp256k1.verify(compact, digest8, signer, {
-        prehash: false,
-        lowS: true,
-        format: "compact"
-      })
-    );
-    return {
-      id: hex2(concat(stamp.reverse(), ripemd160(raw.slice(8)))),
-      sent: sent2,
-      ttl,
-      signer: hex2(signer),
-      payload: hex2(payload),
-      bound
-    };
-  }
-  var utf8, read, hash1602, check;
-  var init_envelope = __esm({
-    "envelope.mjs"() {
-      init_crypto_lib();
-      init_transaction();
-      utf8 = (s) => new TextEncoder().encode(s);
-      read = (b2) => b2.reduceRight((v, n2) => v * 256 + n2, 0);
-      hash1602 = (b2) => ripemd160(sha256(b2));
-      check = (ok) => {
-        if (!ok) throw Error("Invalid BasicSwap envelope");
-      };
-    }
-  });
-
   // relay.mjs
-  async function sealMessage(from, to, payload, now5 = seconds()) {
+  async function sealMessage(from, to, payload, now5 = seconds(), headerSigned = false) {
     const data = unhex(payload);
     if (![5, 8].includes(data[0])) throw Error("Unexpected outgoing message");
-    return seal(from, to, data, now5);
+    return seal(from, to, data, now5, 4096, headerSigned);
   }
-  async function sealMoneroMessage(from, to, payloadHex, now5 = seconds()) {
+  async function sealMoneroMessage(from, to, payloadHex, now5 = seconds(), headerSigned = false) {
     if (typeof payloadHex !== "string" || payloadHex.length > 2 * moneroProofLimit)
       throw Error("Unexpected outgoing Monero message");
     const data = unhex(payloadHex);
@@ -9674,18 +10554,23 @@ zoo`.split("\n"));
     const recipient = typeof to === "string" ? unhex(to, 33) : to;
     if (!(recipient instanceof Uint8Array) || recipient.length !== 33)
       throw Error("Expected compressed Monero peer key");
-    return seal(from, recipient, data, now5, proof ? moneroProofLimit : 4096);
+    return seal(from, recipient, data, now5, proof ? moneroProofLimit : 4096, headerSigned);
   }
-  function sealArcBid(from, to, payload, now5) {
+  function sealArcBid(from, to, payload, now5, headerSigned = false) {
     const data = unhex(payload);
     if (data[0] !== 17) throw Error("Expected EVM bid");
-    return seal(from, to, data, now5);
+    return seal(from, to, data, now5, 4096, headerSigned);
   }
-  async function seal(from, to, data, now5, limit2 = 4096) {
+  async function seal(from, to, data, now5, limit2 = 4096, headerSigned = false) {
     if (data.length > limit2 || now5 !== now5 >>> 0)
       throw Error("Unexpected outgoing message");
     const stamp = concat(le3(now5), le3(0)), ttl = 3600;
-    const signature2 = secp256k1.sign(digest2(concat(version, stamp, to, data)), from, {
+    const r = secp256k1.utils.randomSecretKey(), outer = secp256k1.utils.randomSecretKey();
+    const iv = crypto.getRandomValues(new Uint8Array(16));
+    const version2 = Uint8Array.of(2, headerSigned ? 3 : 2);
+    const header2 = concat(version2, Uint8Array.of(0), stamp, le3(ttl), iv, secp256k1.getPublicKey(r));
+    const hashToSign = headerSigned ? signedHash(header2, to, data) : digest2(concat(version2, stamp, to, data));
+    const signature2 = secp256k1.sign(hashToSign, from, {
       prehash: false,
       format: "recovered",
       lowS: true
@@ -9698,8 +10583,6 @@ zoo`.split("\n"));
       le3(data.length),
       data
     );
-    const r = secp256k1.utils.randomSecretKey(), outer = secp256k1.utils.randomSecretKey();
-    const iv = crypto.getRandomValues(new Uint8Array(16));
     const point4 = secp256k1.getSharedSecret(r, to);
     let material;
     try {
@@ -9722,14 +10605,6 @@ zoo`.split("\n"));
       );
       const cipher = new Uint8Array(
         await crypto.subtle.encrypt({ name: "AES-CBC", iv }, aes, plain)
-      );
-      const header2 = concat(
-        version,
-        Uint8Array.of(0),
-        stamp,
-        le3(ttl),
-        iv,
-        secp256k1.getPublicKey(r)
       );
       const body = concat(le3(cipher.length), cipher);
       const auth = new Uint8Array(
@@ -9823,820 +10698,17 @@ zoo`.split("\n"));
       };
     });
   }
-  var le3, version, digest2, seconds, moneroProofTypes, moneroProofLimit;
+  var le3, digest2, seconds, moneroProofTypes, moneroProofLimit;
   var init_relay = __esm({
     "relay.mjs"() {
       init_crypto_lib();
       init_transaction();
       init_envelope();
       le3 = (n2) => Uint8Array.of(n2, n2 >>> 8, n2 >>> 16, n2 >>> 24);
-      version = Uint8Array.of(2, 2);
       digest2 = (b2) => sha256(sha256(b2));
       seconds = () => Math.floor(Date.now() / 1e3);
       moneroProofTypes = [5, 6, 7, 13, 17, 18];
       moneroProofLimit = 11 * 1024;
-    }
-  });
-
-  // rehearsal.mjs
-  function refundScript(a, b2, lock3) {
-    const n2 = [];
-    for (let i = lock3; i; i >>>= 8) n2.push(i & 255);
-    if (n2.at(-1) & 128) n2.push(0);
-    const csv = lock3 < 17 ? [80 + lock3] : [n2.length, ...n2];
-    return Uint8Array.of(
-      99,
-      81,
-      178,
-      117,
-      ...lockScript(a, b2),
-      103,
-      ...csv,
-      178,
-      117,
-      33,
-      ...b2,
-      172,
-      104
-    );
-  }
-  var init_rehearsal = __esm({
-    "rehearsal.mjs"() {
-      init_crypto_lib();
-      init_swap_sign();
-      init_adaptor();
-    }
-  });
-
-  // preflight.mjs
-  function confirmationAllowance(coin) {
-    if (!isUtxoChain(coin)) throw Error("Unsupported funding chain");
-    return 6 * 3 * (coin === "LTC" ? 150 : 600);
-  }
-  function check2(ok) {
-    if (!ok) throw Error("Unverified transaction");
-  }
-  function coordinationScript(chain2) {
-    check2(isUtxoChain(chain2) && Object.hasOwn(fees, chain2));
-    const script = fees[chain2];
-    check2(/^0014[0-9a-f]{40}$/.test(script) && !/^00140{40}$/.test(script) && (chain2 !== "LTC" || script !== fees.BTC && script !== fees.XBT));
-    return script;
-  }
-  function coordination(chain2, net) {
-    const script = coordinationScript(chain2);
-    check2(typeof net === "bigint" && net > 0n);
-    const amount6 = (net * 200n + 9799n) / 9800n;
-    check2(amount6 >= 546n && net + amount6 <= 2100000000000000n);
-    return { amount: amount6, script };
-  }
-  function verifyPayment(plan2, raw) {
-    const { chain: chain2, input, joint: joint2, amount: amount6, change, networkFee, limit: limit2 } = plan2;
-    const tx = transaction(unhex(raw));
-    const fee4 = coordination(chain2, amount6);
-    const inputs = Array.isArray(input) ? input : [input];
-    check2(
-      typeof networkFee === "bigint" && networkFee > 0n && typeof limit2 === "bigint" && networkFee <= limit2 && limit2 <= 100000n && inputs.length > 0 && inputs.length <= 32 && inputs.length === tx.inputs.length && inputs.every((i) => typeof i.amount === "bigint" && i.amount > 0n && i.amount <= 2100000000000000n)
-    );
-    const rest = inputs.reduce((sum2, i) => sum2 + i.amount, 0n) - amount6 - fee4.amount - networkFee;
-    const scripts = [joint2, fee4.script];
-    if (rest) scripts.push(change);
-    check2(
-      (!rest || rest >= 546n) && new Set(scripts).size === scripts.length && inputs.every((i) => !scripts.includes(i.script)) && scripts.every(
-        (s) => typeof s === "string" && /^0014[0-9a-f]{40}$/.test(s)
-      )
-    );
-    const funding4 = { ...tx, inputs: tx.inputs.map((v, i) => ({ ...v, prevAmount: inputs[i].amount, script: unhex(inputs[i].script, 22) })) };
-    inputs.forEach((prev, i) => verifyInput(chain2, tx, prev, 4294967294, funding4, i));
-    const expected = [{ amount: amount6, script: joint2 }, fee4];
-    if (rest) expected.push({ amount: rest, script: change });
-    check2(
-      tx.outputs.length === expected.length && tx.outputs.every(
-        (o, i) => o.amount === expected[i].amount && hex2(o.script) === expected[i].script
-      )
-    );
-    return tx.id;
-  }
-  function verifyInput(chain2, tx, input, sequence, funding4, index = 0) {
-    const vin = tx.inputs[index];
-    check2(
-      isUtxoChain(chain2) && (input.chain === void 0 || input.chain === chain2) && tx.version === 2 && tx.locktime === 0 && tx.segwit && (funding4 || tx.inputs.length === 1) && hex2(vin.txid) === input.txid && vin.vout === input.vout && !vin.script.length && vin.sequence === sequence && vin.witness.length === 2 && vin.witness[0].at(-1) === (chain2 === "XBT" ? 33 : 1)
-    );
-    const [signature2, pub4] = vin.witness;
-    const script = keyScript(pub4);
-    check2(
-      pub4.length === 33 && input.script === "0014" + hex2(script.slice(3, 23))
-    );
-    const digest8 = funding4 ? fundingDigest(chain2, funding4, index) : spendDigest(chain2, {
-      ...tx,
-      txid: vin.txid,
-      vout: vin.vout,
-      sequence: vin.sequence,
-      script,
-      prevAmount: input.amount
-    });
-    check2(
-      secp256k1.verify(signature2.slice(0, -1), digest8, pub4, {
-        prehash: false,
-        lowS: true,
-        format: "der"
-      })
-    );
-  }
-  function verifyRecovery(plan2, raw) {
-    const { chain: chain2, txid, joint: joint2, amount: amount6, destination: destination3, networkFee, limit: limit2 } = plan2;
-    const tx = transaction(unhex(raw));
-    check2((plan2.vout === void 0 || plan2.vout === 0) && typeof amount6 === "bigint" && amount6 <= 2100000000000000n && typeof networkFee === "bigint" && networkFee > 0n && typeof limit2 === "bigint" && networkFee <= limit2 && limit2 <= 100000n && typeof destination3 === "string" && /^0014[0-9a-f]{40}$/.test(destination3) && destination3 !== joint2 && amount6 - networkFee >= 546n && tx.outputs.length === 1 && tx.outputs[0].amount === amount6 - networkFee && hex2(tx.outputs[0].script) === destination3);
-    verifyInput(chain2, tx, { txid, vout: 0, amount: amount6, script: joint2 }, 0);
-    return tx.id;
-  }
-  function verifyInclusion(chain2, expected, response, tip, minDepth) {
-    const lock3 = lockOutput(
-      unhex(response.raw),
-      expected.script,
-      expected.amount
-    );
-    check2(lock3.txid === expected.txid && lock3.vout === expected.vout);
-    return verifyProof(chain2, response, tip, minDepth);
-  }
-  function verifyDeposit(chain2, expected, response, tip, minDepth, walletInput = false) {
-    const reward = walletInput === true && response.pos === 0;
-    if (reward) check2(tip.coinbase === true && tip.headerVerified === true && tip.height >= rewardHeight(chain2, response.at, tip.parentMtp));
-    depositOutput(unhex(response.raw), expected, reward);
-    return verifyProof(chain2, response, tip, minDepth, reward);
-  }
-  function spends(raw, outpoint2) {
-    unhex(outpoint2.txid, 32);
-    const tx = transaction(unhex(raw));
-    return tx.inputs.some(
-      (i) => hex2(i.txid) === outpoint2.txid && i.vout === outpoint2.vout
-    ) ? tx.id : null;
-  }
-  function verifySpend(chain2, outpoint2, response, tip, minDepth) {
-    check2(spends(response.raw, outpoint2));
-    return verifyProof(chain2, response, tip, minDepth);
-  }
-  function verifyProof(chain2, response, tip, minDepth, reward = false) {
-    check2(
-      isUtxoChain(chain2) && response.coin === chain2 && tip.chain === chain2 && response.tip === tip.hash && response.height === tip.height && Number.isSafeInteger(tip.height) && Number.isSafeInteger(response.at) && response.at > 0 && Number.isSafeInteger(minDepth) && minDepth > 0 && tip.height - response.at + 1 >= minDepth
-    );
-    unhex(tip.hash, 32);
-    const tx = transaction(unhex(response.raw), reward);
-    check2(tx.strippedSize !== 64);
-    let hash8 = unhex(tx.id, 32).reverse(), pos = response.pos;
-    check2(
-      Array.isArray(response.branch) && response.branch.length <= 20 && Number.isSafeInteger(pos) && pos >= (reward ? 0 : 1) && pos < 2 ** response.branch.length
-    );
-    for (const sibling of response.branch) {
-      const other = unhex(sibling, 32).reverse();
-      check2(!(pos & 1) || hex2(hash8) !== hex2(other));
-      hash8 = sha256(sha256(pos & 1 ? concat(other, hash8) : concat(hash8, other)));
-      pos >>>= 1;
-    }
-    check2(hex2(hash8.reverse()) === response.root);
-    return {
-      txid: tx.id,
-      height: response.at,
-      depth: tip.height - response.at + 1
-    };
-  }
-  var isUtxoChain, fees;
-  var init_preflight = __esm({
-    "preflight.mjs"() {
-      init_transaction();
-      init_crypto_lib();
-      init_swap_sign();
-      isUtxoChain = (chain2) => ["BTC", "XBT", "LTC"].includes(chain2);
-      fees = Object.freeze({
-        BTC: "0014655c537dfab000a3864e926dfbc9c796ea684bde",
-        XBT: "0014fa654b8076f0de2315aea28a3a9276e02bd3e571",
-        LTC: "001486c4d7e8f7dba28e55e6e65e0e17b2156d61c1ce"
-      });
-    }
-  });
-
-  // peer.mjs
-  var peer_exports = {};
-  __export(peer_exports, {
-    claimSignatures: () => claimSignatures,
-    createBid: () => createBid,
-    decode: () => decode,
-    encode: () => encode3,
-    fillAmount: () => fillAmount,
-    fundSecond: () => fundSecond,
-    hasDirectNostr: () => hasDirectNostr,
-    hasOfferTime: () => hasOfferTime,
-    inspect: () => inspect,
-    inspectOperator: () => inspectOperator,
-    inspectUtxo: () => inspectOperator,
-    matchesProtocol: () => matchesProtocol,
-    operatorBid: () => operatorBid,
-    operatorClaim: () => operatorClaim,
-    operatorRefundReply: () => operatorRefundReply,
-    prepareFunding: () => prepareFunding,
-    proofHash: () => proofHash,
-    proven: () => proven,
-    recordId: () => recordId,
-    refundReply: () => refundReply,
-    resumeClaim: () => resumeClaim,
-    utxoMinimum: () => utxoMinimum,
-    utxoProtocol: () => utxoProtocol,
-    verifyLocks: () => verifyLocks,
-    verifyOfferEvent: () => verifyOfferEvent
-  });
-  function utxoProtocol(get, pay) {
-    const supported2 = Object.values(directCoins);
-    if (get === pay || !supported2.includes(get) || !supported2.includes(pay)) return null;
-    return get === "LTC" || pay === "LTC" ? 8 : 9;
-  }
-  function matchesProtocol(get, pay, version3) {
-    const standard = utxoProtocol(get, pay);
-    return standard !== null && (version3 === standard || version3 === 9);
-  }
-  function utxoMinimum(chain2) {
-    requireThat(Object.values(directCoins).includes(chain2), "Unsupported UTXO chain");
-    return chain2 === "LTC" ? 100000n : 25000n;
-  }
-  function validAmounts(a, b2, o, payment) {
-    return o[6] >= utxoMinimum(a) && o[6] <= o[4] && o[4] <= maximum && o[5] >= utxoMinimum(b2) && o[5] <= maximum && payment >= utxoMinimum(b2);
-  }
-  function requireThat(ok, why) {
-    if (!ok) throw Error(why);
-  }
-  function varint(n2) {
-    const out = [];
-    n2 = BigInt(n2);
-    requireThat(n2 >= 0n && n2 <= 0x7fffffffffffffffn, "Bad integer");
-    while (n2 > 127n) {
-      out.push(Number(n2 & 127n) | 128);
-      n2 >>= 7n;
-    }
-    return bytes3(...out, Number(n2));
-  }
-  function encode3(type, ...values) {
-    const chunks = [bytes3(type)];
-    values.forEach((v, i) => {
-      if (v === null) return;
-      const tag2 = (i + 1) * 8;
-      if (v instanceof Uint8Array)
-        chunks.push(varint(tag2 + 2), varint(v.length), v);
-      else chunks.push(varint(tag2), varint(v));
-    });
-    return hex2(concat(...chunks));
-  }
-  function decode(raw, type, layout2 = schema[type], required = type !== 1) {
-    const b2 = unhex(raw);
-    requireThat(b2[0] === type && b2.length <= 65536, "Unexpected swap message");
-    let at = 1, last = 0;
-    function read2() {
-      let n2 = 0n;
-      for (let i = 0; i < 9 && at < b2.length; i++) {
-        const x = b2[at++];
-        n2 |= BigInt(x & 127) << BigInt(i * 7);
-        if (x < 128) {
-          requireThat(!i || x !== 0, "Nonminimal integer");
-          return n2;
-        }
-      }
-      throw Error("Malformed integer");
-    }
-    const fields2 = [];
-    while (at < b2.length) {
-      const tag2 = Number(read2()), field2 = Math.floor(tag2 / 8), wire = tag2 % 8;
-      requireThat(
-        field2 > last && layout2[field2 - 1] === (wire === 0 ? "i" : wire === 2 ? "b" : "!"),
-        "Unexpected field"
-      );
-      last = field2;
-      const value2 = read2();
-      requireThat(value2 > 0n, "Default field");
-      if (!wire) fields2[field2] = value2;
-      else {
-        requireThat(value2 <= BigInt(b2.length - at), "Truncated field");
-        fields2[field2] = b2.slice(at, at + Number(value2));
-        at += Number(value2);
-      }
-    }
-    if (required)
-      for (let i = 1; i <= layout2.length; i++)
-        requireThat(fields2[i] !== void 0, "Missing field");
-    return fields2;
-  }
-  function proofHash(label2, pub4, id5) {
-    return sha256(
-      concat(utf82("proof " + label2 + " owned for swap"), pub4, unhex(id5, 28))
-    );
-  }
-  function hasDirectNostr(field2) {
-    if (!field2 || field2.length > 256) return false;
-    const routes = String.fromCharCode(...field2).split(",");
-    const seen2 = /* @__PURE__ */ new Set();
-    for (const route2 of routes) {
-      const name = route2.startsWith("b.") ? route2.slice(2) : route2;
-      if (!["smsg", "simplex", "nostr"].includes(name) || seen2.has(name))
-        return false;
-      seen2.add(name);
-    }
-    return routes.includes("nostr");
-  }
-  async function verifyOfferEvent(o, event2, now5 = Math.floor(Date.now() / 1e3)) {
-    const { openEvent: openEvent2 } = await Promise.resolve().then(() => (init_envelope(), envelope_exports));
-    const { channel: channel2 } = await Promise.resolve().then(() => (init_broadcast(), broadcast_exports));
-    const msg = await openEvent2(event2, unhex(channel2, 32), now5);
-    const evmCount = [o.pay, o.get].filter((c) => c === "ETH" || c === "USDC").length;
-    const m = decode(msg.payload, 1, evmCount ? "iiiiiiiiii------ii-ibb" : "iiiiiiiiii----iiii-ib");
-    const text7 = new TextDecoder("utf-8", { fatal: true });
-    const escrow3 = "0x7df19ad2321ad2da0f20e9c1d51378d9eb100ea6";
-    const direct2 = utxoProtocol(o.get, o.pay);
-    const xmr = o.get === "XMR" || o.pay === "XMR";
-    const matchProtocol = evmCount ? evmCount === 1 && (o.protocol === 1 || o.protocol === 2 || o.protocol === 9 && [o.pay, o.get].includes("XBT")) && o.kind === 7 && text7.decode(m[22]).toLowerCase() === escrow3 : (direct2 ? matchesProtocol(o.get, o.pay, o.protocol) : xmr && [8, 9].includes(o.protocol)) && o.kind === 5 && m[15] > 0n && m[16] > 0n && (!direct2 || m[7] >= 600n && m[7] <= 172800n && validAmounts(o.get, o.pay, m, m[5]));
-    requireThat(
-      msg.id === o.id && matchProtocol && Number(m[1]) === o.protocol && reviewCoins[m[2]] === o.get && reviewCoins[m[3]] === o.pay && o.pay !== o.get && String(m[4]) === o.receive && String(m[5]) === o.send && String(m[6]) === o.minimum && msg.sent + Number(m[7]) === o.expires && o.expires > now5 && Number(m[8]) === o.unit && Number(m[9]) === o.lock && Number(m[10]) === o.kind && (m[17] ?? 0n) === BigInt(o.variable) && (m[18] ?? 0n) === BigInt(o.flexible) && hasDirectNostr(m[21]),
-      "Signed offer differs from displayed terms"
-    );
-    return msg.signer;
-  }
-  function proven(proof, label2, id5) {
-    const pub4 = proof.slice(0, 33);
-    requireThat(
-      proof.length === 97 && secp256k1.verify(proof.slice(33), proofHash(label2, pub4, id5), pub4, options),
-      "Invalid " + label2 + " ownership proof"
-    );
-    return pub4;
-  }
-  function fillAmount(full, payment, min, variable, requested) {
-    requireThat(min > 0n && payment > 0n && requested >= min && requested <= full && (requested === full || variable === true), "Invalid fill size");
-    const amount6 = (payment * requested + full - 1n) / full;
-    requireThat(
-      (amount6 * full - payment * requested) * 10000n <= payment * requested,
-      "Partial fill outside fixed rate"
-    );
-    return amount6;
-  }
-  function terms(approved2, offer, network = "regtest") {
-    const o = decode(offer.payload, 1);
-    const ids = network === "main" ? directCoins : coins;
-    const a = ids[o[2]], b2 = ids[o[3]];
-    const protocol = utxoProtocol(a, b2);
-    requireThat(
-      approved2.network === network && approved2.offer === offer.id && o[7] > 0n && (network !== "main" || (approved2.minimum === void 0 || BigInt(approved2.minimum) === o[6]) && (approved2.variable === void 0 || approved2.variable === (o[17] === 1n)) && (approved2.flexible === void 0 || approved2.flexible === false)) && (offer.sent === void 0 || Number.isSafeInteger(offer.sent) && BigInt(approved2.expires) <= BigInt(offer.sent) + o[7]) && approved2.maker === offer.src && !!approved2.maker && !!approved2.taker && approved2.maker !== approved2.taker && a && b2 && a !== b2 && a === approved2.get && b2 === approved2.pay && (network === "main" ? matchesProtocol(a, b2, Number(o[1])) && (approved2.protocol ?? protocol) === Number(o[1]) : o[1] === BigInt(protocol)) && o[10] === 5n && !o[18] && (!o[17] || o[17] === 1n) && fillAmount(o[4], o[5], o[6], o[17] === 1n, BigInt(approved2.receive)) === BigInt(approved2.send) && validAmounts(a, b2, o, BigInt(approved2.send)) && o[8] === BigInt(approved2.unit) && o[9] === BigInt(approved2.lock) && o[15] > 0n && o[16] > 0n && o[15] <= BigInt(approved2.maxRate) && o[16] <= BigInt(approved2.maxRate) && hasDirectNostr(o[21]),
-      "Offer outside approval"
-    );
-    const n2 = o[8] === 1n ? o[9] : (o[9] + 511n) / 512n;
-    requireThat(
-      [1n, 2n].includes(o[8]) && n2 > 0n && n2 <= 65535n,
-      "Unsafe relative lock"
-    );
-    return { a, b: b2, csv: Number(n2) + (o[8] === 2n ? 4194304 : 0), rate: o[15] };
-  }
-  function createBid(approved2, offer, keys, validFor, now5) {
-    terms(approved2, offer);
-    return bidPayload(approved2, offer, keys, validFor, now5);
-  }
-  function hasOfferTime(expires, now5 = Math.floor(Date.now() / 1e3)) {
-    return Number.isSafeInteger(expires) && Number.isSafeInteger(now5) && expires - now5 >= 120;
-  }
-  function operatorBid(approved2, offer, keys, now5) {
-    operatorTerms(approved2, offer);
-    requireThat(
-      Number.isSafeInteger(now5) && now5 >= 0 && hasOfferTime(approved2.expires, now5) && (offer.sent === void 0 || now5 >= offer.sent - 60) && (keys.identity === void 0 || hex2(secp256k1.getPublicKey(keys.identity)) === approved2.taker),
-      "Invalid operator bid deadline or identity"
-    );
-    return bidPayload(approved2, offer, keys, 600, now5);
-  }
-  function messageTime(id5) {
-    unhex(id5, 28);
-    const time3 = Number(BigInt("0x" + id5.slice(0, 16)));
-    requireThat(Number.isSafeInteger(time3) && time3 > 0, "Invalid SMSG time");
-    return time3;
-  }
-  function hasEnvelope(offer) {
-    return offer.ttl !== void 0 || offer.bound !== void 0;
-  }
-  function operatorTerms(approved2, offer) {
-    const protocol = utxoProtocol(approved2.get, approved2.pay);
-    if (hasEnvelope(offer)) {
-      requireThat(
-        offer.signer === approved2.maker && offer.sent === messageTime(offer.id) && Number.isSafeInteger(offer.ttl) && offer.ttl > 0 && offer.ttl <= 7 * 86400 && Number.isSafeInteger(approved2.expires) && approved2.expires > offer.sent,
-        "Invalid offer envelope"
-      );
-    }
-    requireThat(
-      protocol && approved2.maxRate === 1e5 && (approved2.protocol === void 0 || matchesProtocol(approved2.get, approved2.pay, approved2.protocol)) && (approved2.kind === void 0 || approved2.kind === 5) && (approved2.id === void 0 || approved2.id === offer.id) && (offer.signer === void 0 || offer.signer === offer.src) && [1, 2].includes(approved2.unit) && Number.isSafeInteger(approved2.lock) && unhex(approved2.destination, 20).some(Boolean) && secp256k1.utils.isValidPublicKey(unhex(approved2.maker, 33)) && secp256k1.utils.isValidPublicKey(unhex(approved2.taker, 33)),
-      "Unsupported operator terms"
-    );
-    return terms(approved2, offer, "main");
-  }
-  function bidPayload(approved2, offer, keys, validFor, now5) {
-    requireThat(
-      Number.isSafeInteger(now5) && Number.isSafeInteger(approved2.expires) && now5 < approved2.expires && Number.isSafeInteger(validFor) && validFor >= 600 && validFor <= 3600,
-      "Invalid bid time"
-    );
-    requireThat(secp256k1.utils.isValidSecretKey(keys.view), "Invalid view key");
-    const pub4 = secp256k1.getPublicKey(keys.share);
-    const lock3 = secp256k1.getPublicKey(keys.lock);
-    const local6 = [pub4, lock3, secp256k1.getPublicKey(keys.view)];
-    if (keys.identity !== void 0) local6.push(secp256k1.getPublicKey(keys.identity));
-    checkSwapKeys(local6);
-    const proof = concat(
-      pub4,
-      secp256k1.sign(proofHash("kbsf", pub4, offer.id), keys.share, options)
-    );
-    return encode3(
-      5,
-      8,
-      unhex(offer.id, 28),
-      validFor,
-      approved2.receive,
-      approved2.send,
-      lock3,
-      keys.view,
-      proof,
-      unhex(approved2.destination, 20),
-      utf82("nostr")
-    );
-  }
-  function checkSwapKeys(keys) {
-    requireThat(keys.every((k) => k.length === 33 && secp256k1.utils.isValidPublicKey(k)) && new Set(keys.map((k) => hex2(k.slice(1)))).size === keys.length, "Repeated or invalid swap key");
-  }
-  function checkSpend(raw, prev, script, sequence, fee4, destination3) {
-    const t2 = transaction(raw), [input] = t2.inputs, [out] = t2.outputs;
-    requireThat(
-      t2.version === 2 && !t2.segwit && t2.locktime === 0 && t2.inputs.length === 1 && !input.script.length && hex2(input.txid) === prev.txid && input.vout === prev.vout && input.sequence === sequence && t2.outputs.length === 1 && out.amount >= 546n && prev.amount - out.amount === fee4 && (destination3 ? hex2(out.script) === destination3 : /^0014[0-9a-f]{40}$/.test(hex2(out.script))),
-      "Invalid spend outpoint, sequence, destination or fee"
-    );
-    return {
-      ...t2,
-      txid: input.txid,
-      vout: input.vout,
-      sequence,
-      prevAmount: prev.amount,
-      script
-    };
-  }
-  function verifySig(chain2, tx, pub4, sig) {
-    requireThat(
-      sig.at(-1) === (chain2 === "XBT" ? 33 : 1) && secp256k1.verify(sig.slice(0, -1), spendDigest(chain2, tx), pub4, {
-        ...options,
-        format: "der"
-      }),
-      "Invalid refund signature"
-    );
-  }
-  async function inspect(approved2, messages) {
-    return inspectTranscript(approved2, messages, "regtest");
-  }
-  async function inspectOperator(approved2, messages) {
-    return inspectTranscript(approved2, messages, "main");
-  }
-  function stockReply(approved2, offer, bid, m) {
-    return offer.bound === false && approved2.stockBid === bid.id && m.bound === false && m.signer === approved2.maker && Number.isSafeInteger(m.received) && m.received >= messageTime(bid.id) && m.payload.slice(2, 62) === "0a1c" + bid.id;
-  }
-  function checkTimeline(approved2, messages) {
-    const [offer, bid] = messages;
-    const start = messageTime(bid.id);
-    requireThat(
-      start >= offer.sent - 60 && hasOfferTime(approved2.expires, start),
-      "Bid outside offer lifetime"
-    );
-    let prior = start;
-    for (let i = 2; i < messages.length; i++) {
-      const m = messages[i], stock = i !== 3 && stockReply(approved2, offer, bid, m);
-      const time3 = stock ? m.received : messageTime(m.id);
-      if (i !== 3 && !stock) requireThat(
-        m.bound === true && m.signer === approved2.maker && m.sent === time3 && Number.isSafeInteger(m.ttl) && m.ttl > 0 && m.ttl <= 7 * 86400,
-        "Unauthenticated maker reply"
-      );
-      requireThat(
-        time3 >= prior - 60 && (i !== 2 || time3 < start + 600 + 60),
-        "Out-of-order swap message"
-      );
-      prior = Math.max(prior, time3);
-    }
-  }
-  async function inspectTranscript(approved2, messages, network) {
-    requireThat(
-      messages.length >= 3 && messages.length <= 6,
-      "Incomplete transcript"
-    );
-    const [offer, bid] = messages;
-    const { a, b: b2, csv, rate } = network === "main" ? operatorTerms(approved2, offer) : terms(approved2, offer);
-    const authenticated = network === "main" && hasEnvelope(offer);
-    if (authenticated) checkTimeline(approved2, messages);
-    const ids = /* @__PURE__ */ new Set();
-    const [, f2, l, s, c, r] = messages.map(({ id: id5, src, dst, payload, signer, bound }, i) => {
-      unhex(id5, 28);
-      requireThat(!ids.has(id5), "Duplicate envelope");
-      ids.add(id5);
-      const forward = i === 1 || i === 3;
-      if (i)
-        requireThat(
-          src === (forward ? approved2.taker : approved2.maker) && (network !== "main" || (signer === void 0 || signer === src) && (bound === void 0 || bound === true || !forward && authenticated && stockReply(approved2, offer, bid, messages[i]))) && dst === (forward ? approved2.maker : approved2.taker),
-          "Unexpected peer"
-        );
-      const m = decode(payload, types[i]);
-      if (i > 1) requireThat(hex2(m[1]) === bid.id, "Wrong bid");
-      return m;
-    });
-    requireThat(
-      f2[1] === 8n && hex2(f2[2]) === offer.id && f2[3] >= 600n && f2[3] <= (authenticated ? 600n : 3600n) && f2[4] === BigInt(approved2.receive) && f2[5] === BigInt(approved2.send) && hex2(f2[9]) === approved2.destination && f2[9].length === 20 && hex2(f2[10]) === hex2(utf82("nostr")) && secp256k1.utils.isValidSecretKey(f2[7]) && secp256k1.utils.isValidSecretKey(l[3]),
-      "Changed bid"
-    );
-    const follower = f2[6], leader = l[2];
-    const x = proven(f2[8], "kbsf", offer.id), y2 = proven(l[4], "kbsl", bid.id);
-    checkSwapKeys([x, y2, follower, leader, secp256k1.getPublicKey(f2[7]), secp256k1.getPublicKey(l[3])]);
-    const joint2 = secp256k1.Point.fromBytes(x).add(secp256k1.Point.fromBytes(y2)).toBytes(true);
-    const script = lockScript(leader, follower), back = refundScript(leader, follower, csv);
-    requireThat(
-      hex2(script) === hex2(l[6]) && hex2(back) === hex2(l[8]),
-      "Bad lock or refund script"
-    );
-    const lock3 = lockOutput(l[5], p2wsh(script), f2[4]);
-    const fee4 = (vsize2) => (BigInt(vsize2) * rate + 999n) / 1000n;
-    const refund = checkSpend(l[7], lock3, script, csv, fee4(150), p2wsh(back));
-    verifySig(a, refund, leader, l[10]);
-    const vsize = 82 + Math.ceil((153 + back.length) / 4);
-    const refundSpend = checkSpend(
-      l[9],
-      { txid: refund.id, vout: 0, amount: refund.outputs[0].amount },
-      back,
-      1,
-      fee4(vsize)
-    );
-    const second = {
-      chain: b2,
-      amount: f2[5],
-      script: "0014" + hex2(keyScript(joint2).slice(3, 23))
-    };
-    if (s) {
-      verifySig(a, refund, follower, s[3]);
-      await verifyEncrypted(follower, y2, spendDigest(a, refundSpend), s[2]);
-    }
-    let claim;
-    if (c) {
-      requireThat(
-        hex2(proven(c[3], "key", bid.id)) === hex2(leader),
-        "Wrong leader"
-      );
-      claim = checkSpend(
-        c[2],
-        lock3,
-        script,
-        0,
-        fee4(150) + 12n,
-        "0014" + approved2.destination
-      );
-      if (r) await verifyEncrypted(leader, x, spendDigest(a, claim), r[2]);
-    }
-    return {
-      a,
-      b: b2,
-      lock: lock3,
-      second,
-      joint: joint2,
-      leader,
-      follower,
-      x,
-      y: y2,
-      refund,
-      refundSpend,
-      refundCipher: s?.[2],
-      claim,
-      release: r?.[2]
-    };
-  }
-  async function verifyLocks(approved2, messages, locks) {
-    requireThat(
-      [5, 6].includes(messages.length) && locks.length === messages.length - 4,
-      "Missing lock proof"
-    );
-    const t2 = await inspect(approved2, messages);
-    for (const [i, { raw, proof, anchor: anchor3 }] of locks.entries()) {
-      const expected = i ? lockOutput(unhex(raw), t2.second.script, t2.second.amount) : t2.lock;
-      confirmedLock(expected, i ? t2.b : t2.a, raw, proof, anchor3, approved2.depth);
-    }
-    return t2;
-  }
-  async function fundSecond(approved2, messages, locks, deposit2, key2, changeKey) {
-    requireThat(messages.length === 5, "Unexpected funding stage");
-    const { b: b2, second, joint: joint2 } = await verifyLocks(approved2, messages, locks);
-    const { raw, proof, anchor: anchor3 } = deposit2;
-    const { txid, vout, fee: fee4, coordinator, coordinationFee } = approved2.funding;
-    const amount6 = BigInt(approved2.funding.amount);
-    const script = concat(
-      bytes3(0, 20),
-      keyScript(secp256k1.getPublicKey(key2)).slice(3, 23)
-    );
-    confirmedDeposit(
-      { txid, vout, amount: amount6, script: hex2(script) },
-      b2,
-      raw,
-      proof,
-      anchor3,
-      approved2.depth
-    );
-    const change = amount6 - second.amount - BigInt(fee4) - BigInt(coordinationFee);
-    requireThat(change === 0n || change >= 546n && changeKey?.length === 33 && secp256k1.utils.isValidPublicKey(changeKey), "Invalid wallet change");
-    const prev = { txid: unhex(txid, 32), vout, amount: amount6, script };
-    const signed2 = fundLock(b2, key2, prev, {
-      chain: b2,
-      joint: joint2,
-      txid: prev.txid,
-      vout,
-      prevAmount: amount6,
-      amount: second.amount,
-      fee: BigInt(fee4),
-      maxFee: BigInt(approved2.funding.maxFee),
-      coordinator: unhex(coordinator, 33),
-      coordinationFee: BigInt(coordinationFee),
-      changeKey
-    });
-    const out = lockOutput(signed2.raw, second.script, second.amount);
-    const outputs = transaction(signed2.raw).outputs;
-    requireThat(
-      outputs.length === (change ? 3 : 2) && outputs[1].amount === BigInt(coordinationFee) && (!change || outputs[2].amount === change && hex2(outputs[2].script) === "0014" + hex2(keyScript(changeKey).slice(3, 23))),
-      "Unexpected payment or change"
-    );
-    requireThat(
-      out.txid === hex2(signed2.id) && out.vout === 0,
-      "Unexpected funding output"
-    );
-    return hex2(signed2.raw);
-  }
-  function recordId(bid) {
-    return hex2(sha256(unhex(bid, 28)));
-  }
-  async function prepareFunding(entropy2, approved2, messages, locks, deposit2, keys) {
-    const t2 = await verifyLocks(approved2, messages, locks);
-    requireThat(approved2.network === "regtest" && messages.length === 5 && hex2(secp256k1.getPublicKey(keys.lock)) === hex2(t2.follower) && hex2(secp256k1.getPublicKey(keys.share)) === hex2(t2.x), "Wrong funding state");
-    const { branch = 0, index = 0 } = approved2.funding;
-    return withAddressKey(entropy2, t2.b, branch, index, async (secret, change) => {
-      const raw = await fundSecond(approved2, messages, locks, deposit2, secret, change);
-      const jointId = transaction(unhex(raw)).id;
-      if (approved2.operator) {
-        const p = approved2.funding;
-        const input = { txid: p.txid, vout: p.vout, amount: BigInt(p.amount), script: deposit2.anchor.script };
-        const plan2 = {
-          chain: t2.b,
-          input,
-          joint: t2.second.script,
-          amount: t2.second.amount,
-          networkFee: BigInt(p.fee),
-          limit: BigInt(p.maxFee),
-          change: "0014" + hex2(keyScript(change).slice(3, 23))
-        };
-        requireThat(verifyPayment(plan2, raw) === jointId, "Unverified funding transaction");
-      }
-      const existing = await withCheckpoint(entropy2, recordId(messages[1].id), async (stored) => {
-        requireThat(stored.raw === raw && stored.jointId === jointId, "Conflicting lock");
-        return stored.raw;
-      }, true);
-      if (existing) return existing;
-      await checkpoint(entropy2, recordId(messages[1].id), keys.share, {
-        network: "regtest",
-        chain: t2.a,
-        branch: "refund",
-        vout: 0,
-        jointId,
-        amount: String(t2.second.amount),
-        fee: approved2.funding.maxFee,
-        destination: "0014" + hex2(keyScript(change).slice(3, 23)),
-        spendId: t2.refundSpend.id,
-        peer: hex2(t2.y),
-        signer: hex2(t2.follower),
-        joint: hex2(t2.joint),
-        digest: hex2(spendDigest(t2.a, t2.refundSpend)),
-        encrypted: hex2(t2.refundCipher),
-        lockKey: hex2(keys.lock),
-        approved: { ...approved2, secondTxid: jointId },
-        messages,
-        raw
-      });
-      return raw;
-    });
-  }
-  async function resumeClaim(entropy2, bid, release, locks) {
-    return withCheckpoint(entropy2, recordId(bid), async (t2, share) => {
-      requireThat(t2.messages[1].id === bid && t2.approved.secondTxid === t2.jointId && transaction(unhex(t2.raw)).id === t2.jointId, "Wrong funding record");
-      const lock3 = unhex(t2.lockKey, 32);
-      try {
-        return await claimSignatures(t2.approved, [...t2.messages, release], locks, { lock: lock3, share });
-      } finally {
-        lock3.fill(0);
-      }
-    });
-  }
-  async function claimSignatures(approved2, messages, locks, keys) {
-    requireThat(messages.length === 6, "Missing lock release");
-    const { a, leader, follower, x, claim, release } = await verifyLocks(
-      approved2,
-      messages,
-      locks
-    );
-    requireThat(
-      locks[1].anchor.txid === approved2.secondTxid && locks[1].anchor.vout === 0,
-      "Wrong second lock"
-    );
-    return signClaim(approved2, { a, leader, follower, x, claim, release }, keys);
-  }
-  async function operatorClaim(approved2, messages, keys) {
-    requireThat(messages.length === 6, "Missing release");
-    checkLocalBid(approved2, messages, keys);
-    const t2 = await inspectOperator(approved2, messages);
-    const sigs = await signClaim(approved2, t2, keys);
-    const { signedBytes: signedBytes2 } = await Promise.resolve().then(() => (init_swap_sign(), swap_sign_exports));
-    return { txid: t2.claim.id, raw: hex2(signedBytes2(t2.claim, [new Uint8Array(), ...sigs.map((s) => unhex(s)), t2.claim.script])) };
-  }
-  async function signClaim(approved2, { a, leader, follower, x, claim, release }, keys) {
-    requireThat(
-      hex2(secp256k1.getPublicKey(keys.lock)) === hex2(follower) && hex2(secp256k1.getPublicKey(keys.share)) === hex2(x),
-      "Wrong local keys"
-    );
-    const revealed = await decrypt(
-      leader,
-      keys.share,
-      spendDigest(a, claim),
-      release
-    );
-    const first2 = concat(revealed, bytes3(a === "XBT" ? 33 : 1));
-    verifySig(a, claim, leader, first2);
-    const last = signLockSpend(a, claim, keys.lock, {
-      chain: a,
-      leader,
-      follower,
-      txid: claim.txid,
-      vout: claim.vout,
-      prevAmount: claim.prevAmount,
-      sequence: 0,
-      destination: unhex("0014" + approved2.destination),
-      maxFee: claim.prevAmount - claim.outputs[0].amount
-    });
-    return [hex2(first2), hex2(last)];
-  }
-  async function refundReply(approved2, messages, keys) {
-    return buildReply(approved2, messages, keys, inspect);
-  }
-  async function operatorRefundReply(approved2, messages, keys) {
-    checkLocalBid(approved2, messages, keys);
-    return buildReply(approved2, messages, keys, inspectOperator);
-  }
-  function checkLocalBid(approved2, messages, keys) {
-    requireThat(
-      (keys.identity === void 0 || hex2(secp256k1.getPublicKey(keys.identity)) === approved2.taker) && (keys.view === void 0 || hex2(keys.view) === hex2(decode(messages[1].payload, 5)[7])),
-      "Wrong local keys"
-    );
-  }
-  async function buildReply(approved2, messages, keys, verify4) {
-    requireThat(messages.length === 3, "Unexpected negotiation stage");
-    const { a, leader, follower, x, y: y2, refund, refundSpend } = await verify4(
-      approved2,
-      messages
-    );
-    requireThat(
-      hex2(secp256k1.getPublicKey(keys.lock)) === hex2(follower) && hex2(secp256k1.getPublicKey(keys.share)) === hex2(x),
-      "Wrong local keys"
-    );
-    const signature2 = signLockSpend(a, refund, keys.lock, {
-      chain: a,
-      leader,
-      follower,
-      txid: refund.txid,
-      vout: refund.vout,
-      prevAmount: refund.prevAmount,
-      sequence: refund.sequence,
-      destination: refund.outputs[0].script,
-      maxFee: refund.prevAmount - refund.outputs[0].amount
-    });
-    const encrypted = await encrypt(keys.lock, y2, spendDigest(a, refundSpend));
-    return encode3(8, unhex(messages[1].id, 28), encrypted, signature2);
-  }
-  var utf82, bytes3, coins, directCoins, reviewCoins, maximum, types, options, schema, p2wsh;
-  var init_peer = __esm({
-    "peer.mjs"() {
-      init_crypto_lib();
-      init_transaction();
-      init_swap_sign();
-      init_rehearsal();
-      init_adaptor();
-      init_vault();
-      init_preflight();
-      init_recovery();
-      utf82 = (s) => new TextEncoder().encode(s);
-      bytes3 = (...xs) => Uint8Array.of(...xs);
-      coins = { 2: "BTC", 22: "XBT" };
-      directCoins = { ...coins, 3: "LTC" };
-      reviewCoins = { ...directCoins, 6: "XMR", 19: "ETH", 21: "USDC" };
-      maximum = 10000000n * 100000000n;
-      types = [1, 5, 7, 8, 9, 10];
-      options = { prehash: false, lowS: true, format: "compact" };
-      schema = {
-        1: "iiiiiiiiii----iii--ib",
-        5: "ibiiibbbbb",
-        7: "bbbbbbbbbb",
-        8: "bbb",
-        9: "bbb",
-        10: "bb"
-      };
-      p2wsh = (s) => "0020" + hex2(sha256(s));
     }
   });
 
@@ -11014,7 +11086,7 @@ zoo`.split("\n"));
     delete s.outbox;
     return true;
   }
-  async function negotiate(entropy2, s, keys, relay, save2, onBid, signal) {
+  async function negotiate2(entropy2, s, keys, relay, save2, onBid, signal) {
     const a = s.approved;
     if (!s.messages.length) {
       let makerOffer;
@@ -11209,7 +11281,7 @@ zoo`.split("\n"));
         }
         const keys = await derive(entropy2, s.nonce, offer);
         try {
-          await negotiate(entropy2, s, keys, relay, save2, onBid, signal);
+          await negotiate2(entropy2, s, keys, relay, save2, onBid, signal);
           if (signal?.aborted) return "paused";
           const { get, pay, depth } = s.approved;
           const A = new Monitor(get, rpc, s.start[get], depth, submitRegtest);
@@ -11497,8 +11569,8 @@ zoo`.split("\n"));
         offer.variable,
         BigInt(receive)
       ));
-      const atoms5 = BigInt(paying ? send2 : receive);
-      check6(BigInt(paying ? receive : send2) >= utxoMinimum2(coin) && (asset === "USDC" ? atoms5 >= 100000000n && atoms5 <= 1500000000000n : atoms5 >= 500000n && atoms5 <= 1000000000n));
+      const atoms6 = BigInt(paying ? send2 : receive);
+      check6(BigInt(paying ? receive : send2) >= utxoMinimum2(coin) && (asset === "USDC" ? atoms6 >= 100000000n && atoms6 <= 1500000000000n : atoms6 >= 500000n && atoms6 <= 1000000000n));
       const r = await verifyRecipient2(pending2, { [offer.id]: event2 });
       check6(r.asset === asset && r.role === (paying ? "pay" : "receive") && pending2.expires <= pending2.recipient.expires && pending2.expires > Date.now());
       if (!paying) fundingCoordinator(coin, BigInt(send2));
@@ -11575,9 +11647,9 @@ zoo`.split("\n"));
       if (receive < needed2) receive = needed2;
     }
     const send2 = fillAmount(full, payment, minimum, o.variable, receive);
-    const atoms5 = paying ? send2 : receive;
+    const atoms6 = paying ? send2 : receive;
     if (!paying) fundingCoordinator(coin, send2);
-    if ((paying ? receive : send2) < utxoMinimum(coin) || atoms5 < floor || atoms5 > (asset === "ETH" ? 1000000000n : 1500000000000n)) return false;
+    if ((paying ? receive : send2) < utxoMinimum(coin) || atoms6 < floor || atoms6 > (asset === "ETH" ? 1000000000n : 1500000000000n)) return false;
     return { ...o, receive: String(receive), send: String(send2) };
   }
   async function compatible(terms9, event2, maker, now5, settlement2 = false, requested) {
@@ -11829,7 +11901,7 @@ zoo`.split("\n"));
     verifyAuthorization: () => verifyAuthorization,
     verifyMessage: () => verifyMessage,
     verifyTypedData: () => verifyTypedData,
-    version: () => version2,
+    version: () => version,
     wordlists: () => wordlists,
     zeroPadBytes: () => zeroPadBytes,
     zeroPadValue: () => zeroPadValue
@@ -11941,7 +12013,7 @@ zoo`.split("\n"));
         }
       }
       details.push(`code=${code2}`);
-      details.push(`version=${version2}`);
+      details.push(`version=${version}`);
       if (details.length) {
         message += " (" + details.join(", ") + ")";
       }
@@ -11967,13 +12039,13 @@ zoo`.split("\n"));
     }
     return error;
   }
-  function assert(check40, message, code2, info) {
-    if (!check40) {
+  function assert(check41, message, code2, info) {
+    if (!check41) {
       throw makeError(message, code2, info);
     }
   }
-  function assertArgument(check40, message, name, value2) {
-    assert(check40, message, "INVALID_ARGUMENT", { argument: name, value: value2 });
+  function assertArgument(check41, message, name, value2) {
+    assert(check41, message, "INVALID_ARGUMENT", { argument: name, value: value2 });
   }
   function assertArgumentCount(count2, expectedCount, message) {
     if (message == null) {
@@ -12553,16 +12625,16 @@ zoo`.split("\n"));
       }
     } else if (value2) {
       const v = value2;
-      const check40 = (key2, type, defaultValue) => {
+      const check41 = (key2, type, defaultValue) => {
         if (v[key2] == null) {
           return defaultValue;
         }
         assertArgument(typeof v[key2] === type, "invalid fixed format (" + key2 + " not " + type + ")", "format." + key2, v[key2]);
         return v[key2];
       };
-      signed2 = check40("signed", "boolean", signed2);
-      width = check40("width", "number", width);
-      decimals = check40("decimals", "number", decimals);
+      signed2 = check41("signed", "boolean", signed2);
+      width = check41("width", "number", width);
+      decimals = check41("decimals", "number", decimals);
     }
     assertArgument(width % 8 === 0, "invalid FixedNumber width (not byte aligned)", "format.width", width);
     assertArgument(decimals <= 80, "invalid FixedNumber decimals (too large)", "format.decimals", decimals);
@@ -12805,9 +12877,9 @@ zoo`.split("\n"));
   }
   function output(out, instance) {
     bytes4(out);
-    const min = instance.outputLen;
-    if (out.length < min) {
-      throw new Error(`digestInto() expects output buffer of length at least ${min}`);
+    const min2 = instance.outputLen;
+    if (out.length < min2) {
+      throw new Error(`digestInto() expects output buffer of length at least ${min2}`);
     }
   }
   async function asyncLoop(iters, tick3, cb) {
@@ -14494,8 +14566,8 @@ zoo`.split("\n"));
     };
     return { blobToKzgCommitment, computeBlobKzgProof };
   }
-  function getVersionedHash(version3, hash8) {
-    let versioned = version3.toString(16);
+  function getVersionedHash(version2, hash8) {
+    let versioned = version2.toString(16);
     while (versioned.length < 2) {
       versioned = "0" + versioned;
     }
@@ -15307,12 +15379,12 @@ zoo`.split("\n"));
     }
     if (last == n2) throw error_placement(`trailing ${prev}`);
   }
-  function safe_str_from_cps(cps, max = Infinity, quoter = quote_cp) {
+  function safe_str_from_cps(cps, max2 = Infinity, quoter = quote_cp) {
     let buf = [];
     if (is_combining_mark(cps[0])) buf.push("\u25CC");
-    if (cps.length > max) {
-      max >>= 1;
-      cps = [...cps.slice(0, max), 8230, ...cps.slice(-max)];
+    if (cps.length > max2) {
+      max2 >>= 1;
+      cps = [...cps.slice(0, max2), 8230, ...cps.slice(-max2)];
     }
     let prev = 0;
     let n2 = cps.length;
@@ -17705,8 +17777,8 @@ zoo`.split("\n"));
   function isKeystoreJson(json) {
     try {
       const data = JSON.parse(json);
-      const version3 = data.version != null ? parseInt(data.version) : 0;
-      if (version3 === 3) {
+      const version2 = data.version != null ? parseInt(data.version) : 0;
+      if (version2 === 3) {
         return true;
       }
     } catch (error) {
@@ -17730,15 +17802,15 @@ zoo`.split("\n"));
     const privateKey = decrypt2(data, key2.slice(0, 16), ciphertext);
     const address7 = computeAddress(privateKey);
     if (data.address) {
-      let check40 = data.address.toLowerCase();
-      if (!check40.startsWith("0x")) {
-        check40 = "0x" + check40;
+      let check41 = data.address.toLowerCase();
+      if (!check41.startsWith("0x")) {
+        check41 = "0x" + check41;
       }
-      assertArgument(getAddress(check40) === address7, "keystore address/privateKey mismatch", "address", data.address);
+      assertArgument(getAddress(check41) === address7, "keystore address/privateKey mismatch", "address", data.address);
     }
     const account7 = { address: address7, privateKey };
-    const version3 = spelunk(data, "x-ethers.version:string");
-    if (version3 === "0.1") {
+    const version2 = spelunk(data, "x-ethers.version:string");
+    if (version2 === "0.1") {
       const mnemonicKey = key2.slice(32, 64);
       const mnemonicCiphertext = spelunk(data, "x-ethers.mnemonicCiphertext:data!");
       const mnemonicIv = spelunk(data, "x-ethers.mnemonicCounter:data!");
@@ -17848,7 +17920,7 @@ zoo`.split("\n"));
     const mac = keccak256(concat2([macPrefix, ciphertext]));
     const data = { address: account7.address.substring(2).toLowerCase(), id: uuidV4(uuidRandom), version: 3, Crypto: { cipher: "aes-128-ctr", cipherparams: { iv: hexlify(iv).substring(2) }, ciphertext: hexlify(ciphertext).substring(2), kdf: "scrypt", kdfparams: { salt: hexlify(kdf.salt).substring(2), n: kdf.N, dklen: 32, p: kdf.p, r: kdf.r }, mac: mac.substring(2) } };
     if (account7.mnemonic) {
-      const client = options2.client != null ? options2.client : `ethers/${version2}`;
+      const client = options2.client != null ? options2.client : `ethers/${version}`;
       const path = account7.mnemonic.path || defaultPath$1;
       const locale = account7.mnemonic.locale || "en";
       const mnemonicKey = key2.slice(32, 64);
@@ -17894,8 +17966,8 @@ zoo`.split("\n"));
   }
   function encodeBase58Check(_value) {
     const value2 = getBytes(_value);
-    const check40 = dataSlice(sha2562(sha2562(value2)), 0, 4);
-    const bytes8 = concat2([value2, check40]);
+    const check41 = dataSlice(sha2562(sha2562(value2)), 0, 4);
+    const bytes8 = concat2([value2, check41]);
     return encodeBase58(bytes8);
   }
   function ser_I(index, chainCode, publicKey2, privateKey) {
@@ -18021,20 +18093,20 @@ zoo`.split("\n"));
     });
     return words3.split(",");
   }
-  var __$G, version2, _normalizeForms, HexCharacters, BN_0$a, BN_1$5, maxValue, Nibbles$1, Alphabet, Lookup, BN_0$9, BN_58, EventPayload, Utf8ErrorFuncs, MAX_ATTEMPTS, SLOT_INTERVAL, defaultGetUrlFunc, reData, reIpfs, locked$5, Gateways, fetchSignals, FetchCancelSignal, FetchRequest, FetchResponse, BN_N1, BN_0$8, BN_1$4, BN_5, _guard$5, Zeros$1, FixedNumber, nibbles, names, WordSize, Padding, passProperties$1, _guard$4, resultNames, Result, Coder, Writer, Reader, crypto$1, u8a$1, u32, createView2, rotr, isLE, nextTick, Hash, toStr, HMAC, hmac2, SHA2, Chi, Maj, SHA256_K2, IV, SHA256_W2, SHA256, sha256$1, U32_MASK64, _32n, toBig, shrSH, shrSL, rotrSH, rotrSL, rotrBH, rotrBL, rotr32H, rotr32L, rotlSH, rotlSL, rotlBH, rotlBL, add3L, add3H, add4L, add4H, add5L, add5H, u64, SHA512_Kh, SHA512_Kl, SHA512_W_H2, SHA512_W_L2, SHA512, sha512$1, anyGlobal, crypto2, locked$4, _computeHmac, __computeHmac, SHA3_PI, SHA3_ROTL, _SHA3_IOTA, _0n$4, _1n$5, _2n$3, _7n2, _256n, _0x71n, SHA3_IOTA_H, SHA3_IOTA_L, rotlH, rotlL, Keccak, gen, keccak_256, locked$3, _keccak256, __keccak256, Rho, Id, Pi, idxL, idxR, shifts, shiftsL, shiftsR, Kl, Kr, rotl$1, BUF, RIPEMD160, ripemd160$1, locked$2, _ripemd160, __ripemd160, locked$1, _pbkdf2, __pbkdf2, locked2, _randomBytes, __randomBytes, rotl, lockedSync, lockedAsync, _scryptAsync, _scryptSync, __scryptAsync, __scryptSync, _sha256, _sha512, __sha256, __sha512, locked256, locked512, _0n$3, _1n$4, _2n$2, u8a, hexes2, bitSet, bitMask2, u8n, u8fr, validatorFns, ut2, _0n$2, _1n$3, _2n$1, _3n$1, _4n4, _5n2, _8n2, FIELD_FIELDS2, _0n$1, _1n$2, b2n, h2b, DER2, _0n7, _1n$1, _3n3, secp256k1P, secp256k1N, _1n5, _2n4, divNearest2, Fp, secp256k12, ZeroAddress, ZeroHash, N$1, WeiPerEther, MaxUint256, MinInt256, MaxInt256, EtherSymbol, MessagePrefix, BN_0$7, BN_1$3, BN_2$3, BN_27$1, BN_28$1, BN_35$1, BN_N, BN_N_2, inspect$1, _guard$3, Signature, SigningKey, BN_0$6, BN_36, ibanLookup, safeDigits, Base36, _gaurd, _typedSymbol, Typed, AddressCoder, AnonymousCoder, ArrayCoder, BooleanCoder, DynamicBytesCoder, BytesCoder, FixedBytesCoder, Empty, NullCoder, BN_0$5, BN_1$2, BN_MAX_UINT256$1, NumberCoder, StringCoder, TupleCoder, BN_0$4, BN_2$2, BN_27, BN_28, BN_35, BN_MAX_UINT, inspect2, BLOB_SIZE, CELL_COUNT, Transaction, COMPRESSED$1, FENCED, NSM_MAX, COMPRESSED, S0, L0, V0, T0, L_COUNT, V_COUNT, T_COUNT, N_COUNT, S_COUNT, S1, L1, V1, T1$1, SHIFTED_RANK, EXCLUSIONS, DECOMP, RECOMP, HYPHEN, STOP_CH, FE0F, UNIQUE_PH, Array_from, Emoji, MAPPED, IGNORED, CM, NSM, ESCAPE, GROUPS, WHOLE_VALID, WHOLE_MAP, VALID, EMOJI_LIST, EMOJI_ROOT, Zeros, regexBytes, regexNumber, regexArray, padding, BN__1, BN_0$3, BN_1$1, BN_MAX_UINT256, hexTrue, hexFalse, domainFieldTypes, domainFieldNames, domainChecks, TypedDataEncoder, _kwVisibDeploy, KwVisibDeploy, _kwVisib, KwVisib, _kwTypes, KwTypes, _kwModifiers, KwModifiers, _kwOther, _keywords, Keywords, SimpleTokens, regexWhitespacePrefix, regexNumberPrefix, regexIdPrefix, regexId, regexType, TokenString, regexArrayType, _guard$2, internal$1, ParamTypeInternal, ErrorFragmentInternal, EventFragmentInternal, ConstructorFragmentInternal, FallbackFragmentInternal, FunctionFragmentInternal, StructFragmentInternal, ParamType, Fragment, NamedFragment, ErrorFragment, EventFragment, ConstructorFragment, FallbackFragment, FunctionFragment, StructFragment, PanicReasons$1, paramTypeBytes, paramTypeNumber, defaultCoder, defaultMaxInflation, AbiCoder, LogDescription, TransactionDescription, ErrorDescription, Indexed, PanicReasons, BuiltinErrors, Interface, BN_0$2, FeeData, Block, Log, TransactionReceipt, TransactionResponse, EventLog, UndecodedEventLog, ContractTransactionReceipt, ContractTransactionResponse, ContractUnknownEventPayload, ContractEventPayload, BN_0$1, PreparedTopicFilter, internal, internalValues, lastEmit, passProperties, BaseContract, Contract, ContractFactory, MulticoinProviderPlugin, matcherIpfs, matchers, EnsResolver, BN_0, _formatLog, _formatBlock, _formatReceiptLog, _formatTransactionReceipt, EnsAddress, NetworkPlugin, GasCostPlugin, EnsPlugin, FeeDataNetworkPlugin, FetchUrlFeeDataNetworkPlugin, Networks, Network, injected, PollingBlockSubscriber, OnBlockSubscriber, PollingBlockTagSubscriber, PollingOrphanSubscriber, PollingTransactionSubscriber, PollingEventSubscriber, BN_2$1, MAX_CCIP_REDIRECTS, UnmanagedSubscriber, defaultOptions$1, AbstractProvider, empty, zeros, AbstractSigner, VoidSigner, shown, FilterIdSubscriber, FilterIdEventSubscriber, FilterIdPendingSubscriber, Primitive, defaultOptions, JsonRpcSigner, JsonRpcApiProvider, JsonRpcApiPollingProvider, JsonRpcProvider, defaultApiKey$1, AnkrProvider, defaultApiKey, AlchemyProvider, ChainstackProvider, CloudflareProvider, Supported, THROTTLE, EtherscanPluginId, EtherscanPlugin, skipKeys, nextId, EtherscanProvider, _WebSocket, SocketSubscriber, SocketBlockSubscriber, SocketPendingSubscriber, SocketEventSubscriber, SocketProvider, WebSocketProvider, defaultProjectId, InfuraWebSocketProvider, InfuraProvider, defaultToken, QuickNodeProvider, BN_1, BN_2, defaultConfig, defaultState, FallbackProvider, Testnets, NonceManager, BrowserProvider, BlockscoutProvider, defaultApplicationId, PocketProvider, IpcSocketProvider, BaseWallet, subsChrs, Word, Wordlist, WordlistOwl, words2, checksum2, wordlist2, LangEn, _guard$1, Mnemonic, __classPrivateFieldGet$2, __classPrivateFieldSet$2, _AES_key, _AES_Kd, _AES_Ke, numberOfRounds, rcon, S, Si, T1, T2, T3, T4, T5, T6, T7, T8, U1, U2, U3, U4, AES, ModeOfOperation, __classPrivateFieldSet$1, __classPrivateFieldGet$1, _CBC_iv, _CBC_lastBlock, CBC, __classPrivateFieldSet, __classPrivateFieldGet, _CTR_remaining, _CTR_remainingIndex, _CTR_counter, CTR, defaultPath$1, defaultPath, MasterSecret, HardenedBit, N, Nibbles, _guard, HDNodeWallet, HDNodeVoidWallet, Wallet, Base64, WordlistOwlA, wordlists, ethers;
+  var __$G, version, _normalizeForms, HexCharacters, BN_0$a, BN_1$5, maxValue, Nibbles$1, Alphabet, Lookup, BN_0$9, BN_58, EventPayload, Utf8ErrorFuncs, MAX_ATTEMPTS, SLOT_INTERVAL, defaultGetUrlFunc, reData, reIpfs, locked$5, Gateways, fetchSignals, FetchCancelSignal, FetchRequest, FetchResponse, BN_N1, BN_0$8, BN_1$4, BN_5, _guard$5, Zeros$1, FixedNumber, nibbles, names, WordSize, Padding, passProperties$1, _guard$4, resultNames, Result, Coder, Writer, Reader, crypto$1, u8a$1, u32, createView2, rotr, isLE, nextTick, Hash, toStr, HMAC, hmac2, SHA2, Chi, Maj, SHA256_K2, IV, SHA256_W2, SHA256, sha256$1, U32_MASK64, _32n, toBig, shrSH, shrSL, rotrSH, rotrSL, rotrBH, rotrBL, rotr32H, rotr32L, rotlSH, rotlSL, rotlBH, rotlBL, add3L, add3H, add4L, add4H, add5L, add5H, u64, SHA512_Kh, SHA512_Kl, SHA512_W_H2, SHA512_W_L2, SHA512, sha512$1, anyGlobal, crypto2, locked$4, _computeHmac, __computeHmac, SHA3_PI, SHA3_ROTL, _SHA3_IOTA, _0n$4, _1n$5, _2n$3, _7n2, _256n, _0x71n, SHA3_IOTA_H, SHA3_IOTA_L, rotlH, rotlL, Keccak, gen, keccak_256, locked$3, _keccak256, __keccak256, Rho, Id, Pi, idxL, idxR, shifts, shiftsL, shiftsR, Kl, Kr, rotl$1, BUF, RIPEMD160, ripemd160$1, locked$2, _ripemd160, __ripemd160, locked$1, _pbkdf2, __pbkdf2, locked2, _randomBytes, __randomBytes, rotl, lockedSync, lockedAsync, _scryptAsync, _scryptSync, __scryptAsync, __scryptSync, _sha256, _sha512, __sha256, __sha512, locked256, locked512, _0n$3, _1n$4, _2n$2, u8a, hexes2, bitSet, bitMask2, u8n, u8fr, validatorFns, ut2, _0n$2, _1n$3, _2n$1, _3n$1, _4n4, _5n2, _8n2, FIELD_FIELDS2, _0n$1, _1n$2, b2n, h2b, DER2, _0n7, _1n$1, _3n3, secp256k1P, secp256k1N, _1n5, _2n4, divNearest2, Fp, secp256k12, ZeroAddress, ZeroHash, N$1, WeiPerEther, MaxUint256, MinInt256, MaxInt256, EtherSymbol, MessagePrefix, BN_0$7, BN_1$3, BN_2$3, BN_27$1, BN_28$1, BN_35$1, BN_N, BN_N_2, inspect$1, _guard$3, Signature, SigningKey, BN_0$6, BN_36, ibanLookup, safeDigits, Base36, _gaurd, _typedSymbol, Typed, AddressCoder, AnonymousCoder, ArrayCoder, BooleanCoder, DynamicBytesCoder, BytesCoder, FixedBytesCoder, Empty, NullCoder, BN_0$5, BN_1$2, BN_MAX_UINT256$1, NumberCoder, StringCoder, TupleCoder, BN_0$4, BN_2$2, BN_27, BN_28, BN_35, BN_MAX_UINT, inspect2, BLOB_SIZE, CELL_COUNT, Transaction, COMPRESSED$1, FENCED, NSM_MAX, COMPRESSED, S0, L0, V0, T0, L_COUNT, V_COUNT, T_COUNT, N_COUNT, S_COUNT, S1, L1, V1, T1$1, SHIFTED_RANK, EXCLUSIONS, DECOMP, RECOMP, HYPHEN, STOP_CH, FE0F, UNIQUE_PH, Array_from, Emoji, MAPPED, IGNORED, CM, NSM, ESCAPE, GROUPS, WHOLE_VALID, WHOLE_MAP, VALID, EMOJI_LIST, EMOJI_ROOT, Zeros, regexBytes, regexNumber, regexArray, padding, BN__1, BN_0$3, BN_1$1, BN_MAX_UINT256, hexTrue, hexFalse, domainFieldTypes, domainFieldNames, domainChecks, TypedDataEncoder, _kwVisibDeploy, KwVisibDeploy, _kwVisib, KwVisib, _kwTypes, KwTypes, _kwModifiers, KwModifiers, _kwOther, _keywords, Keywords, SimpleTokens, regexWhitespacePrefix, regexNumberPrefix, regexIdPrefix, regexId, regexType, TokenString, regexArrayType, _guard$2, internal$1, ParamTypeInternal, ErrorFragmentInternal, EventFragmentInternal, ConstructorFragmentInternal, FallbackFragmentInternal, FunctionFragmentInternal, StructFragmentInternal, ParamType, Fragment, NamedFragment, ErrorFragment, EventFragment, ConstructorFragment, FallbackFragment, FunctionFragment, StructFragment, PanicReasons$1, paramTypeBytes, paramTypeNumber, defaultCoder, defaultMaxInflation, AbiCoder, LogDescription, TransactionDescription, ErrorDescription, Indexed, PanicReasons, BuiltinErrors, Interface, BN_0$2, FeeData, Block, Log, TransactionReceipt, TransactionResponse, EventLog, UndecodedEventLog, ContractTransactionReceipt, ContractTransactionResponse, ContractUnknownEventPayload, ContractEventPayload, BN_0$1, PreparedTopicFilter, internal, internalValues, lastEmit, passProperties, BaseContract, Contract, ContractFactory, MulticoinProviderPlugin, matcherIpfs, matchers, EnsResolver, BN_0, _formatLog, _formatBlock, _formatReceiptLog, _formatTransactionReceipt, EnsAddress, NetworkPlugin, GasCostPlugin, EnsPlugin, FeeDataNetworkPlugin, FetchUrlFeeDataNetworkPlugin, Networks, Network, injected, PollingBlockSubscriber, OnBlockSubscriber, PollingBlockTagSubscriber, PollingOrphanSubscriber, PollingTransactionSubscriber, PollingEventSubscriber, BN_2$1, MAX_CCIP_REDIRECTS, UnmanagedSubscriber, defaultOptions$1, AbstractProvider, empty, zeros, AbstractSigner, VoidSigner, shown, FilterIdSubscriber, FilterIdEventSubscriber, FilterIdPendingSubscriber, Primitive, defaultOptions, JsonRpcSigner, JsonRpcApiProvider, JsonRpcApiPollingProvider, JsonRpcProvider, defaultApiKey$1, AnkrProvider, defaultApiKey, AlchemyProvider, ChainstackProvider, CloudflareProvider, Supported, THROTTLE, EtherscanPluginId, EtherscanPlugin, skipKeys, nextId, EtherscanProvider, _WebSocket, SocketSubscriber, SocketBlockSubscriber, SocketPendingSubscriber, SocketEventSubscriber, SocketProvider, WebSocketProvider, defaultProjectId, InfuraWebSocketProvider, InfuraProvider, defaultToken, QuickNodeProvider, BN_1, BN_2, defaultConfig, defaultState, FallbackProvider, Testnets, NonceManager, BrowserProvider, BlockscoutProvider, defaultApplicationId, PocketProvider, IpcSocketProvider, BaseWallet, subsChrs, Word, Wordlist, WordlistOwl, words2, checksum2, wordlist2, LangEn, _guard$1, Mnemonic, __classPrivateFieldGet$2, __classPrivateFieldSet$2, _AES_key, _AES_Kd, _AES_Ke, numberOfRounds, rcon, S, Si, T1, T2, T3, T4, T5, T6, T7, T8, U1, U2, U3, U4, AES, ModeOfOperation, __classPrivateFieldSet$1, __classPrivateFieldGet$1, _CBC_iv, _CBC_lastBlock, CBC, __classPrivateFieldSet, __classPrivateFieldGet, _CTR_remaining, _CTR_remainingIndex, _CTR_counter, CTR, defaultPath$1, defaultPath, MasterSecret, HardenedBit, N, Nibbles, _guard, HDNodeWallet, HDNodeVoidWallet, Wallet, Base64, WordlistOwlA, wordlists, ethers;
   var init_ethers = __esm({
     "evidence/ethers.js"() {
       __$G = typeof globalThis !== "undefined" ? globalThis : typeof window !== "undefined" ? window : typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : {};
-      version2 = "6.16.0";
+      version = "6.16.0";
       _normalizeForms = ["NFD", "NFC", "NFKD", "NFKC"].reduce((accum, form) => {
         try {
           if ("test".normalize(form) !== "test") {
             throw new Error("bad");
           }
           if (form === "NFD") {
-            const check40 = String.fromCharCode(233).normalize("NFD");
+            const check41 = String.fromCharCode(233).normalize("NFD");
             const expected = String.fromCharCode(101, 769);
-            if (check40 !== expected) {
+            if (check41 !== expected) {
               throw new Error("broken");
             }
           }
@@ -19966,8 +20038,8 @@ zoo`.split("\n"));
           return bv & BN_1$3 ? 27 : 28;
         }
         static from(sig) {
-          function assertError(check40, message) {
-            assertArgument(check40, message, "signature", sig);
+          function assertError(check41, message) {
+            assertArgument(check41, message, "signature", sig);
           }
           if (sig == null) {
             return new _Signature(_guard$3, ZeroHash, ZeroHash, 27);
@@ -25394,8 +25466,8 @@ zoo`.split("\n"));
             }
             const resolverContract = new Contract(resolver, ["function name(bytes32) view returns (string)"], this);
             const name = await resolverContract.name(node);
-            const check40 = await this.resolveName(name);
-            if (check40 !== address7) {
+            const check41 = await this.resolveName(name);
+            if (check41 !== address7) {
               return null;
             }
             return name;
@@ -28728,7 +28800,7 @@ zoo`.split("\n"));
         }
       };
       wordlists = { en: LangEn.wordlist() };
-      ethers = Object.freeze({ __proto__: null, AbiCoder, AbstractProvider, AbstractSigner, AlchemyProvider, AnkrProvider, BaseContract, BaseWallet, Block, BlockscoutProvider, BrowserProvider, ChainstackProvider, CloudflareProvider, ConstructorFragment, Contract, ContractEventPayload, ContractFactory, ContractTransactionReceipt, ContractTransactionResponse, ContractUnknownEventPayload, EnsPlugin, EnsResolver, ErrorDescription, ErrorFragment, EtherSymbol, EtherscanPlugin, EtherscanProvider, EventFragment, EventLog, EventPayload, FallbackFragment, FallbackProvider, FeeData, FeeDataNetworkPlugin, FetchCancelSignal, FetchRequest, FetchResponse, FetchUrlFeeDataNetworkPlugin, FixedNumber, Fragment, FunctionFragment, GasCostPlugin, HDNodeVoidWallet, HDNodeWallet, Indexed, InfuraProvider, InfuraWebSocketProvider, Interface, IpcSocketProvider, JsonRpcApiProvider, JsonRpcProvider, JsonRpcSigner, LangEn, Log, LogDescription, MaxInt256, MaxUint256, MessagePrefix, MinInt256, Mnemonic, MulticoinProviderPlugin, N: N$1, NamedFragment, Network, NetworkPlugin, NonceManager, ParamType, PocketProvider, QuickNodeProvider, Result, Signature, SigningKey, SocketBlockSubscriber, SocketEventSubscriber, SocketPendingSubscriber, SocketProvider, SocketSubscriber, StructFragment, Transaction, TransactionDescription, TransactionReceipt, TransactionResponse, Typed, TypedDataEncoder, UndecodedEventLog, UnmanagedSubscriber, Utf8ErrorFuncs, VoidSigner, Wallet, WebSocketProvider, WeiPerEther, Wordlist, WordlistOwl, WordlistOwlA, ZeroAddress, ZeroHash, accessListify, assert, assertArgument, assertArgumentCount, assertNormalize, assertPrivate, authorizationify, checkResultErrors, computeAddress, computeHmac, concat: concat2, copyRequest, dataLength, dataSlice, decodeBase58, decodeBase64, decodeBytes32String, decodeRlp, decryptCrowdsaleJson, decryptKeystoreJson, decryptKeystoreJsonSync, defaultPath, defineProperties, dnsEncode, encodeBase58, encodeBase64, encodeBytes32String, encodeRlp, encryptKeystoreJson, encryptKeystoreJsonSync, ensNormalize, formatEther, formatUnits, fromTwos, getAccountPath, getAddress, getBigInt, getBytes, getBytesCopy, getCreate2Address, getCreateAddress, getDefaultProvider, getIcapAddress, getIndexedAccountPath, getNumber, getUint, hashAuthorization, hashMessage, hexlify, id: id2, isAddress, isAddressable, isBytesLike, isCallException, isCrowdsaleJson, isError, isHexString, isKeystoreJson, isValidName, keccak256, lock, makeError, mask, namehash, parseEther, parseUnits: parseUnits$1, pbkdf2: pbkdf22, randomBytes: randomBytes3, recoverAddress, resolveAddress, resolveProperties, ripemd160: ripemd1602, scrypt, scryptSync, sha256: sha2562, sha512: sha5123, showThrottleMessage, solidityPacked, solidityPackedKeccak256, solidityPackedSha256, stripZerosLeft, toBeArray, toBeHex, toBigInt, toNumber, toQuantity, toTwos, toUtf8Bytes, toUtf8CodePoints, toUtf8String, uuidV4, verifyAuthorization, verifyMessage, verifyTypedData, version: version2, wordlists, zeroPadBytes, zeroPadValue });
+      ethers = Object.freeze({ __proto__: null, AbiCoder, AbstractProvider, AbstractSigner, AlchemyProvider, AnkrProvider, BaseContract, BaseWallet, Block, BlockscoutProvider, BrowserProvider, ChainstackProvider, CloudflareProvider, ConstructorFragment, Contract, ContractEventPayload, ContractFactory, ContractTransactionReceipt, ContractTransactionResponse, ContractUnknownEventPayload, EnsPlugin, EnsResolver, ErrorDescription, ErrorFragment, EtherSymbol, EtherscanPlugin, EtherscanProvider, EventFragment, EventLog, EventPayload, FallbackFragment, FallbackProvider, FeeData, FeeDataNetworkPlugin, FetchCancelSignal, FetchRequest, FetchResponse, FetchUrlFeeDataNetworkPlugin, FixedNumber, Fragment, FunctionFragment, GasCostPlugin, HDNodeVoidWallet, HDNodeWallet, Indexed, InfuraProvider, InfuraWebSocketProvider, Interface, IpcSocketProvider, JsonRpcApiProvider, JsonRpcProvider, JsonRpcSigner, LangEn, Log, LogDescription, MaxInt256, MaxUint256, MessagePrefix, MinInt256, Mnemonic, MulticoinProviderPlugin, N: N$1, NamedFragment, Network, NetworkPlugin, NonceManager, ParamType, PocketProvider, QuickNodeProvider, Result, Signature, SigningKey, SocketBlockSubscriber, SocketEventSubscriber, SocketPendingSubscriber, SocketProvider, SocketSubscriber, StructFragment, Transaction, TransactionDescription, TransactionReceipt, TransactionResponse, Typed, TypedDataEncoder, UndecodedEventLog, UnmanagedSubscriber, Utf8ErrorFuncs, VoidSigner, Wallet, WebSocketProvider, WeiPerEther, Wordlist, WordlistOwl, WordlistOwlA, ZeroAddress, ZeroHash, accessListify, assert, assertArgument, assertArgumentCount, assertNormalize, assertPrivate, authorizationify, checkResultErrors, computeAddress, computeHmac, concat: concat2, copyRequest, dataLength, dataSlice, decodeBase58, decodeBase64, decodeBytes32String, decodeRlp, decryptCrowdsaleJson, decryptKeystoreJson, decryptKeystoreJsonSync, defaultPath, defineProperties, dnsEncode, encodeBase58, encodeBase64, encodeBytes32String, encodeRlp, encryptKeystoreJson, encryptKeystoreJsonSync, ensNormalize, formatEther, formatUnits, fromTwos, getAccountPath, getAddress, getBigInt, getBytes, getBytesCopy, getCreate2Address, getCreateAddress, getDefaultProvider, getIcapAddress, getIndexedAccountPath, getNumber, getUint, hashAuthorization, hashMessage, hexlify, id: id2, isAddress, isAddressable, isBytesLike, isCallException, isCrowdsaleJson, isError, isHexString, isKeystoreJson, isValidName, keccak256, lock, makeError, mask, namehash, parseEther, parseUnits: parseUnits$1, pbkdf2: pbkdf22, randomBytes: randomBytes3, recoverAddress, resolveAddress, resolveProperties, ripemd160: ripemd1602, scrypt, scryptSync, sha256: sha2562, sha512: sha5123, showThrottleMessage, solidityPacked, solidityPackedKeccak256, solidityPackedSha256, stripZerosLeft, toBeArray, toBeHex, toBigInt, toNumber, toQuantity, toTwos, toUtf8Bytes, toUtf8CodePoints, toUtf8String, uuidV4, verifyAuthorization, verifyMessage, verifyTypedData, version, wordlists, zeroPadBytes, zeroPadValue });
     }
   });
 
@@ -28756,17 +28828,17 @@ zoo`.split("\n"));
     return validateTerms(input, chains[input.chain]);
   }
   function validateTerms(input, network) {
-    const { chain: chain2, owner, claimer: claimer2, claim, refund, atoms: atoms5, nonce, start } = input;
+    const { chain: chain2, owner, claimer: claimer2, claim, refund, atoms: atoms6, nonce, start } = input;
     check7(Number.isSafeInteger(chain2) && network, "Isolated chains only");
     check7(getAddress(owner) !== ZeroAddress && getAddress(claimer2) !== ZeroAddress && !same3(owner, claimer2), "Invalid participants");
     check7(hex32(claim) && hex32(refund) && claim !== refund && hex32(nonce) && [claim, refund, nonce].every((x) => BigInt(x) > 0n), "Invalid commitments");
-    check7(Number.isSafeInteger(atoms5) && atoms5 >= network.min && atoms5 <= network.max, "Invalid swap amount");
+    check7(Number.isSafeInteger(atoms6) && atoms6 >= network.min && atoms6 <= network.max, "Invalid swap amount");
     check7(Number.isSafeInteger(start) && start > 0 && start < 1e11, "Invalid chain time");
     const duration = input.duration ?? 86400;
     check7(Number.isSafeInteger(duration) && duration >= 14400 && duration <= 345600, "Invalid lock duration");
     const deadline2 = input.deadline ?? start + 3600;
     check7(Number.isSafeInteger(deadline2) && deadline2 > start + 1800 && deadline2 <= start + duration - 7200, "Invalid funding deadline");
-    return Object.freeze({ chain: chain2, owner, claimer: claimer2, claim, refund, atoms: atoms5, nonce, start, deadline: deadline2, duration });
+    return Object.freeze({ chain: chain2, owner, claimer: claimer2, claim, refund, atoms: atoms6, nonce, start, deadline: deadline2, duration });
   }
   function create(input, abi2, provider) {
     return buildEngine(terms2(input), abi2, provider, chains[input.chain], false);
@@ -28784,7 +28856,7 @@ zoo`.split("\n"));
     return buildEngine(t2, abi2, provider, network, true)(lockHash, spendHash, true);
   }
   function buildEngine(t2, abi2, provider, network, readOnly) {
-    const arc3 = network.asset === "USDC", contract = new Interface(abi2);
+    const arc4 = network.asset === "USDC", contract = new Interface(abi2);
     const duration = t2.duration;
     const value2 = BigInt(t2.atoms) * 10000000000n;
     const req = (method, ...params) => provider.request({ method, params });
@@ -28810,7 +28882,7 @@ zoo`.split("\n"));
     }
     function shape3(base2) {
       const time3 = [1, 2, 3].map((i) => base2 + i * duration);
-      const tuple = [t2.owner, t2.claimer, t2.claim, t2.refund, ...time3, ...arc3 ? [] : [ZeroAddress], value2, t2.nonce];
+      const tuple = [t2.owner, t2.claimer, t2.claim, t2.refund, ...time3, ...arc4 ? [] : [ZeroAddress], value2, t2.nonce];
       const type = contract.getFunction("claim").inputs[0];
       const id5 = keccak256(AbiCoder.defaultAbiCoder().encode([type], [tuple]));
       return { time: time3, tuple, id: id5 };
@@ -28818,8 +28890,8 @@ zoo`.split("\n"));
     function build2(action, swap, secret) {
       let name, args, from = action === "claim" ? t2.claimer : t2.owner;
       if (action === "lock") {
-        name = arc3 ? "lock" : "newSwap";
-        args = arc3 ? [shape3(t2.start).tuple, t2.deadline] : [t2.claim, t2.refund, t2.claimer, duration, duration, duration, ZeroAddress, value2, t2.nonce];
+        name = arc4 ? "lock" : "newSwap";
+        args = arc4 ? [shape3(t2.start).tuple, t2.deadline] : [t2.claim, t2.refund, t2.claimer, duration, duration, duration, ZeroAddress, value2, t2.nonce];
       } else if (action === "ready") {
         name = "setReady";
         args = [swap.tuple];
@@ -28838,10 +28910,10 @@ zoo`.split("\n"));
       check7(r && r.transactionHash === hash8 && r.status === "0x1" && same3(r.to, escrow), "Missing or reverted transaction");
       const b2 = await block(r.blockNumber);
       check7(b2.hash === r.blockHash && b2.number === r.blockNumber, "Receipt is off chain");
-      const swap = action === "lock" ? shape3(arc3 ? t2.start : Number(b2.timestamp)) : lock3;
+      const swap = action === "lock" ? shape3(arc4 ? t2.start : Number(b2.timestamp)) : lock3;
       if (readOnly && (t2.chain === 1 || t2.chain === 5042)) {
         const mined2 = Number(b2.timestamp), [first2, second, third] = swap.time;
-        if (action === "lock") check7(arc3 ? mined2 <= t2.deadline : mined2 === t2.start, "Lock timing mismatch");
+        if (action === "lock") check7(arc4 ? mined2 <= t2.deadline : mined2 === t2.start, "Lock timing mismatch");
         if (action === "claim") check7(mined2 < second || mined2 >= third, "Claim in refund window");
         if (action === "refund") check7(mined2 < first2 || mined2 >= second && mined2 < third, "Refund in claim window");
         for (const l of r.logs.filter((l2) => same3(l2.address, escrow))) {
@@ -28849,7 +28921,7 @@ zoo`.split("\n"));
           check7(l.transactionHash === hash8 && (l.blockHash == null || l.blockHash === b2.hash) && (l.blockNumber == null || l.blockNumber === b2.number) && (l.transactionIndex == null || l.transactionIndex === r.transactionIndex), "Event inclusion mismatch");
         }
       }
-      const logs = r.logs.filter((l) => same3(l.address, escrow) && !l.removed).map((l) => contract.parseLog(l)).filter((e) => e?.name === (action === "lock" && !arc3 ? "New" : event[action]));
+      const logs = r.logs.filter((l) => same3(l.address, escrow) && !l.removed).map((l) => contract.parseLog(l)).filter((e) => e?.name === (action === "lock" && !arc4 ? "New" : event[action]));
       check7(logs.length === 1 && logs[0].args[0] === swap.id, "Wrong swap event");
       const reveal = ["claim", "refund"].includes(action) ? logs[0].args[1] : null;
       const want = build2(action, swap, reveal);
@@ -28879,7 +28951,7 @@ zoo`.split("\n"));
       if (reveal) check7(await read2("secrets", [swap.id], b2.number) === reveal, "Swap reveal mismatch");
       if (transfer2) {
         check7(same3(r.from, want.from) && tx.blockNumber === b2.number, "Wrong transfer inclusion");
-        const expected = action === "lock" ? contract.encodeEventLog(arc3 ? "Locked" : "New", arc3 ? [swap.id] : [swap.id, swap.tuple]) : contract.encodeEventLog("Claimed", [swap.id, reveal]);
+        const expected = action === "lock" ? contract.encodeEventLog(arc4 ? "Locked" : "New", arc4 ? [swap.id] : [swap.id, swap.tuple]) : contract.encodeEventLog("Claimed", [swap.id, reveal]);
         const events = r.logs.filter((l) => same3(l.address, escrow));
         check7(events.length === 1 && events[0].blockNumber === b2.number && events[0].blockHash === b2.hash && events[0].transactionIndex === r.transactionIndex && events[0].data === expected.data && JSON.stringify(events[0].topics) === JSON.stringify(expected.topics), "Invalid transfer event");
         if (action === "lock") return { ...swap, lockHeight: Number(b2.number), lockTime: Number(b2.timestamp) };
@@ -28902,8 +28974,8 @@ zoo`.split("\n"));
         "Invalid claim gas"
       );
       const prior = toQuantity(units4(b2.number) - 1n), parent = await block(prior);
-      check7(parent.number === prior && parent.hash !== b2.hash && Number(parent.timestamp) >= swap.lockTime && (arc3 ? Number(parent.timestamp) <= Number(b2.timestamp) : Number(parent.timestamp) < Number(b2.timestamp)) && (b2.parentHash == null || b2.parentHash === parent.hash), "Invalid claim parent");
-      const stage = Number(await read2(arc3 ? "stage" : "swaps", [swap.id], prior));
+      check7(parent.number === prior && parent.hash !== b2.hash && Number(parent.timestamp) >= swap.lockTime && (arc4 ? Number(parent.timestamp) <= Number(b2.timestamp) : Number(parent.timestamp) < Number(b2.timestamp)) && (b2.parentHash == null || b2.parentHash === parent.hash), "Invalid claim parent");
+      const stage = Number(await read2(arc4 ? "stage" : "swaps", [swap.id], prior));
       check7(stage === 2 || stage === 1 && Number(b2.timestamp) >= swap.time[0], "Unverified claim release");
       async function account7(address7, tag2) {
         const [balance, nonce] = await Promise.all([
@@ -28918,7 +28990,7 @@ zoo`.split("\n"));
         "Ambiguous claimer activity"
       );
       let source = escrow, paid = value2;
-      if (arc3) {
+      if (arc4) {
         source = arcPayout(swap.id);
         const [address7, pre, post] = await Promise.all([
           read2("swapAddress", [swap.tuple], b2.number),
@@ -28964,8 +29036,8 @@ zoo`.split("\n"));
       check7(head.number === height, "Stale block height");
       const [first2, second, third] = swap.time;
       let stage = 0, payout;
-      if (lockHash || arc3) stage = Number(await read2(arc3 ? "stage" : "swaps", [swap.id], head.number));
-      if (arc3 && lockHash) {
+      if (lockHash || arc4) stage = Number(await read2(arc4 ? "stage" : "swaps", [swap.id], head.number));
+      if (arc4 && lockHash) {
         payout = await read2("swapAddress", [swap.tuple], head.number);
         if (BigInt(await req("eth_getTransactionCount", payout, head.number)) > 0n) stage = 3;
         else check7(BigInt(await req("eth_getBalance", payout, head.number)) >= value2, "Escrow underfunded");
@@ -29010,7 +29082,7 @@ zoo`.split("\n"));
     }
     async function submit(action, secret, journal2, save2) {
       const tx = await preview2(action, secret, journal2);
-      const gas2 = toQuantity(arc3 ? 18e4 : 145e3);
+      const gas2 = toQuantity(arc4 ? 18e4 : 145e3);
       const draft = { ...journal2, pending: { action } };
       save2(draft);
       let hash8;
@@ -29046,7 +29118,7 @@ zoo`.split("\n"));
       const head = await block("latest"), end = Number(head.number);
       check7(end >= from && end - from <= 4096, "Manual receipt review needed");
       const lock3 = action === "lock" ? null : await receipt(lockHash, "lock");
-      const name = action === "lock" && !arc3 ? "New" : event[action];
+      const name = action === "lock" && !arc4 ? "New" : event[action];
       const logs = await req("eth_getLogs", {
         address: escrow,
         topics: [contract.getEvent(name).topicHash],
@@ -29071,7 +29143,7 @@ zoo`.split("\n"));
     if (readOnly) return async (lockHash, spendHash, transfer2 = false, claimHash) => {
       const mainnet = t2.chain === 1 || t2.chain === 5042;
       const { stage, outcome, swap, now: now5, payout } = await inspect5(lockHash);
-      if (transfer2) check7(outcome === "claimed" && (!arc3 || same3(payout, arcPayout(swap.id))), "No verified claim");
+      if (transfer2) check7(outcome === "claimed" && (!arc4 || same3(payout, arcPayout(swap.id))), "No verified claim");
       let refundReveal;
       if (mainnet && outcome === "claimed" && !spendHash && hex32(claimHash)) spendHash = claimHash;
       if (outcome || spendHash) {
@@ -30375,32 +30447,32 @@ zoo`.split("\n"));
     const a = s.approved, { chain: chain2, address: from, external } = s.settlementAccount, net = networks[chain2];
     const payer = a.pay === net.asset;
     check8(!s.historyOnly && !s.ownerPending && !s.transferPending && Number.isSafeInteger(s.revision) && s.revision > 0 && a.network === "main" && a.kind === 7 && a.depth === 6 && a.unit === 2 && /^[0-9a-f]{56}$/.test(s.offer) && a.offer === s.offer && a.destination === from && req.address === from && address(external) && from !== external && (payer || a.get === net.asset) && decimal(a.send) && decimal(a.receive));
-    const atoms5 = BigInt(payer ? a.send : a.receive), coin = payer ? a.get : a.pay;
+    const atoms6 = BigInt(payer ? a.send : a.receive), coin = payer ? a.get : a.pay;
     const jointAmount = BigInt(payer ? a.receive : a.send);
-    check8(atoms5 >= net.min && atoms5 <= net.max && jointAmount >= utxoMinimum(coin) && jointAmount <= 2100000000000000n);
+    check8(atoms6 >= net.min && atoms6 <= net.max && jointAmount >= utxoMinimum(coin) && jointAmount <= 2100000000000000n);
     if (req.action === "withdraw" || req.action === "fee") {
       transfer(s, req.action, tx, net, payer);
     } else {
-      check8(!s.pendingTx && payer === (req.action !== "claim") && !s.settlement && !s.disclosed && !s.refundHash && !s.ownerSettlement && s.arc.chain === chain2 && Number(atoms5) === s.arc.atoms && (payer ? s.arc.owner : s.arc.claimer) === from && address(s.arc.owner) && address(s.arc.claimer) && s.arc.owner !== s.arc.claimer && a.lock === s.arc.duration && Number.isSafeInteger(a.lock) && a.lock >= 14400 && a.lock <= 345600);
+      check8(!s.pendingTx && payer === (req.action !== "claim") && !s.settlement && !s.disclosed && !s.refundHash && !s.ownerSettlement && s.arc.chain === chain2 && Number(atoms6) === s.arc.atoms && (payer ? s.arc.owner : s.arc.claimer) === from && address(s.arc.owner) && address(s.arc.claimer) && s.arc.owner !== s.arc.claimer && a.lock === s.arc.duration && Number.isSafeInteger(a.lock) && a.lock >= 14400 && a.lock <= 345600);
     }
   }
   function escrowCall(s, action, tx, k) {
     const { approved: a, arc: t2, messages: m } = s, net = networks[t2.chain], abi2 = net.abi;
-    const claim = action === "claim", locking = action === "lock", arc3 = t2.chain === 5042;
+    const claim = action === "claim", locking = action === "lock", arc4 = t2.chain === 5042;
     const bid = m[1], reply = m[2], pub4 = secp256k1.getPublicKey(k.share);
     check8(m[0].id === s.offer && /^[0-9a-f]{56}$/.test(bid.id) && word(t2.nonce) && t2.nonce === "0x" + bid.id.padStart(64, "0") && bid.src === a.taker && bid.dst === a.maker && reply.src === a.maker && reply.signer === a.maker && reply.dst === a.taker && a.taker === hex2(secp256k1.getPublicKey(k.identity)) && a.maker !== a.taker);
     const b2 = decode(bid.payload, 17, claim ? "ibiiibbbbi" : "ibiii-bbb", false);
     check8(b2[10]?.toString() === a.gasRequest);
     const r = decode(reply.payload, 18, claim ? "b-bbb" : "bbbbbi", false);
     const text7 = (bytes8) => new TextDecoder("utf-8", { fatal: true }).decode(bytes8).toLowerCase();
-    check8(b2[1] === 1n && hex2(b2[2]) === s.offer && b2[3] === 600n && b2[4] === BigInt(a.receive) && b2[5] === BigInt(a.send) && text7(claim ? b2[6] : r[2]) === t2.claimer && hex2(b2[7]) === hex2(k.view) && text7(b2[9]) === "nostr" && hex2(r[1]) === bid.id && text7(r[5]) === escrow && !r[6] && hex2(proven(b2[8], claim ? "kbsf" : "kbsl", s.offer)) === hex2(pub4));
+    check8(m.slice(1).every((x) => negotiated(a, x)) && b2[1] === BigInt(bidVersion(a)) && hex2(b2[2]) === s.offer && b2[3] === 600n && b2[4] === BigInt(a.receive) && b2[5] === BigInt(a.send) && text7(claim ? b2[6] : r[2]) === t2.claimer && hex2(b2[7]) === hex2(k.view) && text7(b2[9]) === "nostr" && hex2(r[1]) === bid.id && text7(r[5]) === escrow && !r[6] && hex2(proven(b2[8], claim ? "kbsf" : "kbsl", s.offer)) === hex2(pub4));
     const own = secp256k1.Point.fromBytes(pub4), peer = secp256k1.Point.fromBytes(proven(r[4], claim ? "kbsl" : "kbsf", s.offer));
     check8(t2.claim !== t2.refund && hashPoint(claim ? own : peer) === t2.claim && hashPoint(claim ? peer : own) === t2.refund && hex2(own.add(peer).toBytes(true)) === s.joint);
     const now5 = Math.floor(Date.now() / 1e3), d = t2.duration, value2 = BigInt(t2.atoms) * scale;
     check8(tx.value === (locking ? value2 : 0n));
     if (locking) {
       check8(s.stage === "escrow review" && !s.lock && !s.ready && !s.ownerHistory && !s.funding && !t2.start && !t2.deadline && d >= minimumLock(a) && s.deadline > now5 && a.expires > now5);
-      if (!arc3) {
+      if (!arc4) {
         check8(tx.data === abi2.encodeFunctionData("newSwap", [t2.claim, t2.refund, t2.claimer, d, d, d, ZeroAddress, value2, t2.nonce]));
         return;
       }
@@ -30408,7 +30480,7 @@ zoo`.split("\n"));
     const start = locking ? Number(abi2.decodeFunctionData("lock", tx.data)[0][4]) - d : t2.start;
     check8(Number.isSafeInteger(start) && start > 0 && start <= now5 + 5);
     const times = [start + d, start + 2 * d, start + 3 * d], [first2, second, third] = times;
-    const tuple = [t2.owner, t2.claimer, t2.claim, t2.refund, ...times, ...arc3 ? [] : [ZeroAddress], value2, t2.nonce];
+    const tuple = [t2.owner, t2.claimer, t2.claim, t2.refund, ...times, ...arc4 ? [] : [ZeroAddress], value2, t2.nonce];
     const deadline2 = claim ? t2.deadline : Math.min(start + 7200 + confirmationAllowance(a.get), first2 - 7200);
     const swap = keccak256(AbiCoder.defaultAbiCoder().encode([abi2.getFunction("claim").inputs[0]], [tuple]));
     if (locking) {
@@ -30472,6 +30544,7 @@ zoo`.split("\n"));
   var check8, hard, scale, validChain, word, address, decimal, hashPoint, networks;
   var init_operator_evm_account = __esm({
     "operator-evm-account.mjs"() {
+      init_negotiated();
       init_lock_policy();
       init_crypto_lib();
       init_vault();
@@ -30619,7 +30692,7 @@ zoo`.split("\n"));
   function terms3(a) {
     const reverse = a.get === "XMR";
     check10(reverse !== (a.pay === "XMR") && ["BTC", "XBT", "LTC"].includes(reverse ? a.pay : a.get) && a.kind === 5 && [8, 9].includes(a.protocol) && a.flexible === false, "Unsupported Monero offer");
-    return { reverse, fields: [8, unhex(a.offer, 28), 600, amount(a.receive, a.get), amount(a.send, a.pay)] };
+    return { reverse, fields: [bidVersion(a), unhex(a.offer, 28), 600, amount(a.receive, a.get), amount(a.send, a.pay)] };
   }
   function viewPoint(share) {
     check10(share instanceof Uint8Array && share.length === 32, "Invalid view share");
@@ -30658,7 +30731,7 @@ zoo`.split("\n"));
   function evmTerms(a) {
     const asset = a.pay === "XMR" ? a.get : a.pay;
     check10(a.get === "XMR" !== (a.pay === "XMR") && ["ETH", "USDC"].includes(asset) && a.kind === 7 && [1, 2].includes(a.protocol) && a.flexible === false && a.gasRequest === void 0, "Unsupported EVM Monero offer");
-    return [1, unhex(a.offer, 28), 600, amount(a.receive, a.get), amount(a.send, a.pay)];
+    return [bidVersion(a), unhex(a.offer, 28), 600, amount(a.receive, a.get), amount(a.send, a.pay)];
   }
   function evmShare({ viewShare, proof }) {
     checkProof(proof);
@@ -30793,6 +30866,7 @@ zoo`.split("\n"));
     }
   }
   function moneroEnvelope(a, m) {
+    if (!negotiated(a, m)) return false;
     if (m?.bound === true) return true;
     return m?.bound === false && typeof a.offer === "string" && /^[0-9a-f]{56}$/.test(a.offer) && a.stockOffer === a.offer && a.stockBid === a.bid && typeof a.bid === "string" && /^[0-9a-f]{56}$/.test(a.bid) && m.signer === a.maker && m.src === a.maker && m.dst === a.taker && Number.isSafeInteger(m.received) && m.received >= Number.parseInt(a.bid.slice(0, 16), 16) && typeof m.payload === "string" && m.payload.slice(2, 62) === "0a1c" + a.bid;
   }
@@ -30874,6 +30948,7 @@ zoo`.split("\n"));
   var first, chunk, size, count, route, contractFields, moneroEscrow, text2;
   var init_monero_bid = __esm({
     "monero-bid.mjs"() {
+      init_negotiated();
       init_crypto_lib();
       init_monero_lib();
       init_transaction();
@@ -31177,7 +31252,7 @@ zoo`.split("\n"));
       const outbox = [];
       async function append(payload) {
         const { mid, event: event2 } = await seal3(payload, dst, now5);
-        rows.push({ id: mid, sent: now5, ttl: 3600, signer: src, src, dst, bound: true, payload });
+        rows.push({ id: mid, sent: now5, ttl: 3600, signer: src, src, dst, bound: true, headerSigned: needsHeader(approved2), payload });
         outbox.push(event2);
         return mid;
       }
@@ -31203,7 +31278,7 @@ zoo`.split("\n"));
       if (id5.length !== 28 || hex2(ref) !== context2.bid || parent === bid || kind !== (context2.role === "follower" ? 1n : 2n) || index > 4n || part.length !== (index === 4n ? 48893 - 9e3 - 3 * 11e3 : 11e3)) return;
       seq = Number(index);
     } else if (type === next.type) {
-      const prefix = first2 ? encode3(type, type === 17 ? 1 : 8, unhex(a.offer, 28)) : encode3(type, unhex(bid, 28));
+      const prefix = first2 ? encode3(type, bidVersion(a), unhex(a.offer, 28)) : encode3(type, unhex(bid, 28));
       if (!m.payload.startsWith(prefix)) return;
     } else return;
     if (first2 && a.bid !== void 0 && a.bid !== parent || next.role && a[next.role] && a[next.role].parent !== parent) return;
@@ -31267,6 +31342,7 @@ zoo`.split("\n"));
   var code, domain2;
   var init_monero_negotiation = __esm({
     "monero-negotiation.mjs"() {
+      init_negotiated();
       init_lock_policy();
       init_crypto_lib();
       init_transaction();
@@ -31336,7 +31412,7 @@ zoo`.split("\n"));
         verifyProof: verifyProof2,
         sender: a.taker,
         share,
-        seal: (payload, dst, time3) => sealMoneroMessage(keys.identity, dst, payload, time3)
+        seal: (payload, dst, time3) => sealMoneroMessage(keys.identity, dst, payload, time3, needsHeader(a))
       });
     } finally {
       share?.viewShare.fill(0);
@@ -31367,7 +31443,7 @@ zoo`.split("\n"));
       s.local = pub(keys.identity);
       const a = await reviewMoneroOffer(terms9, event2, maker, s.local, io2.now);
       const leader = a.get === "XMR", intent = a.kind === 5 && leader;
-      s.approved = { ...a };
+      s.approved = { ...a, bidProtocol: await negotiate(a, { bound: !a.stockOffer }) };
       if (a.kind === 7) {
         s.account = account7;
         if (!leader) s.approved.claimer = account7;
@@ -31412,6 +31488,7 @@ zoo`.split("\n"));
   var pub, point2, positive;
   var init_monero_session = __esm({
     "monero-session.mjs"() {
+      init_negotiated();
       init_crypto_lib();
       init_monero_lib();
       init_transaction();
@@ -32381,53 +32458,141 @@ zoo`.split("\n"));
     }
   });
 
+  // operator-evm-gas.mjs
+  function gasPolicy(chain2) {
+    check18(chain2 === 1 || chain2 === 5042);
+    return chain2 === 1 ? eth2 : arc2;
+  }
+  function quantity(v) {
+    check18(typeof v === "string" && /^0x(?:0|[1-9a-f][0-9a-f]{0,63})$/.test(v));
+    return BigInt(v);
+  }
+  async function gasMarket(chain2, readers) {
+    const { cap: cap2, gas: gas2 } = gasPolicy(chain2);
+    check18(readers.length === 2 && readers[0] !== readers[1]);
+    const [a, b2] = await Promise.all(readers.map(async (read2) => {
+      const [id5, price2, tip2, history2] = await Promise.all([
+        read2("eth_chainId"),
+        read2("eth_gasPrice"),
+        read2("eth_maxPriorityFeePerGas"),
+        read2("eth_feeHistory", "0x1", "latest", [])
+      ]);
+      const bases = history2?.baseFeePerGas;
+      check18(id5 === "0x" + chain2.toString(16) && Array.isArray(bases) && bases.length === 2);
+      quantity(bases[0]);
+      return { price: quantity(price2), tip: quantity(tip2), base: quantity(bases[1]) };
+    }));
+    check18(a.price > 0n && b2.price > 0n && a.price <= 4n * b2.price && b2.price <= 4n * a.price);
+    const price = max(a.price, b2.price), base2 = max(a.base, b2.base), tip = max(a.tip, b2.tip);
+    const minimum = max(price, base2 + tip), ceiling = min(cap2, 2n * base2 + tip);
+    check18(minimum <= ceiling);
+    return { chain: chain2, price, base: base2, tip, gas: gas2, minimum, ceiling };
+  }
+  function gasFees(m, budget2 = m.ceiling, gas2 = m.gas) {
+    const rate = min(m.ceiling, budget2);
+    check18(rate >= m.minimum);
+    return {
+      gasLimit: String(gas2),
+      maxFeePerGas: String(rate),
+      maxPriorityFeePerGas: String(m.tip),
+      maxTotalFee: String(gas2 * rate)
+    };
+  }
+  function checkReviewedGas(m, fees2) {
+    const rate = BigInt(fees2.maxFeePerGas), tip = BigInt(fees2.maxPriorityFeePerGas);
+    check18(rate <= gasPolicy(m.chain).cap && tip >= 0n && rate >= max(m.minimum, m.base + tip));
+  }
+  function claimFunding(chain2, base2, tip) {
+    const { claim, cap: cap2 } = gasPolicy(chain2);
+    check18(typeof base2 === "bigint" && typeof tip === "bigint" && base2 >= 0n && tip >= 0n && base2 + tip <= cap2);
+    return claim * 5n / 4n * min(cap2, 2n * base2 * 9n ** 4n / 8n ** 4n + tip);
+  }
+  function feeEstimate(chain2, price, { lock: lock3 = true, ready = true, drip = true } = {}) {
+    const policy2 = gasPolicy(chain2);
+    check18(typeof price === "bigint" && price > 0n && price <= policy2.cap);
+    const units4 = (lock3 ? policy2.lock : 0n) + (ready ? policy2.ready : 0n) + (drip ? 21000n : 0n);
+    const swap = atoms3(units4 * price + (drip ? claimFunding(chain2, price, 0n) : 0n));
+    const claim = atoms3(policy2.claim * price);
+    const refund = atoms3(policy2.claim * max(4n * price, policy2.cap));
+    return { swap, claim, refund, withRefund: swap + refund };
+  }
+  function fundingHold(m, owner, rate = m.ceiling) {
+    const { chain: chain2, gas: gas2, price, base: base2, tip } = m;
+    const reserve = owner ? feeEstimate(chain2, price).refund * scale2 : claimFunding(chain2, base2, tip);
+    return max(gas2 * rate, reserve);
+  }
+  function payerFunding(m, budget2) {
+    const other = 2n * m.gas + 42000n, all = other + m.gas;
+    const floor = feeEstimate(m.chain, m.price).refund * scale2;
+    let rate = m.ceiling;
+    if (budget2 !== void 0) {
+      const fits = min(budget2 / all, (budget2 - floor) / other);
+      if (fits >= m.minimum) rate = min(rate, fits);
+    }
+    return { rate, gas: other * rate + max(floor, m.gas * rate), networkFee: all * rate };
+  }
+  var scale2, max, min, atoms3, check18, eth2, arc2;
+  var init_operator_evm_gas = __esm({
+    "operator-evm-gas.mjs"() {
+      scale2 = 10000000000n;
+      max = (a, b2) => a > b2 ? a : b2;
+      min = (a, b2) => a < b2 ? a : b2;
+      atoms3 = (wei2) => (wei2 + scale2 - 1n) / scale2;
+      check18 = (ok) => {
+        if (!ok) throw Error("EVM fee estimate unavailable or over budget");
+      };
+      eth2 = Object.freeze({ lock: 60000n, ready: 40000n, claim: 75000n, gas: 145000n, cap: 5000000000n });
+      arc2 = Object.freeze({ lock: 100000n, ready: 45000n, claim: 115000n, gas: 180000n, cap: 1000000000000n });
+    }
+  });
+
   // operator-receiver.mjs
   function transcript(s, k, observing = false) {
-    const { approved: a, arc: t2, messages: m } = s, arc3 = a.get === "USDC";
-    check18(/^main-v1-[12]$/.test(s.network) && s.stage === "awaiting escrow release" && !s.historyOnly && !s.pendingTx && (observing || !s.disclosed) && !s.settlement && !s.refundHash && Number.isSafeInteger(s.revision) && s.revision > 0 && a.network === "main" && a.depth === 6 && id3(s.offer) && s.offer === a.offer && a.kind === 7 && a.unit === 2 && a.lock === t2.duration && isUtxoChain(a.pay) && (arc3 || a.get === "ETH") && t2.chain === (arc3 ? 5042 : 1) && a.destination === t2.claimer && amount2(a.receive) && a.receive === String(t2.atoms) && amount2(a.send) && BigInt(a.send) >= utxoMinimum(a.pay));
-    if (s.funding?.plan) check18(s.funding.plan.coin === a.pay);
-    if (s.fundingProof) check18(s.fundingProof.txid === s.funding.txid && Number.isSafeInteger(s.fundingProof.depth) && s.fundingProof.depth >= a.depth);
-    check18(m.length === 4 && m[0].id === s.offer && id3(m[1].id) && word2(s.lock) && t2.nonce === "0x" + m[1].id.padStart(64, "0") && hex2(secp256k1.getPublicKey(k.identity)) === a.taker && m[1].src === a.taker && m[1].dst === a.maker && m.slice(2).every((x) => x.signer === a.maker && x.src === a.maker && x.dst === a.taker));
+    const { approved: a, arc: t2, messages: m } = s, arc4 = a.get === "USDC";
+    check19(/^main-v1-[12]$/.test(s.network) && s.stage === "awaiting escrow release" && !s.historyOnly && !s.pendingTx && (observing || !s.disclosed) && !s.settlement && !s.refundHash && Number.isSafeInteger(s.revision) && s.revision > 0 && a.network === "main" && a.depth === 6 && id3(s.offer) && s.offer === a.offer && a.kind === 7 && a.unit === 2 && a.lock === t2.duration && isUtxoChain(a.pay) && (arc4 || a.get === "ETH") && t2.chain === (arc4 ? 5042 : 1) && a.destination === t2.claimer && amount2(a.receive) && a.receive === String(t2.atoms) && amount2(a.send) && BigInt(a.send) >= utxoMinimum(a.pay));
+    if (s.funding?.plan) check19(s.funding.plan.coin === a.pay);
+    if (s.fundingProof) check19(s.fundingProof.txid === s.funding.txid && Number.isSafeInteger(s.fundingProof.depth) && s.fundingProof.depth >= a.depth);
+    check19(m.length === 4 && m[0].id === s.offer && id3(m[1].id) && word2(s.lock) && t2.nonce === "0x" + m[1].id.padStart(64, "0") && hex2(secp256k1.getPublicKey(k.identity)) === a.taker && m[1].src === a.taker && m[1].dst === a.maker && m.slice(2).every((x) => x.signer === a.maker && x.src === a.maker && x.dst === a.taker));
     const d = s.settlementAccount;
     if (d !== void 0 || !observing && s.verifiedOffer === true) {
-      check18(d && d.chain === t2.chain && d.address === t2.claimer && Number.isInteger(d.index) && d.index >= 0 && d.index < 2147483648 && /^0x[0-9a-f]{40}$/.test(d.external) && d.external !== d.address && s.route === "nostr-peer" && s.verifiedOffer === true && m[0].signer === a.maker && m[1].bound === true && (m[0].bound === true || m[0].bound === false && a.stockBid === m[1].id));
+      check19(d && d.chain === t2.chain && d.address === t2.claimer && Number.isInteger(d.index) && d.index >= 0 && d.index < 2147483648 && /^0x[0-9a-f]{40}$/.test(d.external) && d.external !== d.address && s.route === "nostr-peer" && s.verifiedOffer === true && m[0].signer === a.maker && m[1].bound === true && (m[0].bound === true || m[0].bound === false && a.stockBid === m[1].id));
     }
     if (m.slice(2).some((message) => message.bound !== true)) {
       const sent2 = Number(BigInt("0x" + m[1].id.slice(0, 16)));
-      check18(d && m[0].bound === false && m.slice(2).every((message) => typeof message.bound === "boolean" && Number.isSafeInteger(message.received)) && Number.isSafeInteger(s.deadline) && s.deadline === sent2 + 600 && m[2].received >= sent2 && m[2].received < s.deadline && m[3].received >= m[2].received && m[3].received < t2.deadline);
+      check19(d && m[0].bound === false && m.slice(2).every((message) => typeof message.bound === "boolean" && Number.isSafeInteger(message.received)) && Number.isSafeInteger(s.deadline) && s.deadline === sent2 + 600 && m[2].received >= sent2 && m[2].received < s.deadline && m[3].received >= m[2].received && m[3].received < t2.deadline);
     }
     const bid = decode(m[1].payload, 17, "ibiiibbbbi", false);
-    check18(bid[10]?.toString() === a.gasRequest);
+    check19(bid[10]?.toString() === a.gasRequest);
     const accept = decode(m[2].payload, 18, "b-bbb", false);
     const lock3 = decode(m[3].payload, 19, "bbiiibi");
-    check18(bid[1] === 1n && hex2(bid[2]) === s.offer && bid[3] === 600n && bid[4] === BigInt(a.receive) && bid[5] === BigInt(a.send) && text3(bid[6]) === t2.claimer && hex2(bid[7]) === hex2(k.view) && text3(bid[9]) === "nostr" && secp256k1.utils.isValidSecretKey(accept[3]) && hex2(accept[3]) !== hex2(k.view) && hex2(accept[1]) === m[1].id && text3(accept[5]) === escrow && hex2(lock3[1]) === m[1].id && text3(lock3[2]) === t2.owner && "0x" + hex2(lock3[6]) === s.lock && lock3[7] === BigInt(t2.deadline));
+    check19(m.slice(1).every((x) => negotiated(a, x)) && bid[1] === BigInt(bidVersion(a)) && hex2(bid[2]) === s.offer && bid[3] === 600n && bid[4] === BigInt(a.receive) && bid[5] === BigInt(a.send) && text3(bid[6]) === t2.claimer && hex2(bid[7]) === hex2(k.view) && text3(bid[9]) === "nostr" && secp256k1.utils.isValidSecretKey(accept[3]) && hex2(accept[3]) !== hex2(k.view) && hex2(accept[1]) === m[1].id && text3(accept[5]) === escrow && hex2(lock3[1]) === m[1].id && text3(lock3[2]) === t2.owner && "0x" + hex2(lock3[6]) === s.lock && lock3[7] === BigInt(t2.deadline));
     const claim = proven(bid[8], "kbsf", s.offer), refund = proven(accept[4], "kbsl", s.offer);
     const other = secp256k1.Point.fromBytes(refund);
-    check18(hex2(secp256k1.getPublicKey(k.share)) === hex2(claim) && commitment("0x" + hex2(k.share)) === t2.claim && keccak256(other.toBytes(false).slice(1)) === t2.refund && hex2(other.add(secp256k1.Point.fromBytes(claim)).toBytes(true)) === s.joint);
+    check19(hex2(secp256k1.getPublicKey(k.share)) === hex2(claim) && commitment("0x" + hex2(k.share)) === t2.claim && keccak256(other.toBytes(false).slice(1)) === t2.refund && hex2(other.add(secp256k1.Point.fromBytes(claim)).toBytes(true)) === s.joint);
     const deadlines = [1, 2, 3].map((i) => t2.start + i * t2.duration);
-    check18(deadlines.every((v, i) => Number.isSafeInteger(v) && lock3[i + 3] === BigInt(v)));
-    const abi2 = arc3 ? abi_default : ethAbi, contract = new Interface(abi2);
+    check19(deadlines.every((v, i) => Number.isSafeInteger(v) && lock3[i + 3] === BigInt(v)));
+    const abi2 = arc4 ? abi_default : ethAbi, contract = new Interface(abi2);
     const tuple = [
       t2.owner,
       t2.claimer,
       t2.claim,
       t2.refund,
       ...deadlines,
-      ...arc3 ? [] : [ZeroAddress],
+      ...arc4 ? [] : [ZeroAddress],
       BigInt(t2.atoms) * 10000000000n,
       t2.nonce
     ];
     const swap = keccak256(AbiCoder.defaultAbiCoder().encode([contract.getFunction("claim").inputs[0]], [tuple]));
-    return { abi: abi2, contract, tuple, swap, deadlines, gas: arc3 ? 18e4 : 145e3 };
+    return { abi: abi2, contract, tuple, swap, deadlines, gas: arc4 ? 18e4 : 145e3 };
   }
   async function funding(s, native6) {
     const coin = s.approved.pay, point4 = { type: coin.toLowerCase() + "-output", txid: s.funding.txid, index: 0 };
     const snap = await native6({ ...point4 }), n2 = snap[coin];
     const header2 = unhex(n2.origin, coin === "XBT" ? 164 : 80);
     unhex(n2.block, 32);
-    check18(coin === "XBT" ? n2.headerVerified === true : n2.block === hex2(sha256(sha256(header2)).reverse()));
+    check19(coin === "XBT" ? n2.headerVerified === true : n2.block === hex2(sha256(sha256(header2)).reverse()));
     const proof = checkUtxoDeposit(coin, point4, scriptFor(unhex(s.joint, 33)), snap);
-    check18(n2.raw === s.funding.raw && proof.amount === BigInt(s.approved.send));
+    check19(n2.raw === s.funding.raw && proof.amount === BigInt(s.approved.send));
     return snap.observed;
   }
   async function account(read2, t2, fees2, gas2) {
@@ -32440,12 +32605,12 @@ zoo`.split("\n"));
       call2("eth_getBalance", "pending"),
       read2("eth_gasPrice")
     ]);
-    check18(chain2 === toQuantity(t2.chain) && code2 === "0x" && current7 === pending2 && qty(current7) < BigInt(Number.MAX_SAFE_INTEGER) && qty(price) > 0n && qty(price) <= BigInt(fees2.maxFeePerGas) && qty(balance) >= BigInt(gas2) * BigInt(fees2.maxFeePerGas));
+    check19(chain2 === toQuantity(t2.chain) && code2 === "0x" && current7 === pending2 && qty(current7) < BigInt(Number.MAX_SAFE_INTEGER) && qty(price) > 0n && qty(price) <= BigInt(fees2.maxFeePerGas) && qty(balance) >= BigInt(gas2) * BigInt(fees2.maxFeePerGas));
     return Number(qty(current7));
   }
   async function prepare2(raw, s, fees2, io2, expires) {
     const { maxFeePerGas, maxPriorityFeePerGas, limit: limit2 } = fees2;
-    check18(io2.live() === true && amount2(maxFeePerGas) && amount2(maxPriorityFeePerGas) && amount2(limit2) && BigInt(maxPriorityFeePerGas) <= BigInt(maxFeePerGas));
+    check19(io2.live() === true && amount2(maxFeePerGas) && (maxPriorityFeePerGas === "0" || amount2(maxPriorityFeePerGas)) && amount2(limit2) && BigInt(maxPriorityFeePerGas) <= BigInt(maxFeePerGas));
     const k = await deriveOperatorKeys(raw, s.nonce, s.offer);
     let ctx, data;
     try {
@@ -32456,13 +32621,13 @@ zoo`.split("\n"));
     }
     const { abi: abi2, gas: gas2, swap, deadlines: [first2, second, third] } = ctx, t2 = s.arc;
     const cost = BigInt(gas2) * BigInt(maxFeePerGas);
-    check18(cost <= BigInt(limit2));
+    check19(cost <= BigInt(limit2));
     const [{ result: e }, observed, nonces] = await Promise.all([
       finalizedSnapshot(t2.chain, io2.readers, async (provider, { head }) => {
         const result = await observe(t2, abi2, provider, s.lock);
         if (s.approved.gasRequest) {
           const settled = await provider.request({ method: "eth_getBalance", params: [t2.claimer, head.number] });
-          check18(qty(settled) >= cost);
+          check19(qty(settled) >= cost);
         }
         if (t2.chain === 5042 && s.settlementAccount) {
           for (const address7 of [escrow, t2.owner, t2.claimer, arcPayout(swap)]) {
@@ -32471,7 +32636,7 @@ zoo`.split("\n"));
               { to: "0x3600000000000000000000000000000000000000", data: data2 },
               head.number
             ] });
-            check18(r === "0x" + "0".repeat(64));
+            check19(r === "0x" + "0".repeat(64));
           }
         }
         return result;
@@ -32480,13 +32645,13 @@ zoo`.split("\n"));
       Promise.all(io2.readers.map((r) => account(r, t2, fees2, gas2)))
     ]);
     const now5 = Date.now(), clock6 = Math.max(e.now, now5 / 1e3);
-    check18(e.id === swap && !e.outcome && (e.stage === 1 || e.stage === 2) && e.deadlines.every((d, i) => d === ctx.deadlines[i]) && nonces[0] === nonces[1] && e.now >= t2.start);
-    if (t2.chain === 5042) check18(e.payout.toLowerCase() === arcPayout(swap));
+    check19(e.id === swap && !e.outcome && (e.stage === 1 || e.stage === 2) && e.deadlines.every((d, i) => d === ctx.deadlines[i]) && nonces[0] === nonces[1] && e.now >= t2.start);
+    if (t2.chain === 5042) check19(e.payout.toLowerCase() === arcPayout(swap));
     const late = e.now >= third;
-    check18(late || (e.stage === 2 || e.now >= first2) && clock6 < second - 3600);
+    check19(late || (e.stage === 2 || e.now >= first2) && clock6 < second - 3600);
     const until = Math.min(now5 + 6e4, observed + 6e4, late ? Infinity : (second - 3600) * 1e3);
     expires ??= until;
-    check18(Number.isSafeInteger(expires) && expires > now5 && expires <= until && io2.live() === true);
+    check19(Number.isSafeInteger(expires) && expires > now5 && expires <= until && io2.live() === true);
     const tx = Transaction.from({
       type: 2,
       chainId: t2.chain,
@@ -32530,14 +32695,14 @@ zoo`.split("\n"));
   async function planReceiverClaim(raw, session8, fees2, io2) {
     const s = structuredClone(session8), quote2 = structuredClone(fees2);
     if (s.approved.gasRequest) {
-      check18(io2.live() && io2.readers.length === 2 && amount2(quote2.maxFeePerGas));
+      check19(io2.live() && io2.readers.length === 2 && amount2(quote2.maxFeePerGas));
       const balances = await Promise.all(io2.readers.map((r) => r("eth_getBalance", s.settlementAccount.address, "pending")));
       const gas2 = s.arc.chain === 5042 ? 180000n : 145000n, cap2 = BigInt(quote2.maxFeePerGas);
       const price = balances.map(qty).reduce((n2, v) => v / gas2 < n2 ? v / gas2 : n2, cap2);
       if (price < cap2 / 2n) throw Error("Waiting for claim gas");
       quote2.maxFeePerGas = String(price);
       quote2.limit = String(price * gas2);
-      check18(price * gas2 <= BigInt(fees2.limit));
+      check19(price * gas2 <= BigInt(fees2.limit));
     }
     try {
       return (await prepare2(raw, s, quote2, io2)).plan;
@@ -32556,19 +32721,19 @@ zoo`.split("\n"));
         for (const key2 of Object.values(k)) key2.fill(0);
       }
       if (s.disclosed) {
-        check18(s.disclosed.swap === ctx.swap && s.disclosed.contract === escrow);
+        check19(s.disclosed.swap === ctx.swap && s.disclosed.contract === escrow);
         if (s.disclosed.hash !== void 0) {
-          check18(word2(s.disclosed.hash) && (hash8 === void 0 || s.disclosed.hash === hash8));
+          check19(word2(s.disclosed.hash) && (hash8 === void 0 || s.disclosed.hash === hash8));
           hash8 = s.disclosed.hash;
         }
       }
-      check18(hash8 === void 0 || word2(hash8));
+      check19(hash8 === void 0 || word2(hash8));
       const { height, hash: anchor3, result } = await finalizedSnapshot(
         s.arc.chain,
         io2.readers,
         (provider) => observeClaimTransfer(s.arc, ctx.abi, provider, s.lock, hash8)
       );
-      check18(result.id === ctx.swap && result.recipient === s.approved.destination && result.atoms === s.approved.receive && (!hash8 || result.settlement === hash8));
+      check19(result.id === ctx.swap && result.recipient === s.approved.destination && result.atoms === s.approved.receive && (!hash8 || result.settlement === hash8));
       return Object.freeze({ ...result, finalizedHeight: height, anchor: anchor3 });
     } catch {
       throw Error("Unverified receiver transfer. Reconcile before marking received.");
@@ -32580,41 +32745,42 @@ zoo`.split("\n"));
       const s = structuredClone(session8), plan2 = structuredClone(review3);
       const recheck = async () => {
         const fresh6 = await prepare2(raw, s, plan2, io2, plan2.expires);
-        check18(JSON.stringify(fresh6.plan) === JSON.stringify(plan2));
+        check19(JSON.stringify(fresh6.plan) === JSON.stringify(plan2));
         return fresh6.tx;
       };
       const candidate = await recheck();
-      check18(s.settlementAccount ? typeof io2.sign === "function" : io2.sign === void 0);
+      check19(s.settlementAccount ? typeof io2.sign === "function" : io2.sign === void 0);
       const signature2 = s.settlementAccount ? await io2.sign({
         action: "claim",
         address: plan2.claimer,
         unsigned: candidate.unsignedSerialized,
         expires: plan2.expires
       }) : await io2.signDigest(plan2.digest);
-      check18(typeof signature2 === "string" && /^0x[0-9a-f]{128}1[bc]$/.test(signature2));
+      check19(typeof signature2 === "string" && /^0x[0-9a-f]{128}1[bc]$/.test(signature2));
       const tx = await recheck();
       tx.signature = signature2;
       const signed2 = tx.serialized, verified = Transaction.from(signed2);
-      check18(verified.unsignedHash === plan2.digest && verified.from.toLowerCase() === plan2.claimer && verified.serialized === signed2 && verified.signature.serialized === signature2);
+      check19(verified.unsignedHash === plan2.digest && verified.from.toLowerCase() === plan2.claimer && verified.serialized === signed2 && verified.signature.serialized === signature2);
       const hash8 = verified.hash;
-      check18(io2.live() === true && Date.now() < plan2.expires);
+      check19(io2.live() === true && Date.now() < plan2.expires);
       attempted = true;
-      check18(await io2.commit({
+      check19(await io2.commit({
         offer: s.offer,
         revision: s.revision,
         hash: hash8,
         disclosed: { swap: plan2.swap, contract: escrow, at: Date.now(), hash: hash8 }
       }) === true);
-      check18(io2.live() === true && Date.now() < plan2.expires);
-      check18(await io2.deliverSigned(signed2) === hash8);
+      check19(io2.live() === true && Date.now() < plan2.expires);
+      check19(await io2.deliverSigned(signed2) === hash8);
       return hash8;
     } catch {
       throw Error(attempted ? "Receiver handoff uncertain. Reconcile before retry." : "Receiver claim refused");
     }
   }
-  var check18, id3, word2, text3, amount2, qty;
+  var check19, id3, word2, text3, amount2, qty;
   var init_operator_receiver = __esm({
     "operator-receiver.mjs"() {
+      init_negotiated();
       init_ethers();
       init_engine2();
       init_finalized();
@@ -32626,7 +32792,7 @@ zoo`.split("\n"));
       init_trusted_input();
       init_preflight();
       init_peer();
-      check18 = (ok) => {
+      check19 = (ok) => {
         if (!ok) throw Error("Unverified receiver claim");
       };
       id3 = (x) => typeof x === "string" && /^[0-9a-f]{56}$/.test(x);
@@ -32634,7 +32800,7 @@ zoo`.split("\n"));
       text3 = (b2) => new TextDecoder("utf-8", { fatal: true }).decode(b2).toLowerCase();
       amount2 = (x) => typeof x === "string" && /^[1-9][0-9]{0,29}$/.test(x);
       qty = (x) => {
-        check18(typeof x === "string" && /^0x(?:0|[1-9a-f][0-9a-f]{0,63})$/.test(x));
+        check19(typeof x === "string" && /^0x(?:0|[1-9a-f][0-9a-f]{0,63})$/.test(x));
         return BigInt(x);
       };
     }
@@ -32643,25 +32809,25 @@ zoo`.split("\n"));
   // operator-evm-owner.mjs
   function terms5(s, view2) {
     const a = s.approved, t2 = s.arc, bid = s.messages[1].id;
-    check19(/^main-v1-[12]$/.test(s.network) && a.network === "main" && a.offer === s.offer && /^[0-9a-f]{56}$/.test(s.offer) && integer(s.revision) && s.revision > 0 && a.kind === 7 && a.unit === 2 && isUtxoChain(a.get) && a.depth === 6, "payer journal");
+    check20(/^main-v1-[12]$/.test(s.network) && a.network === "main" && a.offer === s.offer && /^[0-9a-f]{56}$/.test(s.offer) && integer(s.revision) && s.revision > 0 && a.kind === 7 && a.unit === 2 && isUtxoChain(a.get) && a.depth === 6, "payer journal");
     const isArc = a.pay === "USDC";
-    check19((isArc || a.pay === "ETH") && t2.chain === (isArc ? 5042 : 1), "network");
-    check19(address2(t2.owner) && t2.owner === a.destination && address2(t2.claimer) && t2.owner !== t2.claimer, "participants");
-    check19(amount3(a.send) && Number(a.send) === t2.atoms && amount3(a.receive) && BigInt(a.receive) >= (a.get === "LTC" ? 100000n : 25000n) && BigInt(a.receive) <= 2100000000000000n && (isArc ? t2.atoms >= 1e8 && t2.atoms <= 15e11 : t2.atoms >= 5e5 && t2.atoms <= 1e9), "amount");
-    check19(integer(t2.duration) && t2.duration === a.lock && t2.duration >= 14400 && t2.duration <= 345600, "duration");
-    check19(typeof bid === "string" && /^[0-9a-f]{56}$/.test(bid) && word3(t2.nonce) && t2.nonce === "0x" + bid.padStart(64, "0"), "bid nonce");
+    check20((isArc || a.pay === "ETH") && t2.chain === (isArc ? 5042 : 1), "network");
+    check20(address2(t2.owner) && t2.owner === a.destination && address2(t2.claimer) && t2.owner !== t2.claimer, "participants");
+    check20(amount3(a.send) && Number(a.send) === t2.atoms && amount3(a.receive) && BigInt(a.receive) >= (a.get === "LTC" ? 100000n : 25000n) && BigInt(a.receive) <= 2100000000000000n && (isArc ? t2.atoms >= 1e8 && t2.atoms <= 15e11 : t2.atoms >= 5e5 && t2.atoms <= 1e9), "amount");
+    check20(integer(t2.duration) && t2.duration === a.lock && t2.duration >= 14400 && t2.duration <= 345600, "duration");
+    check20(typeof bid === "string" && /^[0-9a-f]{56}$/.test(bid) && word3(t2.nonce) && t2.nonce === "0x" + bid.padStart(64, "0"), "bid nonce");
     const point4 = (k) => secp256k1.Point.fromBytes(unhex(k, 33));
     const claim = point4(view2.claimKey), refund = point4(view2.refundKey);
     const hash8 = (p) => keccak256(p.toBytes(false).slice(1));
-    check19(t2.claim !== t2.refund && hash8(claim) === t2.claim && hash8(refund) === t2.refund && hex2(claim.add(refund).toBytes(true)) === s.joint, "share commitments");
-    return { t: t2, a, bid, isArc, abi: isArc ? arc2 : eth2, value: BigInt(t2.atoms) * 10000000000n };
+    check20(t2.claim !== t2.refund && hash8(claim) === t2.claim && hash8(refund) === t2.refund && hex2(claim.add(refund).toBytes(true)) === s.joint, "share commitments");
+    return { t: t2, a, bid, isArc, abi: isArc ? arc3 : eth3, value: BigInt(t2.atoms) * 10000000000n };
   }
   function snapshot2(t2, v) {
-    check19(v.chain === t2.chain && v.contract === escrow && v.owner === t2.owner && typeof v.code === "string" && v.code.length < 5e4 && keccak256(v.code) === codeHash[t2.chain], "network, owner or runtime");
-    check19(integer(v.height) && v.height > 0 && word3(v.hash) && time(v.now) && time(v.finalized) && v.finalized <= v.now && v.now - v.finalized <= (t2.chain === 1 ? 1800 : 120), "finalized time");
+    check20(v.chain === t2.chain && v.contract === escrow && v.owner === t2.owner && typeof v.code === "string" && v.code.length < 5e4 && keccak256(v.code) === codeHash[t2.chain], "network, owner or runtime");
+    check20(integer(v.height) && v.height > 0 && word3(v.hash) && time(v.now) && time(v.finalized) && v.finalized <= v.now && v.now - v.finalized <= (t2.chain === 1 ? 1800 : 120), "finalized time");
   }
   function shape({ t: t2, a, abi: abi2, isArc, value: value2 }, start) {
-    check19(time(start), "lock time");
+    check20(time(start), "lock time");
     const deadlines = [1, 2, 3].map((i) => start + i * t2.duration);
     const deadline2 = Math.min(start + 7200 + confirmationAllowance(a.get), deadlines[0] - 2 * margin2);
     const tuple = [t2.owner, t2.claimer, t2.claim, t2.refund, ...deadlines, ...isArc ? [] : [ZeroAddress], value2, t2.nonce];
@@ -32672,26 +32838,26 @@ zoo`.split("\n"));
     return shape(terms5(s, view2), start);
   }
   function scanRequest(s) {
-    check19(s.approved.get === "XBT", "full scan unavailable on this chain");
+    check20(s.approved.get === "XBT", "full scan unavailable on this chain");
     const a = s.xbtAnchor;
-    check19(integer(a?.height) && a.height > 0 && blockHash(a.hash), "missing pre-bid anchor");
+    check20(integer(a?.height) && a.height > 0 && blockHash(a.hash), "missing pre-bid anchor");
     return { type: "xbt-lock-scan", script: scriptFor(unhex(s.joint, 33)), anchor: { height: a.height, hash: a.hash } };
   }
   function verifiedScan(s, reply, nowMs, absence = false, prior) {
     const { script, anchor: anchor3 } = scanRequest(s), n2 = reply?.XBT, observed = reply?.observed;
-    check19(!reply?.error && integer(observed) && observed <= nowMs && nowMs - observed < 6e4 && n2?.chain === "XBT" && n2.headerVerified === true && n2.script === script && n2.anchor?.height === anchor3.height && n2.anchor.hash === anchor3.hash && integer(n2.height) && n2.height >= anchor3.height && n2.height - anchor3.height <= 2048 && blockHash(n2.hash) && (n2.height !== anchor3.height || n2.hash === anchor3.hash) && Array.isArray(n2.matches), "invalid XBT scan");
-    if (prior) check19(observed >= prior.observed && n2.height >= prior.XBT.height && (n2.height !== prior.XBT.height || n2.hash === prior.XBT.hash), "XBT scan regressed");
+    check20(!reply?.error && integer(observed) && observed <= nowMs && nowMs - observed < 6e4 && n2?.chain === "XBT" && n2.headerVerified === true && n2.script === script && n2.anchor?.height === anchor3.height && n2.anchor.hash === anchor3.hash && integer(n2.height) && n2.height >= anchor3.height && n2.height - anchor3.height <= 2048 && blockHash(n2.hash) && (n2.height !== anchor3.height || n2.hash === anchor3.hash) && Array.isArray(n2.matches), "invalid XBT scan");
+    if (prior) check20(observed >= prior.observed && n2.height >= prior.XBT.height && (n2.height !== prior.XBT.height || n2.hash === prior.XBT.hash), "XBT scan regressed");
     if (absence) {
-      check19(observed >= s.arc.deadline * 1e3 && n2.matches.length === 0, "XBT absence not established");
+      check20(observed >= s.arc.deadline * 1e3 && n2.matches.length === 0, "XBT absence not established");
       return { observed, XBT: { chain: "XBT", height: n2.height, hash: n2.hash, headerVerified: true, anchor: anchor3, script, matches: [] } };
     }
     const m = n2.matches[0];
-    check19(n2.matches.length === 1 && blockHash(m?.txid) && validIndex(m.index) && integer(m.height) && m.height >= anchor3.height && n2.height - m.height >= 5, "ambiguous or unconfirmed XBT lock");
+    check20(n2.matches.length === 1 && blockHash(m?.txid) && validIndex(m.index) && integer(m.height) && m.height >= anchor3.height && n2.height - m.height >= 5, "ambiguous or unconfirmed XBT lock");
     return { txid: m.txid, index: m.index, height: m.height };
   }
   function funding2(s, v) {
     const coin = s.approved.get, { observed, [coin]: n2 } = v.xbt, script = scriptFor(unhex(s.joint, 33));
-    check19(integer(observed) && observed <= v.now * 1e3 + 5e3 && v.now * 1e3 - observed < 6e4 && n2.chain === coin && validIndex(n2.index) && n2.script === script && n2.amount === s.approved.receive && n2.coinbase === false && integer(n2.depth) && n2.depth >= 6 && n2.utxo?.length === 2 && n2.utxo.every((x) => x === true) && (!s.funding || s.funding.txid === n2.txid && s.funding.raw === n2.raw && (s.funding.vout ?? 0) === n2.index), "joint output");
+    check20(integer(observed) && observed <= v.now * 1e3 + 5e3 && v.now * 1e3 - observed < 6e4 && n2.chain === coin && validIndex(n2.index) && n2.script === script && n2.amount === s.approved.receive && n2.coinbase === false && integer(n2.depth) && n2.depth >= 6 && n2.utxo?.length === 2 && n2.utxo.every((x) => x === true) && (!s.funding || s.funding.txid === n2.txid && s.funding.raw === n2.raw && (s.funding.vout ?? 0) === n2.index), "joint output");
     verifyInclusion(coin, { txid: n2.txid, vout: n2.index, amount: BigInt(n2.amount), script }, {
       coin,
       raw: n2.raw,
@@ -32708,12 +32874,12 @@ zoo`.split("\n"));
     const ctx = terms5(s, before), { t: t2, a, bid, isArc, abi: abi2, value: value2 } = ctx;
     snapshot2(t2, before);
     const { stage, accountNonce, now: now5, finalized } = before;
-    check19(integer(accountNonce) && before.pending === false && !s.pendingTx && !s.ownerPending && !s.settlement && !s.disclosed && !before.outcome, "pending, disclosed or settled");
-    check19(action === "refund" || refundShare2 === void 0, "unexpected reveal");
+    check20(integer(accountNonce) && before.pending === false && !s.pendingTx && !s.ownerPending && !s.settlement && !s.disclosed && !before.outcome, "pending, disclosed or settled");
+    check20(action === "refund" || refundShare2 === void 0, "unexpected reveal");
     let method, args, swap, until, xbt = null, xbtScan;
     if (action === "lock") {
-      check19(s.stage === "escrow review" && !s.lock && !before.lock && !before.swap && stage === 0 && !t2.start && !t2.deadline && time(s.deadline) && now5 < s.deadline && time(a.expires) && now5 < a.expires, "lock unavailable");
-      check19(t2.duration >= confirmationAllowance(a.get) + 3 * margin2, "insufficient confirmation window");
+      check20(s.stage === "escrow review" && !s.lock && !before.lock && !before.swap && stage === 0 && !t2.start && !t2.deadline && time(s.deadline) && now5 < s.deadline && time(a.expires) && now5 < a.expires, "lock unavailable");
+      check20(t2.duration >= confirmationAllowance(a.get) + 3 * margin2, "insufficient confirmation window");
       until = Math.min(s.deadline, a.expires, now5 + 60);
       if (isArc) {
         swap = shape(ctx, now5);
@@ -32724,12 +32890,12 @@ zoo`.split("\n"));
         args = [t2.claim, t2.refund, t2.claimer, t2.duration, t2.duration, t2.duration, ZeroAddress, value2, t2.nonce];
       }
     } else {
-      check19(action === "release" || action === "refund", "unknown action");
+      check20(action === "release" || action === "refund", "unknown action");
       swap = shape(ctx, t2.start);
-      check19(word3(s.lock) && before.lock === s.lock && before.swap === swap.swap && t2.deadline === swap.deadline && finalized >= t2.start && (stage === 1 || stage === 2), "lock identity or stage");
+      check20(word3(s.lock) && before.lock === s.lock && before.swap === swap.swap && t2.deadline === swap.deadline && finalized >= t2.start && (stage === 1 || stage === 2), "lock identity or stage");
       const [first2, second, third] = swap.deadlines;
       if (action === "release") {
-        check19(stage === 1 && !s.ready && before.readyPending === false && now5 < first2 - margin2, "release window");
+        check20(stage === 1 && !s.ready && before.readyPending === false && now5 < first2 - margin2, "release window");
         xbt = funding2(s, before);
         method = "setReady";
         args = [swap.tuple];
@@ -32737,13 +32903,13 @@ zoo`.split("\n"));
       } else {
         const early = stage === 1 && !s.ready && !s.ownerHistory?.release && before.readyPending === false && !before.xbt && !s.funding && finalized >= t2.deadline && now5 < first2 - margin2;
         const late = finalized >= second && now5 < third - margin2;
-        check19(early || late, "refund window or outstanding release");
+        check20(early || late, "refund window or outstanding release");
         if (early) {
-          check19(before.xbtAbsent === void 0, "untrusted absence flag");
+          check20(before.xbtAbsent === void 0, "untrusted absence flag");
           xbtScan = verifiedScan(s, before.xbtScan, now5 * 1e3 + 999, true);
         }
-        check19(word3(refundShare2) && secp256k1.utils.isValidSecretKey(unhex(refundShare2.slice(2), 32)), "invalid refund share");
-        check19(commitment(refundShare2) === t2.refund, "wrong refund share");
+        check20(word3(refundShare2) && secp256k1.utils.isValidSecretKey(unhex(refundShare2.slice(2), 32)), "invalid refund share");
+        check20(commitment(refundShare2) === t2.refund, "wrong refund share");
         method = "refund";
         args = [swap.tuple, refundShare2];
         until = (early ? first2 : third) - margin2;
@@ -32789,7 +32955,7 @@ zoo`.split("\n"));
     if (a.get !== "XBT") plan2.coin = a.get;
     if (before.anchor) {
       const { stateRoot, gasLimit, baseFeePerGas } = before.anchor;
-      check19(word3(stateRoot) && integer(gasLimit) && gasLimit > 0 && typeof baseFeePerGas === "string" && /^(0|[1-9][0-9]{0,35})$/.test(baseFeePerGas), "invalid fee anchor");
+      check20(word3(stateRoot) && integer(gasLimit) && gasLimit > 0 && typeof baseFeePerGas === "string" && /^(0|[1-9][0-9]{0,35})$/.test(baseFeePerGas), "invalid fee anchor");
       plan2.anchor = Object.freeze({ stateRoot, gasLimit, baseFeePerGas });
     }
     if (action !== "refund") plan2.data = data;
@@ -32799,12 +32965,12 @@ zoo`.split("\n"));
   }
   function verifyOwnerCall(plan2, tx, now5) {
     const { digest: expected, ...body } = plan2;
-    check19(expected === digest3(body) && time(now5) && now5 >= plan2.now && now5 < plan2.expires, "expired or altered plan");
-    check19(
+    check20(expected === digest3(body) && time(now5) && now5 >= plan2.now && now5 < plan2.expires, "expired or altered plan");
+    check20(
       tx.from === plan2.owner && tx.to === escrow && plan2.contract === escrow && tx.chainId === toQuantity(plan2.chain) && tx.nonce === toQuantity(plan2.accountNonce) && tx.value === plan2.value && tx.authorizationList == null && tx.blobs == null,
       "wrong transaction envelope"
     );
-    check19(typeof tx.data === "string" && /^0x[0-9a-f]+$/.test(tx.data) && tx.data.length <= 1026 && tx.data.startsWith(plan2.selector) && keccak256(tx.data) === plan2.calldataHash, "wrong calldata");
+    check20(typeof tx.data === "string" && /^0x[0-9a-f]+$/.test(tx.data) && tx.data.length <= 1026 && tx.data.startsWith(plan2.selector) && keccak256(tx.data) === plan2.calldataHash, "wrong calldata");
     return true;
   }
   function verifyOwnerTransition(s, plan2, before, after) {
@@ -32814,25 +32980,25 @@ zoo`.split("\n"));
     const refund = plan2.action === "refund";
     const reveal = refund ? "0x" + tx.data.slice(-64) : void 0;
     const exact = ownerPlan(s, plan2.action, before, reveal);
-    check19(exact.digest === plan2.digest, "review mismatch");
+    check20(exact.digest === plan2.digest, "review mismatch");
     verifyOwnerCall(plan2, tx, before.now);
-    check19(integer(after.accountNonce) && after.accountNonce > plan2.accountNonce && time(b2.timestamp) && b2.timestamp >= before.now && b2.timestamp <= after.finalized && after.now >= before.now && integer(b2.height) && before.height < b2.height && b2.height <= after.height && word3(b2.hash) && (b2.height !== after.height || b2.hash === after.hash && b2.timestamp === after.finalized), "inclusion time or block");
-    check19(
+    check20(integer(after.accountNonce) && after.accountNonce > plan2.accountNonce && time(b2.timestamp) && b2.timestamp >= before.now && b2.timestamp <= after.finalized && after.now >= before.now && integer(b2.height) && before.height < b2.height && b2.height <= after.height && word3(b2.hash) && (b2.height !== after.height || b2.hash === after.hash && b2.timestamp === after.finalized), "inclusion time or block");
+    check20(
       word3(tx.hash) && r.status === "0x1" && r.to === escrow && r.from === t2.owner && r.transactionHash === tx.hash && r.blockHash === b2.hash && r.blockNumber === toQuantity(b2.height) && tx.blockHash === b2.hash && r.transactionIndex === tx.transactionIndex && /^0x(?:0|[1-9a-f][0-9a-f]*)$/.test(r.transactionIndex),
       "receipt identity"
     );
     const lock3 = plan2.action === "lock";
     const swap = shape(ctx, lock3 ? isArc ? before.now : b2.timestamp : t2.start);
     const [first2, second, third] = swap.deadlines;
-    check19(after.swap === swap.swap && after.lock === (lock3 ? tx.hash : s.lock) && (refund ? after.outcome === "refunded" : !after.outcome) && after.stage === (lock3 ? 1 : refund ? 3 : 2), "post-state");
-    if (lock3) check19(!isArc || b2.timestamp <= swap.deadline, "late Arc lock");
+    check20(after.swap === swap.swap && after.lock === (lock3 ? tx.hash : s.lock) && (refund ? after.outcome === "refunded" : !after.outcome) && after.stage === (lock3 ? 1 : refund ? 3 : 2), "post-state");
+    if (lock3) check20(!isArc || b2.timestamp <= swap.deadline, "late Arc lock");
     else if (refund) {
-      check19(after.secret === reveal && (before.stage === 1 && b2.timestamp < first2 || b2.timestamp >= second && b2.timestamp < third), "refund time or reveal");
-    } else check19(b2.timestamp < first2, "late release");
+      check20(after.secret === reveal && (before.stage === 1 && b2.timestamp < first2 || b2.timestamp >= second && b2.timestamp < third), "refund time or reveal");
+    } else check20(b2.timestamp < first2, "late release");
     const event2 = lock3 ? isArc ? "Locked" : "New" : refund ? "Refunded" : "Ready";
     const log = abi2.encodeEventLog(event2, lock3 && !isArc ? [swap.swap, swap.tuple] : refund ? [swap.swap, reveal] : [swap.swap]);
     const matches3 = r.logs.filter((l) => l.address === escrow && l.topics[0] === log.topics[0]);
-    check19(matches3.length === 1 && !matches3[0].removed && matches3[0].transactionHash === tx.hash && matches3[0].blockNumber === r.blockNumber && matches3[0].transactionIndex === r.transactionIndex && matches3[0].blockHash === b2.hash && matches3[0].data === log.data && JSON.stringify(matches3[0].topics) === JSON.stringify(log.topics), "escrow event");
+    check20(matches3.length === 1 && !matches3[0].removed && matches3[0].transactionHash === tx.hash && matches3[0].blockNumber === r.blockNumber && matches3[0].transactionIndex === r.transactionIndex && matches3[0].blockHash === b2.hash && matches3[0].data === log.data && JSON.stringify(matches3[0].topics) === JSON.stringify(log.topics), "escrow event");
     return Object.freeze({
       action: plan2.action,
       hash: tx.hash,
@@ -32844,7 +33010,7 @@ zoo`.split("\n"));
     });
   }
   function verifyOwnerEnvelope(s, plan2, before, after, serialized) {
-    check19(
+    check20(
       typeof serialized === "string" && serialized.length <= 8192 && /^0x(?:[0-9a-f]{2})+$/.test(serialized),
       "invalid transaction bytes"
     );
@@ -32855,10 +33021,10 @@ zoo`.split("\n"));
     } catch {
       throw Error("Owner escrow: malformed transaction");
     }
-    check19(matches3, "transaction signature or payload");
+    check20(matches3, "transaction signature or payload");
     return verifyOwnerTransition(s, plan2, before, after);
   }
-  var eth2, arc2, codeHash, margin2, check19, integer, time, word3, address2, amount3, digest3, blockHash, validIndex;
+  var eth3, arc3, codeHash, margin2, check20, integer, time, word3, address2, amount3, digest3, blockHash, validIndex;
   var init_operator_evm_owner = __esm({
     "operator-evm-owner.mjs"() {
       init_ethers();
@@ -32868,14 +33034,14 @@ zoo`.split("\n"));
       init_transaction();
       init_joint_payment();
       init_preflight();
-      eth2 = new Interface(ethAbi);
-      arc2 = new Interface(abi_default);
+      eth3 = new Interface(ethAbi);
+      arc3 = new Interface(abi_default);
       codeHash = {
         1: "0x906a606a45f2ee5b5be9e85a08541cf2b97afd0c77f6080f14e48b368ef8e6e5",
         5042: "0x5860dfbd5ce5b422d1aa1e5491be4feedeabc21bb9ead50a11359c144ed1dac7"
       };
       margin2 = 3600;
-      check19 = (ok, reason) => {
+      check20 = (ok, reason) => {
         if (!ok) throw Error("Owner escrow: " + reason);
       };
       integer = (n2) => Number.isSafeInteger(n2) && n2 >= 0;
@@ -32914,30 +33080,30 @@ zoo`.split("\n"));
         }
       };
     });
-    check20(row2?.revision === s.revision && !row2.imported);
+    check21(row2?.revision === s.revision && !row2.imported);
   }
   function transcript2(s, k, preLock = false) {
     const { approved: a, arc: t2, messages: m } = s, [ad, bid, accept] = m, lock3 = s.ownerHistory?.lock;
-    check20(m.length === (s.ownerNotice ? 4 : 3) && ad.id === s.offer && ad.signer === a.maker && bid.src === a.taker && bid.dst === a.maker && bid.bound === true && a.taker !== a.maker && hex2(secp256k1.getPublicKey(k.identity)) === a.taker && accept.src === a.maker && accept.dst === a.taker && accept.signer === a.maker && new Set(m.map((x) => x.id)).size === m.length);
+    check21(m.length === (s.ownerNotice ? 4 : 3) && ad.id === s.offer && ad.signer === a.maker && bid.src === a.taker && bid.dst === a.maker && bid.bound === true && a.taker !== a.maker && hex2(secp256k1.getPublicKey(k.identity)) === a.taker && accept.src === a.maker && accept.dst === a.taker && accept.signer === a.maker && new Set(m.map((x) => x.id)).size === m.length);
     const sent2 = time2(bid.id);
     const start = preLock ? clock() : t2.start;
-    check20(sent2 > 0 && s.deadline === sent2 + 600 && hasOfferTime(a.expires, sent2) && sent2 <= start + 60 && (a.stockBid == null || a.stockBid === bid.id));
+    check21(sent2 > 0 && s.deadline === sent2 + 600 && hasOfferTime(a.expires, sent2) && sent2 <= start + 60 && (a.stockBid == null || a.stockBid === bid.id));
     if (accept.bound === true) {
-      check20(accept.sent === time2(accept.id) && accept.sent >= sent2 - 60 && accept.sent <= s.deadline + 60);
+      check21(accept.sent === time2(accept.id) && accept.sent >= sent2 - 60 && accept.sent <= s.deadline + 60);
     } else {
-      check20(accept.bound === false && ad.bound === false && s.route === "nostr-peer" && s.verifiedOffer === true && a.stockBid === bid.id && Number.isSafeInteger(accept.received) && accept.received >= sent2 && accept.received < s.deadline);
+      check21(accept.bound === false && ad.bound === false && s.route === "nostr-peer" && s.verifiedOffer === true && a.stockBid === bid.id && Number.isSafeInteger(accept.received) && accept.received >= sent2 && accept.received < s.deadline);
     }
     const b2 = decode(bid.payload, 17, "ibiii-bbb", false);
     const reply = decode(accept.payload, 18, "bbbbbi", false);
-    check20(b2[1] === 1n && hex2(b2[2]) === s.offer && b2[3] === 600n && b2[4] === BigInt(a.receive) && b2[5] === BigInt(a.send) && hex2(b2[7]) === hex2(k.view) && hex2(b2[9]) === hex2(text4("nostr")) && hex2(reply[1]) === bid.id && address3(reply[2]) === t2.claimer && address3(reply[5]) === escrow && !reply[6] && secp256k1.utils.isValidSecretKey(reply[3]) && hex2(reply[3]) !== hex2(k.view));
+    check21(m.slice(1).every((x) => negotiated(a, x)) && b2[1] === BigInt(bidVersion(a)) && hex2(b2[2]) === s.offer && b2[3] === 600n && b2[4] === BigInt(a.receive) && b2[5] === BigInt(a.send) && hex2(b2[7]) === hex2(k.view) && hex2(b2[9]) === hex2(text4("nostr")) && hex2(reply[1]) === bid.id && address3(reply[2]) === t2.claimer && address3(reply[5]) === escrow && !reply[6] && secp256k1.utils.isValidSecretKey(reply[3]) && hex2(reply[3]) !== hex2(k.view));
     const refundKey = hex2(proven(b2[8], "kbsl", s.offer)), claimKey = hex2(proven(reply[4], "kbsf", s.offer));
-    check20(refundKey === hex2(secp256k1.getPublicKey(k.share)) && claimKey !== refundKey);
+    check21(refundKey === hex2(secp256k1.getPublicKey(k.share)) && claimKey !== refundKey);
     const shape3 = ownerShape(s, { claimKey, refundKey }, start);
     if (preLock) {
-      check20(!s.lock && !lock3 && !s.ownerNotice && !s.ready && !s.funding && s.stage === "escrow review");
+      check21(!s.lock && !lock3 && !s.ownerNotice && !s.ready && !s.funding && s.stage === "escrow review");
       return;
     }
-    check20(lock3.action === "lock" && lock3.hash === s.lock && word4(s.lock) && lock3.chain === t2.chain && word4(lock3.block) && lock3.owner === t2.owner && lock3.swap === shape3.swap && lock3.start === t2.start && t2.deadline === shape3.deadline && lock3.deadline === t2.deadline && word4(lock3.approval) && JSON.stringify(lock3.deadlines) === JSON.stringify(shape3.deadlines));
+    check21(lock3.action === "lock" && lock3.hash === s.lock && word4(s.lock) && lock3.chain === t2.chain && word4(lock3.block) && lock3.owner === t2.owner && lock3.swap === shape3.swap && lock3.start === t2.start && t2.deadline === shape3.deadline && lock3.deadline === t2.deadline && word4(lock3.approval) && JSON.stringify(lock3.deadlines) === JSON.stringify(shape3.deadlines));
     const payload = encode3(
       19,
       unhex(bid.id, 28),
@@ -32946,11 +33112,11 @@ zoo`.split("\n"));
       unhex(s.lock.slice(2), 32),
       t2.deadline
     );
-    if (s.ownerNotice) check20(m[3].payload === payload && m[3].id === s.ownerNotice.mid && m[3].src === a.taker && m[3].dst === a.maker && m[3].bound === true);
+    if (s.ownerNotice) check21(m[3].payload === payload && m[3].id === s.ownerNotice.mid && m[3].src === a.taker && m[3].dst === a.maker && m[3].bound === true);
     return { payload, claimKey, shape: shape3, abi: t2.chain === 1 ? ethAbi : abi_default };
   }
   async function verifyPayerTranscript(raw, s, action) {
-    check20(["lock", "release", "refund"].includes(action) && !s.historyOnly && !s.ownerSettlement && !s.ownerPending && !s.pendingTx && !s.disclosed && !s.settlement);
+    check21(["lock", "release", "refund"].includes(action) && !s.historyOnly && !s.ownerSettlement && !s.ownerPending && !s.pendingTx && !s.disclosed && !s.settlement);
     const k = await deriveOperatorKeys(raw, s.nonce, s.offer);
     try {
       transcript2(s, k, action === "lock");
@@ -32959,73 +33125,41 @@ zoo`.split("\n"));
     }
   }
   async function seal2(s, k, payload, now5) {
-    const le4 = (n2) => Uint8Array.of(n2, n2 >>> 8, n2 >>> 16, n2 >>> 24);
-    const stamp = concat(le4(now5), le4(0)), version3 = Uint8Array.of(2, 2);
-    const to = unhex(s.approved.maker, 33), data = unhex(payload);
-    check20(data[0] === 19 && now5 === now5 >>> 0);
-    const sig = secp256k1.sign(
-      sha256(sha256(concat(version3, stamp, to, data))),
-      k.identity,
-      { prehash: false, format: "recovered", lowS: true }
-    );
-    sig[0] += 31;
-    const plain = concat(Uint8Array.of(249, 0), ripemd160(sha256(secp256k1.getPublicKey(k.identity))), sig, le4(data.length), data);
-    const r = secp256k1.utils.randomSecretKey(), outer = secp256k1.utils.randomSecretKey(), iv = crypto.getRandomValues(new Uint8Array(16));
-    let point4, material;
-    try {
-      point4 = secp256k1.getSharedSecret(r, to);
-      material = new Uint8Array(await crypto.subtle.digest("SHA-512", sha256(point4)));
-      const aes = await crypto.subtle.importKey("raw", material.subarray(0, 32), "AES-CBC", false, ["encrypt"]);
-      const mac = await crypto.subtle.importKey("raw", material.subarray(32), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-      const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-CBC", iv }, aes, plain));
-      const header2 = concat(version3, Uint8Array.of(0), stamp, le4(3600), iv, secp256k1.getPublicKey(r));
-      const body = concat(le4(cipher.length), cipher);
-      const auth = new Uint8Array(await crypto.subtle.sign("HMAC", mac, concat(header2, body)));
-      const wire = concat(header2, auth, body), mid = hex2(concat(stamp.reverse(), ripemd160(wire)));
-      const content = btoa(String.fromCharCode(...new Uint8Array(8), ...wire));
-      const tags = [["t", "bsx"], ["expiration", String(now5 + 3600)]], pubkey = hex2(schnorr.getPublicKey(outer));
-      const hash8 = sha256(text4(JSON.stringify([0, pubkey, now5, 4859, tags, content])));
-      return { mid, event: { kind: 4859, pubkey, created_at: now5, tags, content, id: hex2(hash8), sig: hex2(schnorr.sign(hash8, outer)) } };
-    } finally {
-      r.fill(0);
-      outer.fill(0);
-      plain.fill(0);
-      point4?.fill(0);
-      material?.fill(0);
-    }
+    check21(unhex(payload)[0] === 19);
+    return sealMoneroMessage(k.identity, s.approved.maker, payload, now5, needsHeader(s.approved));
   }
   async function evidence(s, ctx, readers, notice, hash8) {
     const t2 = s.arc, lock3 = s.ownerHistory.lock;
-    const contract = new Interface(ctx.abi), arc3 = t2.chain === 5042;
-    const event2 = contract.encodeEventLog(arc3 ? "Locked" : "New", arc3 ? [lock3.swap] : [lock3.swap, ctx.shape.tuple]);
+    const contract = new Interface(ctx.abi), arc4 = t2.chain === 5042;
+    const event2 = contract.encodeEventLog(arc4 ? "Locked" : "New", arc4 ? [lock3.swap] : [lock3.swap, ctx.shape.tuple]);
     return finalizedSnapshot(t2.chain, readers, async (provider, { head }) => {
       const req = (method, ...params) => provider.request({ method, params });
       const receipt = await req("eth_getTransactionReceipt", s.lock);
-      check20(receipt.status === "0x1" && receipt.to?.toLowerCase() === escrow && receipt.blockHash === lock3.block && receipt.blockNumber === lock3.height && receipt.transactionIndex === lock3.index && receipt.from?.toLowerCase() === t2.owner);
+      check21(receipt.status === "0x1" && receipt.to?.toLowerCase() === escrow && receipt.blockHash === lock3.block && receipt.blockNumber === lock3.height && receipt.transactionIndex === lock3.index && receipt.from?.toLowerCase() === t2.owner);
       const logs = receipt.logs.filter((l2) => l2.address?.toLowerCase() === escrow), l = logs[0];
-      check20(logs.length === 1 && !l.removed && l.blockHash === lock3.block && l.blockNumber === lock3.height && l.transactionHash === s.lock && l.transactionIndex === lock3.index && l.data === event2.data && JSON.stringify(l.topics) === JSON.stringify(event2.topics));
+      check21(logs.length === 1 && !l.removed && l.blockHash === lock3.block && l.blockNumber === lock3.height && l.transactionHash === s.lock && l.transactionIndex === lock3.index && l.data === event2.data && JSON.stringify(l.topics) === JSON.stringify(event2.topics));
       await req("eth_getCode", escrow, lock3.height);
       const e = await observe(t2, ctx.abi, provider, s.lock, hash8);
-      check20(e.id === ctx.shape.swap && e.now === Number(head.timestamp) && (t2.chain === 1 || e.payout?.toLowerCase() === arcPayout(e.id)));
+      check21(e.id === ctx.shape.swap && e.now === Number(head.timestamp) && (t2.chain === 1 || e.payout?.toLowerCase() === arcPayout(e.id)));
       if (notice) {
-        check20(e.stage === 1 && !e.outcome && e.now < t2.deadline);
+        check21(e.stage === 1 && !e.outcome && e.now < t2.deadline);
         return { swap: e.id };
       }
-      check20(e.stage === 3 && word4(e.settlement) && (!hash8 || hash8 === e.settlement));
+      check21(e.stage === 3 && word4(e.settlement) && (!hash8 || hash8 === e.settlement));
       if (e.outcome === "refunded") {
         const r = s.ownerHistory.refund;
-        check20(s.stage === "owner refunded" && s.disclosed?.action === "refund" && s.disclosed.swap === e.id && s.disclosed.contract === escrow && r?.action === "refund" && r.swap === e.id && r.owner === t2.owner && r.chain === t2.chain && word4(r.approval) && r.hash === e.settlement && s.settlement === e.settlement);
+        check21(s.stage === "owner refunded" && s.disclosed?.action === "refund" && s.disclosed.swap === e.id && s.disclosed.contract === escrow && r?.action === "refund" && r.swap === e.id && r.owner === t2.owner && r.chain === t2.chain && word4(r.approval) && r.hash === e.settlement && s.settlement === e.settlement);
         const spend2 = await req("eth_getTransactionReceipt", e.settlement);
-        check20(spend2.blockHash === r.block && spend2.blockNumber === r.height && spend2.transactionIndex === r.index && Number(r.height) > Number(lock3.height) && spend2.from?.toLowerCase() === t2.owner);
+        check21(spend2.blockHash === r.block && spend2.blockNumber === r.height && spend2.transactionIndex === r.index && Number(r.height) > Number(lock3.height) && spend2.from?.toLowerCase() === t2.owner);
         return { outcome: e.outcome, settlement: e.settlement, swap: e.id };
       }
-      check20(e.outcome === "claimed" && !s.disclosed && !s.settlement);
+      check21(e.outcome === "claimed" && !s.disclosed && !s.settlement);
       const transfer2 = await observeClaimTransfer(t2, ctx.abi, provider, s.lock, e.settlement);
       const reveal = await req("eth_call", { to: escrow, data: contract.encodeFunctionData("secrets", [e.id]) }, head.number);
-      check20(word4(reveal) && transfer2.id === e.id && transfer2.recipient === t2.claimer && transfer2.settlement === e.settlement);
+      check21(word4(reveal) && transfer2.id === e.id && transfer2.recipient === t2.claimer && transfer2.settlement === e.settlement);
       const bytes8 = unhex(reveal.slice(2), 32);
       try {
-        check20(hex2(secp256k1.getPublicKey(bytes8)) === ctx.claimKey);
+        check21(hex2(secp256k1.getPublicKey(bytes8)) === ctx.claimKey);
       } finally {
         bytes8.fill(0);
       }
@@ -33034,7 +33168,7 @@ zoo`.split("\n"));
   }
   async function withRow(raw, offer, revision, fn2) {
     const s = await operatorSession(raw, offer);
-    check20(s?.offer === offer && s.revision === revision && !s.historyOnly && !s.ownerPending && !s.pendingTx && s.ownerHistory?.lock && ["owner locked", "owner released", "owner refunded", "owner " + s.approved.get + " recoverable"].includes(s.stage));
+    check21(s?.offer === offer && s.revision === revision && !s.historyOnly && !s.ownerPending && !s.pendingTx && s.ownerHistory?.lock && ["owner locked", "owner released", "owner refunded", "owner " + s.approved.get + " recoverable"].includes(s.stage));
     await local3(raw, s);
     const k = await deriveOperatorKeys(raw, s.nonce, s.offer);
     try {
@@ -33048,33 +33182,33 @@ zoo`.split("\n"));
   function prepareOwnerNotice(raw, offer, revision, readers) {
     const sources4 = [...readers];
     return withRow(raw, offer, revision, async (s, k, ctx) => {
-      check20(s.stage === "owner locked" && !s.disclosed && !s.settlement && !s.ready && !s.outbox && clock() < s.arc.deadline);
+      check21(s.stage === "owner locked" && !s.disclosed && !s.settlement && !s.ready && !s.outbox && clock() < s.arc.deadline);
       const proof = await evidence(s, ctx, sources4, true);
       if (!s.ownerNotice) {
         const notice = await seal2(s, k, ctx.payload, clock());
-        check20(clock() < s.arc.deadline);
-        s.messages.push({ id: notice.mid, src: s.approved.taker, dst: s.approved.maker, bound: true, payload: ctx.payload });
+        check21(clock() < s.arc.deadline);
+        s.messages.push({ id: notice.mid, src: s.approved.taker, dst: s.approved.maker, bound: true, headerSigned: needsHeader(s.approved), payload: ctx.payload });
         s.ownerNotice = { ...notice, block: proof.hash, height: proof.height };
         await operatorSession(raw, offer, s);
       }
       const { event: event2, mid } = s.ownerNotice;
-      check20(clock() < Math.min(event2.created_at + 3600, s.arc.deadline));
+      check21(clock() < Math.min(event2.created_at + 3600, s.arc.deadline));
       return { offer, revision: s.revision, event: event2, mid, lock: s.lock };
     });
   }
   function confirmOwnerSettlement(raw, offer, revision, readers, { hash: hash8, xbt } = {}) {
     const sources4 = [...readers], proof = structuredClone(xbt);
-    check20(hash8 === void 0 || word4(hash8));
+    check21(hash8 === void 0 || word4(hash8));
     return withRow(raw, offer, revision, async (s, k, ctx) => {
       const prior = s.ownerSettlement;
-      check20(!prior || !hash8 || prior.settlement === hash8);
+      check21(!prior || !hash8 || prior.settlement === hash8);
       const snap = await evidence(s, ctx, sources4, false, hash8 ?? prior?.settlement ?? s.settlement);
       const result = snap.result;
       const record = { ...result, bid: s.messages[1].id, lock: s.lock, chain: s.arc.chain };
       if (result.outcome === "claimed") {
         const coin = s.approved.get, n2 = proof[coin], script = scriptFor(unhex(s.joint, 33));
         const deposit2 = checkUtxoDeposit(coin, { txid: n2.txid, index: 0 }, script, proof);
-        check20(n2.headerVerified === true && deposit2.amount === BigInt(s.approved.receive) && (!s.funding || s.funding.txid === n2.txid && s.funding.raw === n2.raw));
+        check21(n2.headerVerified === true && deposit2.amount === BigInt(s.approved.receive) && (!s.funding || s.funding.txid === n2.txid && s.funding.raw === n2.raw));
         verifyInclusion(coin, { txid: n2.txid, vout: 0, amount: deposit2.amount, script }, {
           coin,
           raw: n2.raw,
@@ -33097,7 +33231,7 @@ zoo`.split("\n"));
         };
         s.stage = "owner " + s.approved.get + " recoverable";
       }
-      if (prior) check20(JSON.stringify(prior) === JSON.stringify(record));
+      if (prior) check21(JSON.stringify(prior) === JSON.stringify(record));
       else {
         s.ownerSettlement = record;
         s.ownerConfirmation = { height: snap.height, block: snap.hash };
@@ -33107,9 +33241,11 @@ zoo`.split("\n"));
       return { offer, revision: s.revision, stage: s.stage, ...record };
     });
   }
-  var check20, text4, address3, clock, word4, time2;
+  var check21, text4, address3, clock, word4, time2;
   var init_operator_evm_notice = __esm({
     "operator-evm-notice.mjs"() {
+      init_relay();
+      init_negotiated();
       init_crypto_lib();
       init_transaction();
       init_peer();
@@ -33123,7 +33259,7 @@ zoo`.split("\n"));
       init_engine2();
       init_finalized();
       init_abi();
-      check20 = (ok) => {
+      check21 = (ok) => {
         if (!ok) throw Error("Unverified EVM owner record");
       };
       text4 = (s) => new TextEncoder().encode(s);
@@ -33139,31 +33275,31 @@ zoo`.split("\n"));
 
   // operator-evm-owner-journal.mjs
   function decimal2(s) {
-    check21(typeof s === "string" && /^(0|[1-9][0-9]{0,35})$/.test(s), "invalid base units");
+    check22(typeof s === "string" && /^(0|[1-9][0-9]{0,35})$/.test(s), "invalid base units");
     return BigInt(s);
   }
   function feeReview(plan2, terms9, balance) {
     const limits = ceilings[plan2.chain];
     const fees2 = pick(terms9, "gasLimit maxFeePerGas maxPriorityFeePerGas maxTotalFee");
-    check21(Object.keys(terms9).length === 4, "unexpected fee field");
+    check22(Object.keys(terms9).length === 4, "unexpected fee field");
     const gas2 = decimal2(fees2.gasLimit), price = decimal2(fees2.maxFeePerGas);
     const tip = decimal2(fees2.maxPriorityFeePerGas), budget2 = decimal2(fees2.maxTotalFee);
-    check21(gas2 >= 21000n && gas2 <= limits.gas && price > 0n && price <= limits.price && tip <= price && gas2 * price <= budget2 && budget2 <= limits.gas * limits.price, "fee cap");
+    check22(gas2 >= 21000n && gas2 <= limits.gas && price > 0n && price <= limits.price && tip <= price && gas2 * price <= budget2 && budget2 <= limits.gas * limits.price, "fee cap");
     const floor = plan2.chain === 1 ? { lock: 60000n, release: 40000n, refund: 75000n } : { lock: 100000n, release: 45000n, refund: 115000n };
-    check21(gas2 >= floor[plan2.action], "gas limit below action floor");
-    if (plan2.anchor) check21(gas2 <= BigInt(plan2.anchor.gasLimit) && price >= decimal2(plan2.anchor.baseFeePerGas), "block fee limit");
-    check21(decimal2(balance) >= BigInt(plan2.value) + gas2 * price, "insufficient balance");
+    check22(gas2 >= floor[plan2.action], "gas limit below action floor");
+    if (plan2.anchor) check22(gas2 <= BigInt(plan2.anchor.gasLimit) && price >= decimal2(plan2.anchor.baseFeePerGas), "block fee limit");
+    check22(decimal2(balance) >= BigInt(plan2.value) + gas2 * price, "insufficient balance");
     return Object.freeze(fees2);
   }
   function snapshot3(v, action, coin) {
-    check21(v.readyPending === false || action === "lock" && v.readyPending === void 0, "unresolved release");
-    check21(v.xbtAbsent === void 0 || typeof v.xbtAbsent === "boolean", "invalid funding status");
+    check22(v.readyPending === false || action === "lock" && v.readyPending === void 0, "unresolved release");
+    check22(v.xbtAbsent === void 0 || typeof v.xbtAbsent === "boolean", "invalid funding status");
     const b2 = pick(v, "chain contract owner accountNonce pending stage height hash now finalized code claimKey refundKey balanceWei lock swap readyPending xbtAbsent outcome");
     if (v.anchor) b2.anchor = pick(v.anchor, "stateRoot gasLimit baseFeePerGas");
     if (v.xbtScan) {
-      check21(action === "refund" && !v.xbt && v.xbtAbsent === void 0, "unexpected funding proof");
+      check22(action === "refund" && !v.xbt && v.xbtAbsent === void 0, "unexpected funding proof");
       const n2 = v.xbtScan.XBT;
-      check21(!v.xbtScan.error && Array.isArray(n2.matches) && !n2.matches.length, "invalid absence scan");
+      check22(!v.xbtScan.error && Array.isArray(n2.matches) && !n2.matches.length, "invalid absence scan");
       b2.xbtScan = { observed: v.xbtScan.observed, XBT: {
         ...pick(n2, "chain height hash headerVerified script"),
         anchor: pick(n2.anchor, "height hash"),
@@ -33171,23 +33307,23 @@ zoo`.split("\n"));
       } };
     }
     if (action === "release") {
-      check21(v.xbt && !v.xbtAbsent, "missing or contradictory funding proof");
+      check22(v.xbt && !v.xbtAbsent, "missing or contradictory funding proof");
       b2.xbt = { observed: v.xbt.observed, [coin]: pick(
         v.xbt[coin],
         "chain index txid amount script raw pos branch height hash depth origin coinbase utxo"
       ) };
     } else if (v.xbt) {
-      check21(action === "refund" && !v.xbtAbsent, "unexpected funding proof");
+      check22(action === "refund" && !v.xbtAbsent, "unexpected funding proof");
       b2.xbt = true;
     }
     return b2;
   }
   function selected(plan2, current7, before) {
     const a = current7();
-    check21(a?.address === plan2.owner && a.chain === plan2.chain && a.nonce === plan2.accountNonce, "account, chain or nonce changed");
+    check22(a?.address === plan2.owner && a.chain === plan2.chain && a.nonce === plan2.accountNonce, "account, chain or nonce changed");
     const now5 = clock2();
-    check21(plan2.now <= now5 && now5 < plan2.expires && now5 - plan2.finalized <= (plan2.chain === 1 ? 1800 : 120), "stale review");
-    if (plan2.action === "release") check21(Date.now() - before.xbt.observed < 6e4, "stale funding proof");
+    check22(plan2.now <= now5 && now5 < plan2.expires && now5 - plan2.finalized <= (plan2.chain === 1 ? 1800 : 120), "stale review");
+    if (plan2.action === "release") check22(Date.now() - before.xbt.observed < 6e4, "stale funding proof");
   }
   async function importedRow(raw, s) {
     const encoder = new TextEncoder();
@@ -33215,16 +33351,16 @@ zoo`.split("\n"));
         }
       };
     });
-    check21(record?.revision === s.revision, "stale journal");
+    check22(record?.revision === s.revision, "stale journal");
     return !!(record.imported || s.historyOnly);
   }
   async function review(raw, s, action, before, fees2, current7) {
-    check21(s && !s.ownerPending && !s.disclosed && !s.settlement && !s.ownerHistory?.[action] && !s.ownerHistory?.release?.sameBlockClaim, "action blocked");
-    check21(action === "lock" ? s.stage === "escrow review" && !s.ownerHistory : s.ownerHistory?.lock?.hash === s.lock && hash4(s.lock) && s.ownerHistory.lock.swap === before.swap && (s.stage === "owner locked" && before.stage === 1 && !s.ready && !s.ownerHistory.release || s.stage === "owner released" && before.stage === 2 && action === "refund" && hash4(s.ready) && s.ownerHistory.release?.hash === s.ready && s.ownerHistory.release.swap === before.swap), "wrong stage");
-    check21(!await importedRow(raw, s), "imported journal");
+    check22(s && !s.ownerPending && !s.disclosed && !s.settlement && !s.ownerHistory?.[action] && !s.ownerHistory?.release?.sameBlockClaim, "action blocked");
+    check22(action === "lock" ? s.stage === "escrow review" && !s.ownerHistory : s.ownerHistory?.lock?.hash === s.lock && hash4(s.lock) && s.ownerHistory.lock.swap === before.swap && (s.stage === "owner locked" && before.stage === 1 && !s.ready && !s.ownerHistory.release || s.stage === "owner released" && before.stage === 2 && action === "refund" && hash4(s.ready) && s.ownerHistory.release?.hash === s.ready && s.ownerHistory.release.swap === before.swap), "wrong stage");
+    check22(!await importedRow(raw, s), "imported journal");
     const keys = await deriveOperatorKeys(raw, s.nonce, s.offer);
     try {
-      check21(hex2(secp256k1.getPublicKey(keys.share)) === before.refundKey && hex2(secp256k1.getPublicKey(keys.identity)) === s.approved.taker, "local key mismatch");
+      check22(hex2(secp256k1.getPublicKey(keys.share)) === before.refundKey && hex2(secp256k1.getPublicKey(keys.identity)) === s.approved.taker, "local key mismatch");
       const plan2 = ownerPlan(s, action, before, action === "refund" ? "0x" + hex2(keys.share) : void 0);
       selected(plan2, current7, before);
       const body = { plan: plan2, fees: feeReview(plan2, fees2, before.balanceWei) };
@@ -33238,31 +33374,31 @@ zoo`.split("\n"));
     const s = await operatorSession(raw, offer);
     return review(raw, s, action, snapshot3(evidence3, action, s.approved.get), cost, current7);
   }
-  function beginOwnerAttempt(raw, reviewed2, view2, current7, approval, signedHash) {
+  function beginOwnerAttempt(raw, reviewed2, view2, current7, approval, signedHash2) {
     const input = structuredClone(reviewed2), evidence3 = structuredClone(view2);
-    check21(signedHash === void 0 || hash4(signedHash), "invalid signed hash");
+    check22(signedHash2 === void 0 || hash4(signedHash2), "invalid signed hash");
     return exclusive(async () => {
       const { offer, action } = input.plan;
       const s = await operatorSession(raw, offer);
       const before = snapshot3(evidence3, action, s.approved.get);
       const fresh6 = await review(raw, s, action, before, input.fees, current7);
-      check21(JSON.stringify(input) === JSON.stringify(fresh6), "review mismatch");
+      check22(JSON.stringify(input) === JSON.stringify(fresh6), "review mismatch");
       const { plan: plan2, digest: id5 } = fresh6;
       for (const other of await operatorOffers(raw)) {
         const row2 = other === offer ? s : await operatorSession(raw, other);
         if (row2.arc?.chain !== plan2.chain || row2.arc.owner !== plan2.owner) continue;
-        check21(!row2.ownerPending, "unresolved account submission");
+        check22(!row2.ownerPending, "unresolved account submission");
         for (const record of Object.values(row2.ownerHistory || {}))
-          check21(record.nonce < plan2.accountNonce, "account nonce reused");
+          check22(record.nonce < plan2.accountNonce, "account nonce reused");
       }
       const valid = () => {
         selected(plan2, current7, before);
-        check21(approval() === id5, "approval withdrawn");
+        check22(approval() === id5, "approval withdrawn");
       };
       valid();
       const at = clock2();
       s.ownerPending = { review: fresh6, before, stage: s.stage, at };
-      if (signedHash !== void 0) s.ownerPending.hash = signedHash;
+      if (signedHash2 !== void 0) s.ownerPending.hash = signedHash2;
       s.stage = "owner submission uncertain";
       s.receipt = "Submission uncertain";
       if (plan2.disclosesShare) {
@@ -33277,13 +33413,13 @@ zoo`.split("\n"));
   function noteOwnerHash(raw, offer, id5, txid, revision) {
     return exclusive(async () => {
       const s = await operatorSession(raw, offer), pending2 = s?.ownerPending;
-      check21(pending2 && pending2.review.digest === id5 && hash4(txid), "wrong attempt or hash");
-      check21(revision === void 0 || s.revision === revision, "stale signing attempt");
+      check22(pending2 && pending2.review.digest === id5 && hash4(txid), "wrong attempt or hash");
+      check22(revision === void 0 || s.revision === revision, "stale signing attempt");
       if (pending2.hash) {
-        check21(pending2.hash === txid, "conflicting hash");
+        check22(pending2.hash === txid, "conflicting hash");
         return;
       }
-      check21(!await importedRow(raw, s), "imported journal");
+      check22(!await importedRow(raw, s), "imported journal");
       pending2.hash = txid;
       await operatorSession(raw, offer, s);
     });
@@ -33291,17 +33427,17 @@ zoo`.split("\n"));
   function recoverOne(original, attempt, observation) {
     const { review: review3, before, hash: hint } = attempt, { plan: plan2 } = review3;
     const { serialized, after, ordered: ordered2, latest } = observation, r = after.receipt;
-    if (hint) check21(after.tx.hash === hint, "conflicting hash");
-    if (ordered2) check21(plan2.action === "release" && latest?.claimSeen === true && latest.stage === 3 && after.claimSeen === true && after.stage === 3 && hash4(ordered2.hash) && ordered2.hash !== after.tx.hash && quantity(ordered2.index) && BigInt(ordered2.index) > BigInt(r.transactionIndex), "invalid same-block claim");
+    if (hint) check22(after.tx.hash === hint, "conflicting hash");
+    if (ordered2) check22(plan2.action === "release" && latest?.claimSeen === true && latest.stage === 3 && after.claimSeen === true && after.stage === 3 && hash4(ordered2.hash) && ordered2.hash !== after.tx.hash && quantity2(ordered2.index) && BigInt(ordered2.index) > BigInt(r.transactionIndex), "invalid same-block claim");
     const result = verifyOwnerEnvelope(original, plan2, before, ordered2 ? { ...after, stage: 2 } : after, serialized);
     const tx = Transaction.from(serialized);
     const fees2 = feeReview(plan2, review3.fees, before.balanceWei);
-    check21(
+    check22(
       tx.type === 2 && !tx.accessList.length && tx.gasLimit === decimal2(fees2.gasLimit) && tx.maxFeePerGas === decimal2(fees2.maxFeePerGas) && tx.maxPriorityFeePerGas === decimal2(fees2.maxPriorityFeePerGas),
       "signed fees or transaction type changed"
     );
-    check21(quantity(r.gasUsed) && quantity(r.effectiveGasPrice) && BigInt(r.gasUsed) >= 21000n && BigInt(r.gasUsed) <= tx.gasLimit && BigInt(r.effectiveGasPrice) > 0n && BigInt(r.effectiveGasPrice) >= tx.maxPriorityFeePerGas && BigInt(r.effectiveGasPrice) <= tx.maxFeePerGas, "receipt cost");
-    check21(hash4(after.stateRoot) && after.now <= clock2(), "invalid finalized snapshot");
+    check22(quantity2(r.gasUsed) && quantity2(r.effectiveGasPrice) && BigInt(r.gasUsed) >= 21000n && BigInt(r.gasUsed) <= tx.gasLimit && BigInt(r.effectiveGasPrice) > 0n && BigInt(r.effectiveGasPrice) >= tx.maxPriorityFeePerGas && BigInt(r.effectiveGasPrice) <= tx.maxFeePerGas, "receipt cost");
+    check22(hash4(after.stateRoot) && after.now <= clock2(), "invalid finalized snapshot");
     return {
       ...result,
       nonce: plan2.accountNonce,
@@ -33327,21 +33463,21 @@ zoo`.split("\n"));
     };
   }
   function reconcileOwner(raw, offer, id5, observations) {
-    check21(Array.isArray(observations) && observations.length === 2, "two observations required");
+    check22(Array.isArray(observations) && observations.length === 2, "two observations required");
     const copies = structuredClone(observations);
-    check21(copies.every((o) => typeof o?.source === "string" && /^[a-z0-9-]{1,64}$/.test(o.source)) && copies[0].source !== copies[1].source && copies[0].after !== copies[1].after, "two observations required");
+    check22(copies.every((o) => typeof o?.source === "string" && /^[a-z0-9-]{1,64}$/.test(o.source)) && copies[0].source !== copies[1].source && copies[0].after !== copies[1].after, "two observations required");
     return exclusive(async () => {
       const s = await operatorSession(raw, offer), p = s?.ownerPending;
-      check21(s?.stage === "owner submission uncertain" && p && p.review.digest === id5, "no matching attempt");
+      check22(s?.stage === "owner submission uncertain" && p && p.review.digest === id5, "no matching attempt");
       if (await importedRow(raw, s)) s.historyOnly = true;
       const { plan: plan2, fees: fees2 } = p.review;
-      check21(digest4({ plan: plan2, fees: fees2 }) === id5 && plan2.offer === offer && plan2.disclosesShare === !!s.disclosed, "invalid attempt");
+      check22(digest4({ plan: plan2, fees: fees2 }) === id5 && plan2.offer === offer && plan2.disclosesShare === !!s.disclosed, "invalid attempt");
       const original = { ...s, revision: plan2.revision, stage: p.stage };
       delete original.ownerPending;
       delete original.disclosed;
       const [a, b2] = copies.map((o) => recoverOne(original, p, o));
-      check21(JSON.stringify(a) === JSON.stringify(b2), "witness disagreement");
-      check21(a.finalizedTime <= clock2() && clock2() - a.finalizedTime <= (plan2.chain === 1 ? 1800 : 120), "stale witnesses");
+      check22(JSON.stringify(a) === JSON.stringify(b2), "witness disagreement");
+      check22(a.finalizedTime <= clock2() && clock2() - a.finalizedTime <= (plan2.chain === 1 ? 1800 : 120), "stale witnesses");
       (s.ownerHistory ??= {})[plan2.action] = a;
       if (plan2.action === "lock") {
         s.lock = a.hash;
@@ -33349,7 +33485,7 @@ zoo`.split("\n"));
         s.stage = "owner locked";
       } else if (plan2.action === "release") {
         const { txid, raw: wire, index } = p.before.xbt[s.approved.get];
-        check21(txid === plan2.xbt && index === (plan2.xbtVout ?? 0) && (!s.funding || s.funding.txid === txid && s.funding.raw === wire && (s.funding.vout ?? 0) === index), "changed release output");
+        check22(txid === plan2.xbt && index === (plan2.xbtVout ?? 0) && (!s.funding || s.funding.txid === txid && s.funding.raw === wire && (s.funding.vout ?? 0) === index), "changed release output");
         s.funding ??= { txid, raw: wire, vout: index };
         s.ready = a.hash;
         s.stage = "owner released";
@@ -33364,7 +33500,7 @@ zoo`.split("\n"));
       return { stage: s.stage, hash: a.hash, revision: s.revision };
     });
   }
-  var check21, digest4, clock2, hash4, exclusive, pick, quantity, ceilings;
+  var check22, digest4, clock2, hash4, exclusive, pick, quantity2, ceilings;
   var init_operator_evm_owner_journal = __esm({
     "operator-evm-owner-journal.mjs"() {
       init_ethers();
@@ -33373,7 +33509,7 @@ zoo`.split("\n"));
       init_crypto_lib();
       init_transaction();
       init_operator_evm_owner();
-      check21 = (ok, why) => {
+      check22 = (ok, why) => {
         if (!ok) throw Error("Owner journal: " + why);
       };
       digest4 = (x) => keccak256(toUtf8Bytes(JSON.stringify(x)));
@@ -33381,7 +33517,7 @@ zoo`.split("\n"));
       hash4 = (x) => typeof x === "string" && /^0x[0-9a-f]{64}$/.test(x) && BigInt(x) !== 0n;
       exclusive = (fn2) => navigator.locks.request("paperclip-evm-owner-v1", fn2);
       pick = (value2, keys) => Object.fromEntries(keys.split(" ").filter((k) => Object.hasOwn(value2, k)).map((k) => [k, value2[k]]));
-      quantity = (x) => typeof x === "string" && /^0x(?:0|[1-9a-f][0-9a-f]{0,63})$/.test(x);
+      quantity2 = (x) => typeof x === "string" && /^0x(?:0|[1-9a-f][0-9a-f]{0,63})$/.test(x);
       ceilings = {
         1: { gas: 145000n, price: 5000000000n },
         5042: { gas: 180000n, price: 1000000000000n }
@@ -33391,21 +33527,21 @@ zoo`.split("\n"));
 
   // operator-evm-owner-rpc.mjs
   function units(x) {
-    check22(typeof x === "string" && /^0x(?:0|[1-9a-f][0-9a-f]{0,63})$/.test(x), "invalid RPC quantity");
+    check23(typeof x === "string" && /^0x(?:0|[1-9a-f][0-9a-f]{0,63})$/.test(x), "invalid RPC quantity");
     return BigInt(x);
   }
   function number3(x) {
     const n2 = Number(units(x));
-    check22(Number.isSafeInteger(n2), "invalid RPC integer");
+    check23(Number.isSafeInteger(n2), "invalid RPC integer");
     return n2;
   }
   function anchor(b2) {
-    check22(word5(b2.hash) && word5(b2.stateRoot) && number3(b2.gasLimit) > 0, "invalid block");
+    check23(word5(b2.hash) && word5(b2.stateRoot) && number3(b2.gasLimit) > 0, "invalid block");
     return { stateRoot: b2.stateRoot, gasLimit: number3(b2.gasLimit), baseFeePerGas: String(units(b2.baseFeePerGas)) };
   }
   async function previous(req, plan2) {
     const b2 = await req("eth_getBlockByNumber", toQuantity(plan2.height), false);
-    check22(b2?.number === toQuantity(plan2.height) && b2.hash === plan2.block && number3(b2.timestamp) === plan2.finalized && (!plan2.anchor || JSON.stringify(anchor(b2)) === JSON.stringify(plan2.anchor)), "review anchor changed");
+    check23(b2?.number === toQuantity(plan2.height) && b2.hash === plan2.block && number3(b2.timestamp) === plan2.finalized && (!plan2.anchor || JSON.stringify(anchor(b2)) === JSON.stringify(plan2.anchor)), "review anchor changed");
     return b2;
   }
   async function publicKeys(raw, s) {
@@ -33413,7 +33549,7 @@ zoo`.split("\n"));
     try {
       const refund = secp256k1.Point.fromBytes(secp256k1.getPublicKey(k.share));
       const claim = secp256k1.Point.fromBytes(unhex(s.joint, 33)).subtract(refund);
-      check22(hex2(secp256k1.getPublicKey(k.identity)) === s.approved.taker && !claim.is0(), "wrong local identity");
+      check23(hex2(secp256k1.getPublicKey(k.identity)) === s.approved.taker && !claim.is0(), "wrong local identity");
       return { claimKey: hex2(claim.toBytes(true)), refundKey: hex2(refund.toBytes(true)) };
     } finally {
       for (const key2 of Object.values(k)) key2.fill(0);
@@ -33425,7 +33561,7 @@ zoo`.split("\n"));
   function minedResponse(method, tx) {
     if (method !== "eth_getTransactionByBlockHashAndIndex" || tx?.type !== "0x2") return tx;
     const parity = tx.yParity ?? tx.v;
-    check22((parity === "0x0" || parity === "0x1") && (tx.v == null || tx.v === parity), "invalid typed parity");
+    check23((parity === "0x0" || parity === "0x1") && (tx.v == null || tx.v === parity), "invalid typed parity");
     return { ...tx, v: parity };
   }
   async function account2(req, t2, b2) {
@@ -33448,43 +33584,43 @@ zoo`.split("\n"));
     };
   }
   async function position(req, t2, shape3, tag2, locking, refund = false, release = false) {
-    const arc3 = t2.chain === 5042, abi2 = contracts[t2.chain], id5 = shape3.swap;
+    const arc4 = t2.chain === 5042, abi2 = contracts[t2.chain], id5 = shape3.swap;
     async function call2(name, ...args) {
       const data = abi2.encodeFunctionData(name, args);
       const result2 = await req("eth_call", { to: escrow, data }, tag2);
-      check22(typeof result2 === "string" && /^0x[0-9a-f]{64}$/.test(result2), "invalid contract response");
+      check23(typeof result2 === "string" && /^0x[0-9a-f]{64}$/.test(result2), "invalid contract response");
       const [out] = abi2.decodeFunctionResult(name, result2);
-      check22(abi2.encodeFunctionResult(name, [out]) === result2, "noncanonical response");
+      check23(abi2.encodeFunctionResult(name, [out]) === result2, "noncanonical response");
       return out;
     }
-    if (locking && !arc3) return { stage: 0 };
-    let stage = Number(await call2(arc3 ? "stage" : "swaps", id5));
+    if (locking && !arc4) return { stage: 0 };
+    let stage = Number(await call2(arc4 ? "stage" : "swaps", id5));
     const result = {};
-    if (arc3) {
-      check22(stage >= 0 && stage <= 3, "invalid Arc stage");
+    if (arc4) {
+      check23(stage >= 0 && stage <= 3, "invalid Arc stage");
       result.contractStage = stage;
       const payout = (await call2("swapAddress", shape3.tuple)).toLowerCase();
       const init2 = await call2("PAYOUT_INIT_CODE_HASH");
-      check22(word5(init2) && address4(payout) && payout === getCreate2Address(escrow, id5, init2).toLowerCase(), "wrong Arc payout");
+      check23(word5(init2) && address4(payout) && payout === getCreate2Address(escrow, id5, init2).toLowerCase(), "wrong Arc payout");
       result.payout = payout;
       for (const account7 of [escrow, t2.owner, t2.claimer, payout]) {
         const data = "0xfe575a87" + account7.slice(2).padStart(64, "0");
-        check22(await req("eth_call", { to: usdc, data }, tag2) === zero, "Arc blocklist or invalid response");
+        check23(await req("eth_call", { to: usdc, data }, tag2) === zero, "Arc blocklist or invalid response");
       }
       const nonce = units(await req("eth_getTransactionCount", payout, tag2));
       const balance = units(await req("eth_getBalance", payout, tag2));
       result.payoutNonce = String(nonce);
       result.payoutBalance = String(balance);
       if (nonce > 0n) stage = 3;
-      if (refund || release && stage === 3) check22(nonce > 0n, "Arc payout not deployed");
-      else if (!locking) check22(balance >= BigInt(t2.atoms) * 10000000000n, "underfunded Arc escrow");
+      if (refund || release && stage === 3) check23(nonce > 0n, "Arc payout not deployed");
+      else if (!locking) check23(balance >= BigInt(t2.atoms) * 10000000000n, "underfunded Arc escrow");
     }
     if (release && stage === 3) {
       const secret = await call2("secrets", id5);
-      check22(word5(secret) && commitment(secret) === t2.claim, "unexpected release outcome");
+      check23(word5(secret) && commitment(secret) === t2.claim, "unexpected release outcome");
       return { ...result, stage, claimSeen: true };
     }
-    check22(locking ? stage === 0 : refund ? stage === 3 : stage === 1 || stage === 2, "unexpected escrow stage");
+    check23(locking ? stage === 0 : refund ? stage === 3 : stage === 1 || stage === 2, "unexpected escrow stage");
     if (refund) {
       result.secret = await call2("secrets", id5);
       result.outcome = "refunded";
@@ -33493,19 +33629,19 @@ zoo`.split("\n"));
   }
   async function priorLock(req, s, shape3) {
     const lock3 = s.ownerHistory?.lock;
-    check22(lock3 && lock3.hash === s.lock && lock3.swap === shape3.swap && word5(lock3.block) && lock3.chain === s.arc.chain && lock3.owner === s.arc.owner, "missing verified lock");
+    check23(lock3 && lock3.hash === s.lock && lock3.swap === shape3.swap && word5(lock3.block) && lock3.chain === s.arc.chain && lock3.owner === s.arc.owner, "missing verified lock");
     const b2 = await req("eth_getBlockByNumber", lock3.height, false);
-    check22(b2?.number === lock3.height && b2.hash === lock3.block && number3(b2.timestamp) === lock3.blockTime, "lock block changed");
+    check23(b2?.number === lock3.height && b2.hash === lock3.block && number3(b2.timestamp) === lock3.blockTime, "lock block changed");
   }
   async function view(raw, offer, action, readers, proof, prior, attempt) {
     const s = await operatorSession(raw, offer), t2 = s?.arc, locking = action === "lock";
-    check22(t2 && [1, 5042].includes(t2.chain) && ["lock", "release", "refund"].includes(action) && !s.pendingTx && !s.settlement && (locking ? !s.lock : word5(s.lock)), "unavailable action");
+    check23(t2 && [1, 5042].includes(t2.chain) && ["lock", "release", "refund"].includes(action) && !s.pendingTx && !s.settlement && (locking ? !s.lock : word5(s.lock)), "unavailable action");
     if (attempt) {
-      check22(
+      check23(
         action === "refund" && s.stage === "owner submission uncertain" && s.revision === attempt.revision && s.ownerPending?.review.digest === attempt.digest && !s.ownerPending.hash && s.disclosed?.action === "refund" && s.disclosed.swap === prior.swap && s.disclosed.contract === escrow,
         "stale disclosure checkpoint"
       );
-    } else check22(!s.ownerPending && !s.disclosed, "unresolved submission");
+    } else check23(!s.ownerPending && !s.disclosed, "unresolved submission");
     const keys = await publicKeys(raw, s);
     let now5 = prior?.now, shape3;
     const { result } = await finalizedSnapshot(t2.chain, readers, async (provider, { head }) => {
@@ -33516,12 +33652,12 @@ zoo`.split("\n"));
       const read2 = async (b2) => ({ ...await account2(req, t2, b2), ...await position(req, t2, shape3, b2.number, locking) });
       const latest2 = await read2(head);
       const reviewed3 = prior && prior.block !== head.hash ? await read2(await previous(req, prior)) : latest2;
-      check22(latest2.stage === reviewed3.stage && latest2.accountNonce === reviewed3.accountNonce && latest2.payout === reviewed3.payout, "owner state changed");
+      check23(latest2.stage === reviewed3.stage && latest2.accountNonce === reviewed3.accountNonce && latest2.payout === reviewed3.payout, "owner state changed");
       return { reviewed: reviewed3, latest: latest2 };
     });
     const { reviewed: reviewed2, latest } = result;
     const counts = await Promise.all(readers.map((read2) => read2("eth_getTransactionCount", t2.owner, "pending")));
-    check22(counts.every((n2) => number3(n2) === reviewed2.accountNonce), "unresolved account nonce");
+    check23(counts.every((n2) => number3(n2) === reviewed2.accountNonce), "unresolved account nonce");
     if (!locking && !prior) now5 = clock3();
     const before = {
       ...reviewed2,
@@ -33538,27 +33674,27 @@ zoo`.split("\n"));
   }
   async function reviewedView(raw, review3, readers, proof, attempt) {
     const input = structuredClone(review3), { plan: plan2, fees: fees2 } = input;
-    check22(plan2.anchor && plan2.expires > clock3(), "expired or unanchored review");
+    check23(plan2.anchor && plan2.expires > clock3(), "expired or unanchored review");
     const { before, latest } = await view(raw, plan2.offer, plan2.action, [...readers], structuredClone(proof), plan2, attempt);
     const gas2 = BigInt(fees2.gasLimit), price = BigInt(fees2.maxFeePerGas);
-    check22(before.hash === plan2.block && before.height === plan2.height && before.finalized === plan2.finalized && JSON.stringify(before.anchor) === JSON.stringify(plan2.anchor) && before.accountNonce === plan2.accountNonce && before.owner === plan2.owner && before.chain === plan2.chain && before.stage === plan2.stage && latest.finalized >= plan2.finalized && latest.finalized <= clock3() && clock3() < plan2.expires, "reviewed state changed");
-    check22(gas2 <= BigInt(latest.anchor.gasLimit) && price >= BigInt(latest.anchor.baseFeePerGas) && BigInt(latest.balanceWei) >= BigInt(plan2.value) + gas2 * price, "changed balance or gas budget");
+    check23(before.hash === plan2.block && before.height === plan2.height && before.finalized === plan2.finalized && JSON.stringify(before.anchor) === JSON.stringify(plan2.anchor) && before.accountNonce === plan2.accountNonce && before.owner === plan2.owner && before.chain === plan2.chain && before.stage === plan2.stage && latest.finalized >= plan2.finalized && latest.finalized <= clock3() && clock3() < plan2.expires, "reviewed state changed");
+    check23(gas2 <= BigInt(latest.anchor.gasLimit) && price >= BigInt(latest.anchor.baseFeePerGas) && BigInt(latest.balanceWei) >= BigInt(plan2.value) + gas2 * price, "changed balance or gas budget");
     return { input, before };
   }
   async function recheckFinalizedOwner(raw, review3, readers, current7, proof = {}, attempt) {
     const { input, before } = await reviewedView(raw, review3, readers, proof, attempt);
     const { plan: plan2, fees: fees2 } = input;
-    if (plan2.chain === 5042) check22(before.payout === arcPayout(plan2.swap), "wrong Arc payout");
+    if (plan2.chain === 5042) check23(before.payout === arcPayout(plan2.swap), "wrong Arc payout");
     if (!attempt) {
       const fresh6 = await reviewOwner(raw, plan2.offer, plan2.action, before, fees2, current7);
-      check22(JSON.stringify(fresh6) === JSON.stringify(input), "review mismatch");
+      check23(JSON.stringify(fresh6) === JSON.stringify(input), "review mismatch");
     }
   }
-  async function beginFinalizedOwner(raw, review3, readers, current7, approval, proof = {}, signedHash) {
+  async function beginFinalizedOwner(raw, review3, readers, current7, approval, proof = {}, signedHash2) {
     const { input, before } = await reviewedView(raw, review3, readers, proof);
-    if (signedHash !== void 0 && input.plan.chain === 5042)
-      check22(before.payout === arcPayout(input.plan.swap), "wrong Arc payout");
-    return beginOwnerAttempt(raw, input, before, current7, approval, signedHash);
+    if (signedHash2 !== void 0 && input.plan.chain === 5042)
+      check23(before.payout === arcPayout(input.plan.swap), "wrong Arc payout");
+    return beginOwnerAttempt(raw, input, before, current7, approval, signedHash2);
   }
   function eventName(p) {
     return p.action === "lock" ? p.chain === 1 ? "New" : "Locked" : p.action === "release" ? "Ready" : "Refunded";
@@ -33566,32 +33702,32 @@ zoo`.split("\n"));
   async function locate(req, s, p, before, head) {
     const abi2 = contracts[p.chain], event2 = eventName(p), topic = abi2.getEvent(event2).topicHash;
     const end = number3(head.number), start = Math.max(p.height + 1, end - 2047);
-    check22(start <= end, "no later finalized block");
+    check23(start <= end, "no later finalized block");
     const logs = await req("eth_getLogs", {
       address: escrow,
       topics: p.swap ? [topic, p.swap] : [topic],
       fromBlock: toQuantity(start),
       toBlock: head.number
     });
-    check22(Array.isArray(logs) && logs.length <= 128, "provide a finalized transaction hash");
+    check23(Array.isArray(logs) && logs.length <= 128, "provide a finalized transaction hash");
     const found = logs.filter((l) => {
-      check22(l && !l.removed && l.address?.toLowerCase() === escrow && l.topics?.[0] === topic && word5(l.transactionHash) && word5(l.blockHash) && number3(l.blockNumber) >= start && number3(l.blockNumber) <= end && number3(l.transactionIndex) >= 0, "invalid event position");
+      check23(l && !l.removed && l.address?.toLowerCase() === escrow && l.topics?.[0] === topic && word5(l.transactionHash) && word5(l.blockHash) && number3(l.blockNumber) >= start && number3(l.blockNumber) <= end && number3(l.transactionIndex) >= 0, "invalid event position");
       if (p.swap) return l.topics[1] === p.swap;
-      check22(typeof l.data === "string" && l.data.length === 2 + 11 * 64, "invalid New event");
+      check23(typeof l.data === "string" && l.data.length === 2 + 11 * 64, "invalid New event");
       const [id5, tuple] = abi2.decodeEventLog(event2, l.data, l.topics);
       const base2 = Number(tuple[4]) - p.duration;
       if (!Number.isSafeInteger(base2) || base2 < p.now) return false;
       const shape3 = ownerShape(s, before, base2);
       return id5 === shape3.swap && abi2.encodeEventLog(event2, [id5, shape3.tuple]).data === l.data;
     });
-    check22(found.length === 1, "provide a unique finalized transaction hash");
+    check23(found.length === 1, "provide a unique finalized transaction hash");
     return found[0];
   }
   function envelope2(tx, p, receipt) {
     try {
       const parity = tx.yParity ?? tx.v;
       const scalar3 = (x) => typeof x === "string" && /^0x[0-9a-f]{1,64}$/.test(x) ? toBeHex(BigInt(x), 32) : null;
-      check22(tx.type === "0x2" && (tx.chainId == null || tx.chainId === toQuantity(p.chain)) && (parity === "0x0" || parity === "0x1") && (tx.v == null || tx.v === parity) && (tx.accessList == null || Array.isArray(tx.accessList) && !tx.accessList.length) && tx.authorizationList == null && tx.blobVersionedHashes == null && tx.maxFeePerBlobGas == null && tx.from.toLowerCase() === p.owner && tx.to.toLowerCase() === escrow && tx.nonce === toQuantity(p.accountNonce) && tx.value === p.value && typeof tx.input === "string" && /^0x[0-9a-f]{8,1024}$/.test(tx.input) && (tx.gasPrice == null || tx.gasPrice === receipt.effectiveGasPrice), "unsupported envelope");
+      check23(tx.type === "0x2" && (tx.chainId == null || tx.chainId === toQuantity(p.chain)) && (parity === "0x0" || parity === "0x1") && (tx.v == null || tx.v === parity) && (tx.accessList == null || Array.isArray(tx.accessList) && !tx.accessList.length) && tx.authorizationList == null && tx.blobVersionedHashes == null && tx.maxFeePerBlobGas == null && tx.from.toLowerCase() === p.owner && tx.to.toLowerCase() === escrow && tx.nonce === toQuantity(p.accountNonce) && tx.value === p.value && typeof tx.input === "string" && /^0x[0-9a-f]{8,1024}$/.test(tx.input) && (tx.gasPrice == null || tx.gasPrice === receipt.effectiveGasPrice), "unsupported envelope");
       const signed2 = Transaction.from({
         type: 2,
         chainId: p.chain,
@@ -33605,7 +33741,7 @@ zoo`.split("\n"));
         accessList: [],
         signature: { yParity: Number(parity), r: scalar3(tx.r), s: scalar3(tx.s) }
       });
-      check22(signed2.hash === tx.hash && signed2.from.toLowerCase() === p.owner, "sender mismatch");
+      check23(signed2.hash === tx.hash && signed2.from.toLowerCase() === p.owner, "sender mismatch");
       return signed2.serialized;
     } catch {
       throw Error("Owner evidence: invalid mined envelope");
@@ -33613,7 +33749,7 @@ zoo`.split("\n"));
   }
   function exactEvent(r, b2, from, event2) {
     const logs = r.logs.filter((l2) => l2.address?.toLowerCase() === escrow), l = logs[0];
-    check22(r.status === "0x1" && r.blockNumber === b2.number && r.blockHash === b2.hash && r.from?.toLowerCase() === from && r.to?.toLowerCase() === escrow && logs.length === 1 && !l.removed && l.transactionHash === r.transactionHash && l.transactionIndex === r.transactionIndex && l.blockNumber === b2.number && l.blockHash === b2.hash && l.data === event2.data && JSON.stringify(l.topics) === JSON.stringify(event2.topics), "invalid ordered event");
+    check23(r.status === "0x1" && r.blockNumber === b2.number && r.blockHash === b2.hash && r.from?.toLowerCase() === from && r.to?.toLowerCase() === escrow && logs.length === 1 && !l.removed && l.transactionHash === r.transactionHash && l.transactionIndex === r.transactionIndex && l.blockNumber === b2.number && l.blockHash === b2.hash && l.data === event2.data && JSON.stringify(l.topics) === JSON.stringify(event2.topics), "invalid ordered event");
     return l;
   }
   async function orderedClaim(req, s, shape3, b2, ready, claimKey, expected) {
@@ -33623,12 +33759,12 @@ zoo`.split("\n"));
     if (!expected) {
       const topics = [abi2.getEvent("Claimed").topicHash, id5];
       const logs = await req("eth_getLogs", { address: escrow, topics, fromBlock: b2.number, toBlock: b2.number });
-      check22(Array.isArray(logs) && logs.length === 1, "missing unique claim");
+      check23(Array.isArray(logs) && logs.length === 1, "missing unique claim");
       [hint] = logs;
-      check22(!hint.removed && hint.address?.toLowerCase() === escrow && hint.blockHash === b2.hash && hint.blockNumber === b2.number, "wrong claim block");
+      check23(!hint.removed && hint.address?.toLowerCase() === escrow && hint.blockHash === b2.hash && hint.blockNumber === b2.number, "wrong claim block");
     }
     const { hash: hash8, index } = expected ?? { hash: hint.transactionHash, index: hint.transactionIndex };
-    check22(
+    check23(
       word5(hash8) && hash8 !== ready.transactionHash && number3(index) > number3(ready.transactionIndex),
       "incorrect claim order"
     );
@@ -33636,20 +33772,20 @@ zoo`.split("\n"));
       req("eth_getTransactionReceipt", hash8),
       req("eth_call", { to: escrow, data: abi2.encodeFunctionData("secrets", [id5]) }, b2.number)
     ]);
-    check22(word5(secret) && commitment(secret) === t2.claim, "wrong same-block reveal");
+    check23(word5(secret) && commitment(secret) === t2.claim, "wrong same-block reveal");
     const bytes8 = unhex(secret.slice(2), 32);
     try {
-      check22(hex2(secp256k1.getPublicKey(bytes8)) === claimKey, "wrong claim key");
+      check23(hex2(secp256k1.getPublicKey(bytes8)) === claimKey, "wrong claim key");
     } finally {
       bytes8.fill(0);
     }
     const last = exactEvent(r, b2, t2.claimer, abi2.encodeEventLog("Claimed", [id5, secret]));
-    check22(
+    check23(
       r.transactionIndex === index && (!hint || last.data === hint.data && JSON.stringify(last.topics) === JSON.stringify(hint.topics) && last.logIndex === hint.logIndex) && (first2.logIndex == null && last.logIndex == null || number3(first2.logIndex) < number3(last.logIndex)),
       "claim event disagreement"
     );
     const tx = await req("eth_getTransactionByBlockHashAndIndex", b2.hash, r.transactionIndex);
-    check22(
+    check23(
       tx.hash === hash8 && tx.blockHash === b2.hash && tx.blockNumber === b2.number && tx.transactionIndex === r.transactionIndex && tx.input === abi2.encodeFunctionData("claim", [shape3.tuple, secret]),
       "wrong claim position or call"
     );
@@ -33659,26 +33795,26 @@ zoo`.split("\n"));
   async function indexedTransfer(raw, s, readers, hash8) {
     const t2 = s.arc, lock3 = s.ownerHistory.lock, abi2 = t2.chain === 5042 ? abi_default : ethAbi;
     const keys = await publicKeys(raw, s), shape3 = ownerShape(s, keys, t2.start), contract = contracts[t2.chain];
-    check22(!s.ownerHistory.release?.sameBlockClaim && !s.disclosed && !s.settlement && lock3.swap === shape3.swap && lock3.hash === s.lock && (!hash8 || word5(hash8)), "wrong indexed claim");
+    check23(!s.ownerHistory.release?.sameBlockClaim && !s.disclosed && !s.settlement && lock3.swap === shape3.swap && lock3.hash === s.lock && (!hash8 || word5(hash8)), "wrong indexed claim");
     const event2 = contract.encodeEventLog(
       t2.chain === 5042 ? "Locked" : "New",
       t2.chain === 5042 ? [shape3.swap] : [shape3.swap, shape3.tuple]
     );
     const snap = await finalizedSnapshot(t2.chain, readers, async (provider, { head }) => {
       const req = reader(provider), receipt = await req("eth_getTransactionReceipt", s.lock);
-      check22(receipt.status === "0x1" && receipt.to?.toLowerCase() === escrow && receipt.from?.toLowerCase() === t2.owner && receipt.blockHash === lock3.block && receipt.blockNumber === lock3.height && receipt.transactionIndex === lock3.index, "wrong lock receipt");
+      check23(receipt.status === "0x1" && receipt.to?.toLowerCase() === escrow && receipt.from?.toLowerCase() === t2.owner && receipt.blockHash === lock3.block && receipt.blockNumber === lock3.height && receipt.transactionIndex === lock3.index, "wrong lock receipt");
       const logs = receipt.logs.filter((l) => l.address?.toLowerCase() === escrow), log = logs[0];
-      check22(logs.length === 1 && !log.removed && log.blockHash === lock3.block && log.blockNumber === lock3.height && log.transactionHash === s.lock && log.transactionIndex === lock3.index && log.data === event2.data && JSON.stringify(log.topics) === JSON.stringify(event2.topics), "wrong lock log");
+      check23(logs.length === 1 && !log.removed && log.blockHash === lock3.block && log.blockNumber === lock3.height && log.transactionHash === s.lock && log.transactionIndex === lock3.index && log.data === event2.data && JSON.stringify(log.topics) === JSON.stringify(event2.topics), "wrong lock log");
       await req("eth_getCode", escrow, lock3.height);
       const e = await observe(t2, abi2, provider, s.lock, hash8);
-      check22(e.id === shape3.swap && e.now === Number(head.timestamp) && e.stage === 3 && e.outcome === "claimed" && word5(e.settlement) && (!hash8 || e.settlement === hash8) && (t2.chain === 1 || e.payout?.toLowerCase() === arcPayout(e.id)), "wrong claim");
+      check23(e.id === shape3.swap && e.now === Number(head.timestamp) && e.stage === 3 && e.outcome === "claimed" && word5(e.settlement) && (!hash8 || e.settlement === hash8) && (t2.chain === 1 || e.payout?.toLowerCase() === arcPayout(e.id)), "wrong claim");
       const transfer2 = await observeClaimTransfer(t2, abi2, provider, s.lock, e.settlement);
-      check22(transfer2.id === e.id && transfer2.recipient === t2.claimer && transfer2.settlement === e.settlement, "wrong transfer");
+      check23(transfer2.id === e.id && transfer2.recipient === t2.claimer && transfer2.settlement === e.settlement, "wrong transfer");
       const secret = await req("eth_call", { to: escrow, data: contract.encodeFunctionData("secrets", [e.id]) }, head.number);
-      check22(word5(secret), "missing claim reveal");
+      check23(word5(secret), "missing claim reveal");
       const reveal = unhex(secret.slice(2), 32);
       try {
-        check22(hex2(secp256k1.getPublicKey(reveal)) === keys.claimKey, "wrong claim reveal");
+        check23(hex2(secp256k1.getPublicKey(reveal)) === keys.claimKey, "wrong claim reveal");
       } finally {
         reveal.fill(0);
       }
@@ -33688,11 +33824,11 @@ zoo`.split("\n"));
   }
   async function orderedVerifier(raw, s) {
     s = structuredClone(s);
-    const t2 = s.arc, arc3 = t2.chain === 5042, abi2 = contracts[t2.chain];
+    const t2 = s.arc, arc4 = t2.chain === 5042, abi2 = contracts[t2.chain];
     const lock3 = s.ownerHistory.lock, release = s.ownerHistory.release, claim = release.sameBlockClaim;
-    check22(word5(claim?.hash) && number3(claim.index) > number3(release.index) && (!s.ownerSettlement || s.ownerSettlement.settlement === claim.hash), "missing or conflicting ordered claim");
+    check23(word5(claim?.hash) && number3(claim.index) > number3(release.index) && (!s.ownerSettlement || s.ownerSettlement.settlement === claim.hash), "missing or conflicting ordered claim");
     const keys = await publicKeys(raw, s), shape3 = ownerShape(s, keys, t2.start), id5 = shape3.swap;
-    check22(release.action === "release" && release.hash === s.ready && release.swap === id5 && release.chain === t2.chain && release.owner === t2.owner && word5(release.approval) && number3(lock3.height) < number3(release.height) && release.blockTime < shape3.deadlines[0], "wrong release");
+    check23(release.action === "release" && release.hash === s.ready && release.swap === id5 && release.chain === t2.chain && release.owner === t2.owner && word5(release.approval) && number3(lock3.height) < number3(release.height) && release.blockTime < shape3.deadlines[0], "wrong release");
     const verify4 = async (witness3, { head }) => {
       const provider = { request: async (request) => minedResponse(request.method, await witness3.request(request)) };
       const req = reader(provider), prior = toQuantity(number3(release.height) - 1);
@@ -33702,17 +33838,17 @@ zoo`.split("\n"));
         req("eth_getTransactionReceipt", s.ready),
         req("eth_getTransactionReceipt", s.lock)
       ]);
-      check22(
-        b2.number === release.height && b2.hash === release.block && number3(b2.timestamp) === release.blockTime && ready.transactionIndex === release.index && parent.number === prior && word5(parent.hash) && parent.hash === b2.parentHash && parent.hash !== b2.hash && number3(parent.timestamp) >= lock3.blockTime && number3(parent.timestamp) + (arc3 ? 0 : 1) <= release.blockTime && release.blockTime <= number3(head.timestamp),
+      check23(
+        b2.number === release.height && b2.hash === release.block && number3(b2.timestamp) === release.blockTime && ready.transactionIndex === release.index && parent.number === prior && word5(parent.hash) && parent.hash === b2.parentHash && parent.hash !== b2.hash && number3(parent.timestamp) >= lock3.blockTime && number3(parent.timestamp) + (arc4 ? 0 : 1) <= release.blockTime && release.blockTime <= number3(head.timestamp),
         "invalid release block"
       );
       exactEvent(
         locked3,
         { number: lock3.height, hash: lock3.block },
         t2.owner,
-        abi2.encodeEventLog(arc3 ? "Locked" : "New", arc3 ? [id5] : [id5, shape3.tuple])
+        abi2.encodeEventLog(arc4 ? "Locked" : "New", arc4 ? [id5] : [id5, shape3.tuple])
       );
-      check22(locked3.transactionIndex === lock3.index, "wrong lock index");
+      check23(locked3.transactionIndex === lock3.index, "wrong lock index");
       await Promise.all([
         priorLock(req, s, shape3),
         req("eth_getCode", escrow, lock3.height),
@@ -33720,31 +33856,31 @@ zoo`.split("\n"));
         req("eth_getCode", escrow, b2.number)
       ]);
       const tx = await req("eth_getTransactionByBlockHashAndIndex", b2.hash, release.index);
-      check22(tx.blockNumber === b2.number && tx.blockHash === b2.hash && tx.transactionIndex === release.index && tx.hash === s.ready && tx.input === abi2.encodeFunctionData("setReady", [shape3.tuple]), "wrong release call");
+      check23(tx.blockNumber === b2.number && tx.blockHash === b2.hash && tx.transactionIndex === release.index && tx.hash === s.ready && tx.input === abi2.encodeFunctionData("setReady", [shape3.tuple]), "wrong release call");
       envelope2(tx, { chain: t2.chain, owner: t2.owner, accountNonce: release.nonce, value: "0x0" }, ready);
       const { r, tx: maker } = await orderedClaim(req, s, shape3, b2, ready, keys.claimKey, claim);
       const [pre, post, e] = await Promise.all([
         position(req, t2, shape3, prior, false),
         position(req, t2, shape3, b2.number, false, false, true),
-        observe(t2, arc3 ? abi_default : ethAbi, provider, s.lock, claim.hash)
+        observe(t2, arc4 ? abi_default : ethAbi, provider, s.lock, claim.hash)
       ]);
-      check22(pre.stage === 1 && post.claimSeen && e.id === id5 && e.outcome === "claimed" && e.settlement === claim.hash && e.stage === 3 && e.now === number3(head.timestamp), "invalid claim state");
-      const source = arc3 ? arcPayout(id5) : escrow, value2 = BigInt(t2.atoms) * 10000000000n;
-      const paid = arc3 ? BigInt(pre.payoutBalance) : value2;
-      if (arc3) check22(pre.payout === source && post.payout === source && pre.payoutNonce === "0" && post.payoutNonce === "1" && post.payoutBalance === "0" && paid >= value2, "invalid payout transition");
-      else check22(units(await req("eth_getBalance", escrow, prior)) >= paid, "unfunded escrow");
+      check23(pre.stage === 1 && post.claimSeen && e.id === id5 && e.outcome === "claimed" && e.settlement === claim.hash && e.stage === 3 && e.now === number3(head.timestamp), "invalid claim state");
+      const source = arc4 ? arcPayout(id5) : escrow, value2 = BigInt(t2.atoms) * 10000000000n;
+      const paid = arc4 ? BigInt(pre.payoutBalance) : value2;
+      if (arc4) check23(pre.payout === source && post.payout === source && pre.payoutNonce === "0" && post.payoutNonce === "1" && post.payoutBalance === "0" && paid >= value2, "invalid payout transition");
+      else check23(units(await req("eth_getBalance", escrow, prior)) >= paid, "unfunded escrow");
       const used = units(r.gasUsed), price = units(r.effectiveGasPrice), fee4 = used * price;
       const cap2 = units(maker.maxFeePerGas), base2 = units(b2.baseFeePerGas), offer = base2 + units(maker.maxPriorityFeePerGas);
-      check22(used >= 21000n && used <= units(maker.gas) && units(maker.gas) <= units(b2.gasLimit) && cap2 >= base2 && price > 0n && price === (offer < cap2 ? offer : cap2), "incorrect claim cost");
+      check23(used >= 21000n && used <= units(maker.gas) && units(maker.gas) <= units(b2.gasLimit) && cap2 >= base2 && price > 0n && price === (offer < cap2 ? offer : cap2), "incorrect claim cost");
       const [before, after, n2, next] = await Promise.all(["eth_getBalance", "eth_getTransactionCount"].flatMap((method) => [prior, b2.number].map((tag2) => req(method, t2.claimer, tag2).then(units))));
-      check22(
+      check23(
         n2 === units(maker.nonce) && next === n2 + 1n && before >= fee4 && after + fee4 === before + paid,
         "ambiguous same-block payment"
       );
-      check22((await req("eth_getBlockByNumber", prior, false)).hash === parent.hash && (await req("eth_getBlockByNumber", b2.number, false)).hash === b2.hash, "claim block changed");
+      check23((await req("eth_getBlockByNumber", prior, false)).hash === parent.hash && (await req("eth_getBlockByNumber", b2.number, false)).hash === b2.hash, "claim block changed");
       return {
         chain: t2.chain,
-        asset: arc3 ? "USDC" : "ETH",
+        asset: arc4 ? "USDC" : "ETH",
         id: id5,
         settlement: claim.hash,
         source,
@@ -33780,20 +33916,20 @@ zoo`.split("\n"));
     await previous(req, p);
     const hint = known ? null : await locate(req, s, p, attempt.before, head);
     const hash8 = known ?? hint.transactionHash;
-    check22(word5(hash8), "invalid transaction hash");
+    check23(word5(hash8), "invalid transaction hash");
     const r = await req("eth_getTransactionReceipt", hash8);
-    check22(r.status === "0x1" && r.from?.toLowerCase() === p.owner && r.to?.toLowerCase() === escrow && Array.isArray(r.logs) && r.logs.length <= 256 && number3(r.blockNumber) > p.height, "invalid receipt");
+    check23(r.status === "0x1" && r.from?.toLowerCase() === p.owner && r.to?.toLowerCase() === escrow && Array.isArray(r.logs) && r.logs.length <= 256 && number3(r.blockNumber) > p.height, "invalid receipt");
     const atReceipt = (x) => x?.blockHash === r.blockHash && x.blockNumber === r.blockNumber && x.transactionIndex === r.transactionIndex;
-    check22(!hint || atReceipt(hint), "lookup position changed");
+    check23(!hint || atReceipt(hint), "lookup position changed");
     const b2 = await req("eth_getBlockByNumber", r.blockNumber, false);
-    check22(b2?.number === r.blockNumber && b2.hash === r.blockHash && number3(b2.timestamp) >= p.now && number3(b2.timestamp) <= number3(head.timestamp), "off-chain receipt");
+    check23(b2?.number === r.blockNumber && b2.hash === r.blockHash && number3(b2.timestamp) >= p.now && number3(b2.timestamp) <= number3(head.timestamp), "off-chain receipt");
     const mined2 = anchor(b2);
     await req("eth_getCode", escrow, b2.number);
     const tx = await req("eth_getTransactionByBlockHashAndIndex", b2.hash, r.transactionIndex);
-    check22(atReceipt(tx) && tx.hash === hash8, "wrong transaction position");
+    check23(atReceipt(tx) && tx.hash === hash8, "wrong transaction position");
     const serialized = envelope2(tx, p, r);
-    const max = units(tx.maxFeePerGas), base2 = BigInt(mined2.baseFeePerGas), offered = base2 + units(tx.maxPriorityFeePerGas);
-    check22(max >= base2 && units(tx.gas) <= BigInt(mined2.gasLimit) && units(r.effectiveGasPrice) === (offered < max ? offered : max), "mined gas disagreement");
+    const max2 = units(tx.maxFeePerGas), base2 = BigInt(mined2.baseFeePerGas), offered = base2 + units(tx.maxPriorityFeePerGas);
+    check23(max2 >= base2 && units(tx.gas) <= BigInt(mined2.gasLimit) && units(r.effectiveGasPrice) === (offered < max2 ? offered : max2), "mined gas disagreement");
     const lock3 = p.action === "lock", refund = p.action === "refund";
     const shape3 = ownerShape(s, attempt.before, lock3 ? p.chain === 1 ? number3(b2.timestamp) : p.now : t2.start);
     if (!lock3) await priorLock(req, s, shape3);
@@ -33801,15 +33937,15 @@ zoo`.split("\n"));
     let state = latest, ordered2;
     if (latest.claimSeen) {
       state = b2.number === head.number ? latest : await position(req, t2, shape3, b2.number, false, false, true);
-      check22(state.payout === latest.payout, "changed release payout");
+      check23(state.payout === latest.payout, "changed release payout");
       if (state.claimSeen) {
         const { hash: hash9, index } = await orderedClaim(req, s, shape3, b2, r, attempt.before.claimKey);
         ordered2 = { hash: hash9, index };
-      } else check22(state.stage === 2, "release not observed before claim");
+      } else check23(state.stage === 2, "release not observed before claim");
     }
     const accountView = await account2(req, t2, head);
     const logs = r.logs.filter((l) => l.address?.toLowerCase() === escrow).map((l) => {
-      check22(atReceipt(l) && l.transactionHash === hash8 && !l.removed, "invalid log position");
+      check23(atReceipt(l) && l.transactionHash === hash8 && !l.removed, "invalid log position");
       return {
         address: escrow,
         transactionHash: hash8,
@@ -33820,7 +33956,7 @@ zoo`.split("\n"));
         data: l.data
       };
     });
-    if (hint) check22(
+    if (hint) check23(
       logs.some((l) => l.data === hint.data && JSON.stringify(l.topics) === JSON.stringify(hint.topics)),
       "lookup event changed"
     );
@@ -33861,8 +33997,8 @@ zoo`.split("\n"));
   }
   async function recoverFinalizedOwner(raw, offer, id5, readers, hash8) {
     const sources4 = [...readers], s = await operatorSession(raw, offer), attempt = s?.ownerPending;
-    check22(attempt && attempt.review.digest === id5 && attempt.review.plan.offer === offer && attempt.review.plan.chain === s.arc.chain && [1, 5042].includes(s.arc.chain), "wrong pending attempt");
-    check22(hash8 === void 0 || word5(hash8) && (!attempt.hash || hash8 === attempt.hash), "conflicting hash");
+    check23(attempt && attempt.review.digest === id5 && attempt.review.plan.offer === offer && attempt.review.plan.chain === s.arc.chain && [1, 5042].includes(s.arc.chain), "wrong pending attempt");
+    check23(hash8 === void 0 || word5(hash8) && (!attempt.hash || hash8 === attempt.hash), "conflicting hash");
     const now5 = clock3(), observations = [];
     await finalizedSnapshot(s.arc.chain, sources4, async (provider, { head, index }) => {
       const result2 = await collect(reader(provider), s, head, hash8 ?? attempt.hash, now5);
@@ -33872,7 +34008,7 @@ zoo`.split("\n"));
     const result = await reconcileOwner(raw, offer, id5, observations);
     return observations[0].latest?.claimSeen ? { ...result, claimSeen: true } : result;
   }
-  var check22, clock3, word5, address4, usdc, zero, contracts;
+  var check23, clock3, word5, address4, usdc, zero, contracts;
   var init_operator_evm_owner_rpc = __esm({
     "operator-evm-owner-rpc.mjs"() {
       init_ethers();
@@ -33885,7 +34021,7 @@ zoo`.split("\n"));
       init_crypto_lib();
       init_operator_evm_owner();
       init_operator_evm_owner_journal();
-      check22 = (ok, msg) => {
+      check23 = (ok, msg) => {
         if (!ok) throw Error("Owner evidence: " + msg);
       };
       clock3 = () => Math.floor(Date.now() / 1e3);
@@ -33900,7 +34036,7 @@ zoo`.split("\n"));
   // operator-evm-owner-execute.mjs
   async function session3(raw, expected) {
     const s = await operatorSession(raw, expected.offer);
-    check23(s && s.revision === expected.revision && fingerprint2(s) === fingerprint2(expected));
+    check24(s && s.revision === expected.revision && fingerprint2(s) === fingerprint2(expected));
     return s;
   }
   function selected2(s, nonce) {
@@ -33909,11 +34045,11 @@ zoo`.split("\n"));
   function funding3(s, action, proof) {
     if (action !== "release") return;
     const coin = s.approved.get, n2 = proof.xbt[coin];
-    check23(n2.headerVerified === true && n2.amount === s.approved.receive);
+    check24(n2.headerVerified === true && n2.amount === s.approved.receive);
     checkUtxoDeposit(coin, { txid: n2.txid, index: n2.index }, scriptFor(unhex(s.joint, 33)), proof.xbt);
   }
   function fresh2(plan2, expires, live2) {
-    check23(live2() === true && now() >= plan2.now && Date.now() < expires && now() - plan2.finalized <= (plan2.chain === 1 ? 1800 : 120));
+    check24(live2() === true && now() >= plan2.now && Date.now() < expires && now() - plan2.finalized <= (plan2.chain === 1 ? 1800 : 120));
   }
   function expiry(plan2, proof) {
     const until = plan2.expires * 1e3;
@@ -33923,27 +34059,27 @@ zoo`.split("\n"));
     const since = Date.now();
     const response = await native6(scanRequest(s));
     const scan2 = verifiedScan(s, response, Date.now(), true, prior);
-    check23(scan2.observed >= since);
+    check24(scan2.observed >= since);
     return scan2;
   }
   async function planPayer(raw, s, action, fees2, io2, proof = {}) {
     try {
       const { live: live2 } = io2, readers = [...io2.readers], cost = structuredClone(fees2);
       proof = structuredClone(proof);
-      check23(live2() === true);
+      check24(live2() === true);
       s = await session3(raw, structuredClone(s));
       await verifyPayerTranscript(raw, s, action);
-      check23(proof.xbtScan === void 0 && proof.xbtAbsent === void 0);
+      check24(proof.xbtScan === void 0 && proof.xbtAbsent === void 0);
       if (action === "refund" && now() < s.arc.start + s.arc.duration) {
-        check23(s.stage === "owner locked" && !s.ready && !s.funding && !s.ownerHistory?.release && now() >= s.arc.deadline && now() < s.arc.start + s.arc.duration - 3600 && live2() === true);
+        check24(s.stage === "owner locked" && !s.ready && !s.funding && !s.ownerHistory?.release && now() >= s.arc.deadline && now() < s.arc.start + s.arc.duration - 3600 && live2() === true);
         proof.xbtScan = await scanAbsence(s, io2.native);
       }
       funding3(s, action, proof);
-      check23(live2() === true);
+      check24(live2() === true);
       const view2 = await finalizedOwnerView(raw, s.offer, action, readers, proof);
       const review3 = await reviewOwner(raw, s.offer, action, view2, cost, selected2(s, view2.accountNonce));
       const p = review3.plan, expires = expiry(p, proof);
-      check23(p.revision === s.revision && p.owner === s.approved.destination && p.chain === s.arc.chain && (p.chain === 1 || view2.payout === arcPayout(p.swap)));
+      check24(p.revision === s.revision && p.owner === s.approved.destination && p.chain === s.arc.chain && (p.chain === 1 || view2.payout === arcPayout(p.swap)));
       await session3(raw, s);
       fresh2(p, expires, live2);
       for (const [key2, r] of reviews) if (r.expires <= Date.now()) reviews.delete(key2);
@@ -33957,11 +34093,11 @@ zoo`.split("\n"));
     const { plan: p, fees: f2 } = review3;
     let data = p.data;
     if (p.action === "refund") {
-      check23(pending2?.disclosed && p.disclosesShare && !data);
+      check24(pending2?.disclosed && p.disclosesShare && !data);
       const k = await deriveOperatorKeys(raw, s.nonce, s.offer);
       try {
         const { tuple, swap } = ownerShape(s, pending2.ownerPending.before, s.arc.start);
-        check23(p.swap === swap);
+        check24(p.swap === swap);
         data = new Interface(p.chain === 1 ? ethAbi : abi_default).encodeFunctionData("refund", [tuple, "0x" + hex2(k.share)]);
       } finally {
         for (const key2 of Object.values(k)) key2.fill(0);
@@ -33983,7 +34119,7 @@ zoo`.split("\n"));
     return tx;
   }
   function validate2(tx, p, f2, from) {
-    check23(tx.type === 2 && tx.accessList.length === 0 && tx.gasLimit === BigInt(f2.gasLimit) && tx.maxFeePerGas === BigInt(f2.maxFeePerGas) && tx.maxPriorityFeePerGas === BigInt(f2.maxPriorityFeePerGas) && tx.gasLimit * tx.maxFeePerGas <= BigInt(f2.maxTotalFee));
+    check24(tx.type === 2 && tx.accessList.length === 0 && tx.gasLimit === BigInt(f2.gasLimit) && tx.maxFeePerGas === BigInt(f2.maxFeePerGas) && tx.maxPriorityFeePerGas === BigInt(f2.maxPriorityFeePerGas) && tx.gasLimit * tx.maxFeePerGas <= BigInt(f2.maxTotalFee));
     verifyOwnerCall(p, {
       from,
       to: tx.to.toLowerCase(),
@@ -33995,19 +34131,19 @@ zoo`.split("\n"));
   }
   async function checkpoint2(raw, review3, revision, hash8) {
     const { plan: p } = review3, s = await operatorSession(raw, p.offer), pending2 = s?.ownerPending;
-    check23(s?.stage === "owner submission uncertain" && s.revision === revision && !s.historyOnly && !s.settlement && !s.pendingTx && pending2 && pending2.hash === hash8 && fingerprint2(pending2.review) === fingerprint2(review3) && s.approved.destination === p.owner && s.arc.owner === p.owner && s.arc.chain === p.chain && (p.disclosesShare ? s.disclosed?.action === "refund" && s.disclosed.swap === p.swap && s.disclosed.contract === escrow : !s.disclosed));
+    check24(s?.stage === "owner submission uncertain" && s.revision === revision && !s.historyOnly && !s.settlement && !s.pendingTx && pending2 && pending2.hash === hash8 && fingerprint2(pending2.review) === fingerprint2(review3) && s.approved.destination === p.owner && s.arc.owner === p.owner && s.arc.chain === p.chain && (p.disclosesShare ? s.disclosed?.action === "refund" && s.disclosed.swap === p.swap && s.disclosed.contract === escrow : !s.disclosed));
     return s;
   }
   async function executePayer(raw, s, review3, io2, proof = {}) {
     let invoke;
     try {
       const { live: live2, sign: sign4, deliverSigned, native: native6 } = io2, readers = [...io2.readers];
-      check23(typeof sign4 === "function" && typeof deliverSigned === "function" && live2() === true);
+      check24(typeof sign4 === "function" && typeof deliverSigned === "function" && live2() === true);
       s = structuredClone(s);
       review3 = structuredClone(review3);
       proof = structuredClone(proof);
       const { plan: p } = review3, auth = reviews.get(s.offer);
-      check23(auth && auth.review === fingerprint2(review3) && auth.session === fingerprint2(s) && p.offer === s.offer && p.revision === s.revision && p.owner === s.approved.destination);
+      check24(auth && auth.review === fingerprint2(review3) && auth.session === fingerprint2(s) && p.offer === s.offer && p.revision === s.revision && p.owner === s.approved.destination);
       invoke = (lock3) => {
         if (!lock3) throw Error("Payer authorization already in progress");
         return execute(raw, s, review3, proof, auth, { live: live2, sign: sign4, deliverSigned, readers, native: native6 });
@@ -34023,7 +34159,7 @@ zoo`.split("\n"));
       const { plan: p, digest: digest8 } = review3;
       const expires = Math.min(auth.expires, expiry(p, proof));
       const valid = () => {
-        check23(reviews.get(p.offer) === auth);
+        check24(reviews.get(p.offer) === auth);
         fresh2(p, expires, live2);
         return digest8;
       };
@@ -34057,10 +34193,10 @@ zoo`.split("\n"));
       valid();
       const signature2 = await sign4({ address: p.owner, action: p.action, unsigned: unsigned3, expires });
       valid();
-      check23(typeof signature2 === "string" && /^0x[0-9a-f]{128}1[bc]$/.test(signature2));
+      check24(typeof signature2 === "string" && /^0x[0-9a-f]{128}1[bc]$/.test(signature2));
       tx.signature = signature2;
       const signed2 = tx.serialized, verified = Transaction.from(signed2);
-      check23(verified.isSigned() && verified.serialized === signed2 && verified.signature.serialized === signature2 && verified.unsignedSerialized === unsigned3 && verified.hash === keccak256(signed2));
+      check24(verified.isSigned() && verified.serialized === signed2 && verified.signature.serialized === signature2 && verified.unsignedSerialized === unsigned3 && verified.hash === keccak256(signed2));
       validate2(verified, p, review3.fees, verified.from.toLowerCase());
       const hash8 = verified.hash;
       funding3(s, p.action, proof);
@@ -34080,13 +34216,13 @@ zoo`.split("\n"));
       }
       valid();
       reviews.delete(p.offer);
-      check23(await deliverSigned(signed2) === hash8);
+      check24(await deliverSigned(signed2) === hash8);
       return hash8;
     } catch {
       throw Error(attempted ? "Payer handoff uncertain. Reconcile before retry." : "Payer authorization refused");
     }
   }
-  var check23, fingerprint2, now, reviews;
+  var check24, fingerprint2, now, reviews;
   var init_operator_evm_owner_execute = __esm({
     "operator-evm-owner-execute.mjs"() {
       init_ethers();
@@ -34103,7 +34239,7 @@ zoo`.split("\n"));
       init_operator_evm_owner_rpc();
       init_operator_evm_notice();
       init_operator_evm_owner_rpc();
-      check23 = (ok) => {
+      check24 = (ok) => {
         if (!ok) throw Error("Invalid payer approval");
       };
       fingerprint2 = (x) => keccak256(toUtf8Bytes(JSON.stringify(x)));
@@ -34121,20 +34257,20 @@ zoo`.split("\n"));
   }
   function account3(s) {
     const a = s.approved, address7 = s.settlementAccount?.address;
-    check24(!s.historyOnly && !s.pendingTx && !s.transferPending && !s.ownerPayout && a.offer === s.offer && a.network === "main" && a.kind === 7 && ["BTC", "XBT", "LTC"].includes(a.get) && a.depth === 6 && (a.pay === "ETH" && s.arc.chain === 1 || a.pay === "USDC" && s.arc.chain === 5042) && typeof address7 === "string" && /^0x[0-9a-f]{40}$/.test(address7) && BigInt(address7) > 0n && a.destination === address7 && s.arc.owner === address7 && (s.settlementAccount.chain === void 0 || s.settlementAccount.chain === s.arc.chain));
+    check25(!s.historyOnly && !s.pendingTx && !s.transferPending && !s.ownerPayout && a.offer === s.offer && a.network === "main" && a.kind === 7 && ["BTC", "XBT", "LTC"].includes(a.get) && a.depth === 6 && (a.pay === "ETH" && s.arc.chain === 1 || a.pay === "USDC" && s.arc.chain === 5042) && typeof address7 === "string" && /^0x[0-9a-f]{40}$/.test(address7) && BigInt(address7) > 0n && a.destination === address7 && s.arc.owner === address7 && (s.settlementAccount.chain === void 0 || s.settlementAccount.chain === s.arc.chain));
   }
   async function current3(raw, input, io2) {
     const expected = structuredClone(input);
     live(io2);
     const s = await operatorSession(raw, expected.offer);
-    check24(s && s.revision === expected.revision && equal(s, expected));
+    check25(s && s.revision === expected.revision && equal(s, expected));
     account3(s);
     live(io2);
     return s;
   }
   function sources(io2) {
     const readers = [...io2.readers];
-    check24(readers.length === 2 && readers[0] !== readers[1] && readers.every((r) => typeof r === "function"));
+    check25(readers.length === 2 && readers[0] !== readers[1] && readers.every((r) => typeof r === "function"));
     return readers.map((read2) => async (...args) => {
       live(io2);
       const value2 = await read2(...args);
@@ -34144,15 +34280,15 @@ zoo`.split("\n"));
   }
   async function findPayerOutput(s, io2, hint) {
     live(io2);
-    check24(absent(hint) || id4(hint));
+    check25(absent(hint) || id4(hint));
     if (s.funding) {
-      check24(!hint || hint === s.funding.txid);
+      check25(!hint || hint === s.funding.txid);
       return { txid: s.funding.txid, index: s.funding.vout ?? 0 };
     }
     if (s.xbtAnchor !== void 0) {
       const point4 = verifiedScan(s, await io2.native(scanRequest(s)), Date.now());
       live(io2);
-      check24(!hint || point4.txid === hint);
+      check25(!hint || point4.txid === hint);
       return point4;
     }
     const { servers = {} } = await chrome.storage.local.get("servers");
@@ -34162,21 +34298,21 @@ zoo`.split("\n"));
     live(io2);
     const history2 = await io2.native({ ...wallet3, op: "swap-history", script });
     live(io2);
-    check24(!history2.error && Array.isArray(history2.rows));
+    check25(!history2.error && Array.isArray(history2.rows));
     const rows = history2.rows.filter((r) => !hint || r.txid === hint);
-    check24(rows.length === 1);
+    check25(rows.length === 1);
     const { txid, height } = rows[0];
-    check24(id4(txid) && Number.isSafeInteger(height) && height > 0);
+    check25(id4(txid) && Number.isSafeInteger(height) && height > 0);
     const prev = await io2.native({ ...wallet3, op: "previous", txid, height });
     live(io2);
-    check24(!prev.error);
+    check25(!prev.error);
     const out = lockOutput(unhex(prev.raw), script, BigInt(s.approved.receive));
-    check24(out.txid === txid);
+    check25(out.txid === txid);
     return { txid, index: out.vout, height };
   }
   async function output2(s, io2, hint) {
     const { txid, index, height } = typeof hint === "string" ? { txid: hint, index: s.funding?.vout ?? 0 } : hint;
-    check24(id4(txid) && validIndex(index) && (!s.funding || s.funding.txid === txid && (s.funding.vout ?? 0) === index));
+    check25(id4(txid) && validIndex(index) && (!s.funding || s.funding.txid === txid && (s.funding.vout ?? 0) === index));
     live(io2);
     const coin = s.approved.get;
     const point4 = { type: coin.toLowerCase() + "-output", txid, index };
@@ -34184,19 +34320,19 @@ zoo`.split("\n"));
     live(io2);
     const proof = structuredClone({ observed: reply?.observed, [coin]: reply?.[coin] });
     const n2 = proof[coin];
-    check24(!reply.error && n2?.headerVerified === true && n2.amount === s.approved.receive && (!s.funding || s.funding.raw === n2.raw) && (height === void 0 || height === n2.height - n2.depth + 1));
+    check25(!reply.error && n2?.headerVerified === true && n2.amount === s.approved.receive && (!s.funding || s.funding.raw === n2.raw) && (height === void 0 || height === n2.height - n2.depth + 1));
     checkUtxoDeposit(coin, point4, scriptFor(unhex(s.joint, 33)), proof);
     return proof;
   }
   function refundWindow(plan2) {
     const [first2, second, third] = plan2.deadlines;
-    check24(plan2.action === "refund" && plan2.disclosesShare === true && clock4() < plan2.expires && (plan2.xbtScan ? plan2.stage === 1 && plan2.finalized >= plan2.deadline && plan2.expires <= first2 - 3600 : plan2.finalized >= second && plan2.expires <= third - 3600));
+    check25(plan2.action === "refund" && plan2.disclosesShare === true && clock4() < plan2.expires && (plan2.xbtScan ? plan2.stage === 1 && plan2.finalized >= plan2.deadline && plan2.expires <= first2 - 3600 : plan2.finalized >= second && plan2.expires <= third - 3600));
   }
   async function reviewPayer(raw, s, action, io2, xbtTxid) {
     try {
       const fees2 = structuredClone(io2.fees);
       s = await current3(raw, s, io2);
-      check24(["lock", "release", "refund"].includes(action) && !s.ownerPending && !s.disclosed && !s.settlement);
+      check25(["lock", "release", "refund"].includes(action) && !s.ownerPending && !s.disclosed && !s.settlement);
       const proof = action === "release" ? { xbt: await output2(s, io2, xbtTxid) } : {};
       const review3 = await planPayer(raw, s, action, fees2, { readers: sources(io2), live: io2.live, native: io2.native }, proof);
       live(io2);
@@ -34216,19 +34352,19 @@ zoo`.split("\n"));
       review3 = structuredClone(review3);
       s = await current3(raw, s, io2);
       const p = review3.plan, { sign: sign4, deliverSigned } = io2;
-      check24(p.offer === s.offer && p.revision === s.revision && p.owner === s.settlementAccount.address && p.chain === s.arc.chain && typeof sign4 === "function" && typeof deliverSigned === "function" && !s.ownerPending && !s.disclosed && !s.settlement);
+      check25(p.offer === s.offer && p.revision === s.revision && p.owner === s.settlementAccount.address && p.chain === s.arc.chain && typeof sign4 === "function" && typeof deliverSigned === "function" && !s.ownerPending && !s.disclosed && !s.settlement);
       if (p.action === "refund") refundWindow(p);
       const refresh = async () => {
         const entry = releases.get(s.offer);
-        check24(entry && entry.digest === review3.digest && Date.now() < entry.expires && p.xbt === entry.proof.xbt[s.approved.get].txid && (p.xbtVout ?? 0) === entry.proof.xbt[s.approved.get].index);
+        check25(entry && entry.digest === review3.digest && Date.now() < entry.expires && p.xbt === entry.proof.xbt[s.approved.get].txid && (p.xbtVout ?? 0) === entry.proof.xbt[s.approved.get].index);
         const fresh6 = await output2(s, io2, { txid: p.xbt, index: p.xbtVout ?? 0 });
-        check24(fresh6[s.approved.get].raw === entry.proof.xbt[s.approved.get].raw && Date.now() < entry.expires);
+        check25(fresh6[s.approved.get].raw === entry.proof.xbt[s.approved.get].raw && Date.now() < entry.expires);
         return entry.proof;
       };
       if (p.action === "release") proof = await refresh();
       capabilities2 = { readers: sources(io2), live: io2.live, native: io2.native, deliverSigned, sign: async (request) => {
         live(io2);
-        check24(request.address === s.settlementAccount.address && request.action === p.action);
+        check25(request.address === s.settlementAccount.address && request.action === p.action);
         const signature2 = await sign4(request);
         live(io2);
         if (p.action === "release") await refresh();
@@ -34243,11 +34379,11 @@ zoo`.split("\n"));
     const coin = s.approved.get, claim = s.ownerHistory?.release?.sameBlockClaim;
     if (!claim && !xbt?.[coin].index) return confirmOwnerSettlement(raw, s.offer, s.revision, readers, { hash: hash8, xbt });
     const prior = s.ownerSettlement;
-    check24((!hash8 || !claim || hash8 === claim.hash) && (!hash8 || !prior || hash8 === prior.settlement) && (prior ? s.stage === "owner " + coin + " recoverable" : s.stage === "owner released" || !claim && s.stage === "owner locked") && (!claim || s.funding) && !await importedRow(raw, s));
+    check25((!hash8 || !claim || hash8 === claim.hash) && (!hash8 || !prior || hash8 === prior.settlement) && (prior ? s.stage === "owner " + coin + " recoverable" : s.stage === "owner released" || !claim && s.stage === "owner locked") && (!claim || s.funding) && !await importedRow(raw, s));
     await verifyPayerTranscript(raw, { ...s, ownerSettlement: void 0 }, "release");
     const { result: transfer2, claimKey, height, hash: block } = claim ? await orderedTransfer(raw, s, readers) : await indexedTransfer(raw, s, readers, hash8 ?? prior?.settlement);
     const n2 = xbt[coin], script = scriptFor(unhex(s.joint, 33));
-    check24(n2.headerVerified === true && n2.amount === s.approved.receive && (!s.funding || n2.txid === s.funding.txid && n2.raw === s.funding.raw && n2.index === (s.funding.vout ?? 0)));
+    check25(n2.headerVerified === true && n2.amount === s.approved.receive && (!s.funding || n2.txid === s.funding.txid && n2.raw === s.funding.raw && n2.index === (s.funding.vout ?? 0)));
     const { amount: amount6 } = checkUtxoDeposit(coin, { txid: n2.txid, index: n2.index }, script, xbt);
     verifyInclusion(coin, { txid: n2.txid, vout: n2.index, amount: amount6, script }, {
       coin,
@@ -34278,7 +34414,7 @@ zoo`.split("\n"));
       }
     };
     live(io2);
-    if (prior) check24(equal(prior, record));
+    if (prior) check25(equal(prior, record));
     else {
       s.funding ??= { txid: n2.txid, raw: n2.raw, vout: n2.index };
       s.ownerSettlement = record;
@@ -34294,14 +34430,14 @@ zoo`.split("\n"));
       s = await current3(raw, s, io2);
       const readers = sources(io2);
       if (absent(hash8)) hash8 = void 0;
-      check24(hash8 === void 0 || txHash(hash8));
+      check25(hash8 === void 0 || txHash(hash8));
       if (s.ownerPending) {
         const { plan: plan2, digest: digest8 } = s.ownerPending.review;
-        check24(plan2.owner === s.settlementAccount.address && plan2.chain === s.arc.chain && plan2.offer === s.offer && s.stage === "owner submission uncertain");
+        check25(plan2.owner === s.settlementAccount.address && plan2.chain === s.arc.chain && plan2.offer === s.offer && s.stage === "owner submission uncertain");
         const result = await recoverFinalizedOwner(raw, s.offer, digest8, readers, hash8);
         if (result.claimSeen) {
           const released = await operatorSession(raw, s.offer);
-          check24(released.revision === result.revision && released.ready === result.hash && plan2.action === "release" && released.funding?.txid === plan2.xbt && (released.funding.vout ?? 0) === (plan2.xbtVout ?? 0));
+          check25(released.revision === result.revision && released.ready === result.hash && plan2.action === "release" && released.funding?.txid === plan2.xbt && (released.funding.vout ?? 0) === (plan2.xbtVout ?? 0));
           account3(released);
           try {
             const xbt2 = await output2(released, io2, plan2.xbt);
@@ -34321,7 +34457,7 @@ zoo`.split("\n"));
   }
   function noticeRetryLive(s, live2) {
     const { event: event2, delivery, mid } = s.ownerNotice;
-    check24(delivery.status === "uncertain" && delivery.eventId === event2.id && id4(event2.id) && Number.isSafeInteger(delivery.at) && delivery.at >= event2.created_at * 1e3 && delivery.at <= Date.now());
+    check25(delivery.status === "uncertain" && delivery.eventId === event2.id && id4(event2.id) && Number.isSafeInteger(delivery.at) && delivery.at >= event2.created_at * 1e3 && delivery.at <= Date.now());
     const end = Math.min(event2.created_at + 600, s.arc.deadline) * 1e3;
     const valid = () => live2() === true && Date.now() < end;
     retries.set(valid, {
@@ -34339,26 +34475,26 @@ zoo`.split("\n"));
     const { pubkey, created_at, kind, tags, content, sig } = event2;
     const retry = retries.get(io2.live);
     if (retry) {
-      check24(s.offer === retry.offer && s.revision === retry.revision && s.lock === retry.lock && s.messages[1].id === retry.bid && mid === retry.mid && equal(event2, retry.event) && equal(s.ownerNotice?.delivery, retry.delivery) && !s.funding && !s.ownerHistory?.release && !s.ownerHistory?.refund);
-    } else check24(!s.ownerNotice?.delivery);
-    check24(s.route === "nostr-peer" && s.stage === "owner locked" && !s.ownerSettlement && !s.ownerPending && !s.disclosed && !s.settlement && !s.ready && kind === 4859 && Number.isSafeInteger(created_at) && created_at <= clock4() && clock4() < created_at + 600 && clock4() < s.arc.deadline && equal(tags, [["t", "bsx"], ["expiration", String(created_at + 3600)]]) && typeof content === "string" && content.length <= 8192 && id4(event2.id));
+      check25(s.offer === retry.offer && s.revision === retry.revision && s.lock === retry.lock && s.messages[1].id === retry.bid && mid === retry.mid && equal(event2, retry.event) && equal(s.ownerNotice?.delivery, retry.delivery) && !s.funding && !s.ownerHistory?.release && !s.ownerHistory?.refund);
+    } else check25(!s.ownerNotice?.delivery);
+    check25(s.route === "nostr-peer" && s.stage === "owner locked" && !s.ownerSettlement && !s.ownerPending && !s.disclosed && !s.settlement && !s.ready && kind === 4859 && Number.isSafeInteger(created_at) && created_at <= clock4() && clock4() < created_at + 600 && clock4() < s.arc.deadline && equal(tags, [["t", "bsx"], ["expiration", String(created_at + 3600)]]) && typeof content === "string" && content.length <= 8192 && id4(event2.id));
     const packed = JSON.stringify([0, pubkey, created_at, kind, tags, content]);
     const digest8 = sha256(new TextEncoder().encode(packed));
-    check24(hex2(digest8) === event2.id && schnorr.verify(unhex(sig, 64), digest8, unhex(pubkey, 32)));
+    check25(hex2(digest8) === event2.id && schnorr.verify(unhex(sig, 64), digest8, unhex(pubkey, 32)));
     const bytes8 = Uint8Array.from(atob(content), (c) => c.charCodeAt(0));
-    check24(bytes8.length > 108 && bytes8[8] === 2 && bytes8[9] === 2 && mid === hex2(concat(bytes8.slice(11, 19).reverse(), ripemd160(bytes8.slice(8)))));
+    check25(bytes8.length > 108 && bytes8[8] === 2 && bytes8[9] === 2 && mid === hex2(concat(bytes8.slice(11, 19).reverse(), ripemd160(bytes8.slice(8)))));
   }
   async function noticePayer(raw, s, io2) {
     try {
       s = await current3(raw, s, io2);
-      check24(s.route === "nostr-peer");
+      check25(s.route === "nostr-peer");
       if (s.ownerNotice?.delivery || retries.has(io2.live)) {
-        check24(s.ownerNotice?.delivery);
+        check25(s.ownerNotice?.delivery);
         validateNotice(s, s.ownerNotice.event, s.ownerNotice.mid, io2);
       }
       const n2 = await prepareOwnerNotice(raw, s.offer, s.revision, sources(io2));
       live(io2);
-      check24(n2.lock === s.lock && n2.revision === s.revision + (s.ownerNotice ? 0 : 1));
+      check25(n2.lock === s.lock && n2.revision === s.revision + (s.ownerNotice ? 0 : 1));
       validateNotice(s, n2.event, n2.mid, io2);
       const expires = Math.min(Date.now() + 6e4, (n2.event.created_at + 600) * 1e3, s.arc.deadline * 1e3);
       const review3 = { offer: s.offer, revision: n2.revision, lock: n2.lock, mid: n2.mid, eventId: n2.event.id, expires };
@@ -34370,13 +34506,13 @@ zoo`.split("\n"));
   }
   async function relayed(native6, event2) {
     const reply = await native6({ type: "nostr-peer", since: event2.created_at });
-    check24(!reply.error && Array.isArray(reply.events) && reply.events.length <= 256);
+    check25(!reply.error && Array.isArray(reply.events) && reply.events.length <= 256);
     const seen2 = reply.events.find((e) => e?.id === event2.id);
     if (!seen2) {
-      check24(reply.complete === true);
+      check25(reply.complete === true);
       return false;
     }
-    check24(Object.keys(event2).every((key2) => equal(seen2[key2], event2[key2])));
+    check25(Object.keys(event2).every((key2) => equal(seen2[key2], event2[key2])));
     return true;
   }
   async function relayPayer(raw, s, io2, eventId) {
@@ -34386,15 +34522,15 @@ zoo`.split("\n"));
       const n2 = notices.get(s.offer), native6 = io2.native;
       const valid = () => {
         live(io2);
-        check24(notices.get(s.offer) === n2 && Date.now() < n2.expires);
+        check25(notices.get(s.offer) === n2 && Date.now() < n2.expires);
       };
-      check24(n2 && id4(eventId) && eventId === n2.eventId && s.revision === n2.revision && s.lock === n2.lock && s.ownerNotice?.event.id === eventId && s.ownerNotice.mid === n2.mid && typeof native6 === "function");
+      check25(n2 && id4(eventId) && eventId === n2.eventId && s.revision === n2.revision && s.lock === n2.lock && s.ownerNotice?.event.id === eventId && s.ownerNotice.mid === n2.mid && typeof native6 === "function");
       valid();
       validateNotice(s, s.ownerNotice.event, n2.mid, io2);
       const seen2 = s.ownerNotice.delivery && await relayed(native6, s.ownerNotice.event);
       valid();
       const verified = await prepareOwnerNotice(raw, s.offer, s.revision, sources(io2));
-      check24(verified.revision === n2.revision && verified.mid === n2.mid && verified.lock === n2.lock && equal(verified.event, s.ownerNotice.event));
+      check25(verified.revision === n2.revision && verified.mid === n2.mid && verified.lock === n2.lock && equal(verified.event, s.ownerNotice.event));
       valid();
       if (!seen2) {
         s.ownerNotice.delivery = { eventId, status: "uncertain", at: Date.now() };
@@ -34405,7 +34541,7 @@ zoo`.split("\n"));
         valid();
         notices.delete(s.offer);
         const ack = await native6({ type: "nostr-peer", event: verified.event, approval: eventId });
-        check24(ack?.ack === eventId);
+        check25(ack?.ack === eventId);
       } else notices.delete(s.offer);
       s.ownerNotice.delivery.status = "acknowledged";
       s.receipt = "Lock notice acknowledged";
@@ -34415,7 +34551,7 @@ zoo`.split("\n"));
       throw Error(attempted ? "Lock notice delivery uncertain. Check before retrying." : "Lock notice approval refused");
     }
   }
-  var check24, live, id4, txHash, equal, absent, clock4, releases, notices, retries;
+  var check25, live, id4, txHash, equal, absent, clock4, releases, notices, retries;
   var init_operator_evm_flow = __esm({
     "operator-evm-flow.mjs"() {
       init_recovery();
@@ -34430,10 +34566,10 @@ zoo`.split("\n"));
       init_operator_evm_owner_journal();
       init_operator_evm_owner();
       init_operator_evm_owner_execute();
-      check24 = (ok) => {
+      check25 = (ok) => {
         if (!ok) throw Error("Payer verification failed");
       };
-      live = (io2) => check24(io2.live() === true);
+      live = (io2) => check25(io2.live() === true);
       id4 = (x) => typeof x === "string" && /^[0-9a-f]{64}$/.test(x) && BigInt("0x" + x) > 0n;
       txHash = (x) => typeof x === "string" && x.startsWith("0x") && id4(x.slice(2));
       equal = (a, b2) => JSON.stringify(a) === JSON.stringify(b2);
@@ -34455,62 +34591,62 @@ zoo`.split("\n"));
     signOwnerPayout: () => signOwnerPayout
   });
   function sources2(readers) {
-    check25(readers.length === 2 && readers[0] !== readers[1] && readers.every((r) => typeof r === "function"));
+    check26(readers.length === 2 && readers[0] !== readers[1] && readers.every((r) => typeof r === "function"));
     return readers.map((read2) => async (method, ...params) => minedResponse(method, await read2(method, ...params)));
   }
   function ordered(s) {
     const release = s.ownerHistory?.release;
     if (!release) return false;
     const paired = release.block === s.ownerSettlement.transfer.block;
-    check25(paired === Object.hasOwn(release, "sameBlockClaim"));
+    check26(paired === Object.hasOwn(release, "sameBlockClaim"));
     return paired;
   }
   function anchor2(s, snap) {
-    check25(snap.height >= s.ownerConfirmation.height && (snap.height !== s.ownerConfirmation.height || snap.hash === s.ownerConfirmation.block));
+    check26(snap.height >= s.ownerConfirmation.height && (snap.height !== s.ownerConfirmation.height || snap.hash === s.ownerConfirmation.block));
   }
   async function checkRecovery(raw, s) {
     const { get: coin, pay, depth, receive } = s.approved, p = s.ownerSettlement.recovery;
-    check25(isUtxoChain(coin) && depth === 6 && (pay === "ETH" && s.arc.chain === 1 || pay === "USDC" && s.arc.chain === 5042) && p.coin === coin && validIndex(p.vout) && p.vout === (s.funding.vout ?? 0) && p.txid === s.funding.txid && p.amount === receive && p.script === scriptFor(unhex(s.joint, 33)) && p.destination === await walletScript(raw, coin) && p.destination !== p.script);
+    check26(isUtxoChain(coin) && depth === 6 && (pay === "ETH" && s.arc.chain === 1 || pay === "USDC" && s.arc.chain === 5042) && p.coin === coin && validIndex(p.vout) && p.vout === (s.funding.vout ?? 0) && p.txid === s.funding.txid && p.amount === receive && p.script === scriptFor(unhex(s.joint, 33)) && p.destination === await walletScript(raw, coin) && p.destination !== p.script);
   }
   async function orderedRecord(raw, s) {
     const r = s.ownerSettlement, p = r.recovery, release = s.ownerHistory.release;
     await checkRecovery(raw, s);
-    check25(ordered(s) && release.sameBlockClaim.hash === r.settlement && release.sameBlockClaim.index === r.transfer.index && r.outcome === "claimed" && r.bid === s.messages[1].id && r.lock === s.lock && r.chain === s.arc.chain && !await importedRow(raw, s));
+    check26(ordered(s) && release.sameBlockClaim.hash === r.settlement && release.sameBlockClaim.index === r.transfer.index && r.outcome === "claimed" && r.bid === s.messages[1].id && r.lock === s.lock && r.chain === s.arc.chain && !await importedRow(raw, s));
     await verifyPayerTranscript(raw, { ...s, ownerSettlement: void 0 }, "release");
     const proof = decode(s.messages[2].payload, 18, "bbbbbi", false)[4];
-    check25(hex2(proof.subarray(0, 33)) === p.claimKey && r.swap === r.transfer.id);
+    check26(hex2(proof.subarray(0, 33)) === p.claimKey && r.swap === r.transfer.id);
   }
   async function verifyOrderedPayout(raw, s, readers) {
     await orderedRecord(raw, s);
     const snap = await orderedTransfer(raw, s, readers);
     anchor2(s, snap);
-    check25(snap.claimKey === s.ownerSettlement.recovery.claimKey && same5(snap.result, s.ownerSettlement.transfer));
+    check26(snap.claimKey === s.ownerSettlement.recovery.claimKey && same5(snap.result, s.ownerSettlement.transfer));
   }
   async function orderedPayoutWitness(raw, s) {
     await orderedRecord(raw, s);
     const coin = s.approved.get;
     if (s.stage === coin + " received") verifySigned(s);
-    else check25(s.stage === "owner " + coin + " recoverable");
+    else check26(s.stage === "owner " + coin + " recoverable");
     return async (provider, head) => {
       anchor2(s, { height: Number(head.number), hash: head.hash });
       const transfer2 = await orderedTransferAt(raw, s, provider, head);
-      check25(same5(transfer2, s.ownerSettlement.transfer));
+      check26(same5(transfer2, s.ownerSettlement.transfer));
     };
   }
   async function session4(raw, expected) {
     const s = await operatorSession(raw, expected.offer);
-    check25(s && same5(s, expected) && s.stage === "owner " + s.approved.get + " recoverable" && !s.historyOnly && !s.pendingTx && !s.ownerPending && !s.disclosed && !s.settlement && s.route === "nostr-peer");
+    check26(s && same5(s, expected) && s.stage === "owner " + s.approved.get + " recoverable" && !s.historyOnly && !s.pendingTx && !s.ownerPending && !s.disclosed && !s.settlement && s.route === "nostr-peer");
     const r = s.ownerSettlement;
-    check25(r?.outcome === "claimed" && r.lock === s.lock && r.chain === s.arc.chain && r.bid === s.messages[1].id && r.swap === s.ownerHistory.lock.swap && r.transfer?.settlement === r.settlement && r.transfer.recipient === s.arc.claimer && r.transfer.id === r.swap);
+    check26(r?.outcome === "claimed" && r.lock === s.lock && r.chain === s.arc.chain && r.bid === s.messages[1].id && r.swap === s.ownerHistory.lock.swap && r.transfer?.settlement === r.settlement && r.transfer.recipient === s.arc.claimer && r.transfer.id === r.swap);
     await checkRecovery(raw, s);
     if (s.ownerPayout !== void 0) verifySigned(s);
     return s;
   }
   function verifySigned(s) {
     const coin = s.approved.get, p = s.ownerSettlement.recovery, x = s.ownerPayout;
-    check25((s.stage === coin + " received" ? x.status === "confirmed" : ["signed", "submitted", "acknowledged"].includes(x.status)) && typeof x.fee === "string" && /^[1-9][0-9]{0,5}$/.test(x.fee) && x.destination === p.destination && x.amount === String(BigInt(p.amount) - BigInt(x.fee)) && x.wireHash === hex2(sha256(unhex(x.raw))));
+    check26((s.stage === coin + " received" ? x.status === "confirmed" : ["signed", "submitted", "acknowledged"].includes(x.status)) && typeof x.fee === "string" && /^[1-9][0-9]{0,5}$/.test(x.fee) && x.destination === p.destination && x.amount === String(BigInt(p.amount) - BigInt(x.fee)) && x.wireHash === hex2(sha256(unhex(x.raw))));
     if (p.vout === 0) {
-      check25(verifyRecovery({
+      check26(verifyRecovery({
         chain: coin,
         txid: p.txid,
         vout: 0,
@@ -34523,9 +34659,9 @@ zoo`.split("\n"));
       return;
     }
     const tx = transaction(unhex(x.raw)), vin = tx.inputs[0], out = tx.outputs[0];
-    check25(validIndex(p.vout) && p.vout === s.funding.vout && p.txid === s.funding.txid && tx.id === x.txid && tx.version === 2 && tx.locktime === 0 && tx.segwit && tx.inputs.length === 1 && hex2(vin.txid) === p.txid && vin.vout === p.vout && !vin.script.length && vin.sequence === 0 && vin.witness.length === 2 && tx.outputs.length === 1 && hex2(out.script) === p.destination && /^0014[0-9a-f]{40}$/.test(p.destination) && p.destination !== p.script && out.amount === BigInt(x.amount) && out.amount >= 546n && BigInt(p.amount) <= 2100000000000000n && BigInt(x.fee) <= cap);
+    check26(validIndex(p.vout) && p.vout === s.funding.vout && p.txid === s.funding.txid && tx.id === x.txid && tx.version === 2 && tx.locktime === 0 && tx.segwit && tx.inputs.length === 1 && hex2(vin.txid) === p.txid && vin.vout === p.vout && !vin.script.length && vin.sequence === 0 && vin.witness.length === 2 && tx.outputs.length === 1 && hex2(out.script) === p.destination && /^0014[0-9a-f]{40}$/.test(p.destination) && p.destination !== p.script && out.amount === BigInt(x.amount) && out.amount >= 546n && BigInt(p.amount) <= 2100000000000000n && BigInt(x.fee) <= cap);
     const [sig, pub4] = vin.witness;
-    check25(sig.at(-1) === (coin === "XBT" ? 33 : 1) && pub4.length === 33 && hex2(pub4) === s.joint && scriptFor(pub4) === p.script);
+    check26(sig.at(-1) === (coin === "XBT" ? 33 : 1) && pub4.length === 33 && hex2(pub4) === s.joint && scriptFor(pub4) === p.script);
     const hash8 = spendDigest(coin, {
       ...tx,
       txid: vin.txid,
@@ -34534,12 +34670,12 @@ zoo`.split("\n"));
       prevAmount: BigInt(p.amount),
       script: keyScript(pub4)
     });
-    check25(secp256k1.verify(sig.slice(0, -1), hash8, pub4, { prehash: false, lowS: true, format: "der" }));
+    check26(secp256k1.verify(sig.slice(0, -1), hash8, pub4, { prehash: false, lowS: true, format: "der" }));
   }
   function indexedPayout(s, plan2, share, reveal) {
     const coin = s.approved.get, p = s.ownerSettlement.recovery, joint2 = unhex(s.joint, 33), fee4 = BigInt(plan2.fee);
     const amount6 = BigInt(p.amount), destination3 = unhex(p.destination, 22);
-    check25(plan2.coin === coin && plan2.vout === p.vout && plan2.funding === p.txid && plan2.destination === p.destination && fee4 > 0n && fee4 <= cap && amount6 - fee4 >= 546n && amount6 - fee4 === BigInt(plan2.amount) && secp256k1.utils.isValidSecretKey(share) && secp256k1.utils.isValidSecretKey(reveal));
+    check26(plan2.coin === coin && plan2.vout === p.vout && plan2.funding === p.txid && plan2.destination === p.destination && fee4 > 0n && fee4 <= cap && amount6 - fee4 >= 546n && amount6 - fee4 === BigInt(plan2.amount) && secp256k1.utils.isValidSecretKey(share) && secp256k1.utils.isValidSecretKey(reveal));
     fundingCoordinator(coin, (546n * 9800n + 199n) / 200n);
     const combined = secp256k1.Point.Fn.add(BigInt("0x" + hex2(share)), BigInt("0x" + hex2(reveal)));
     const key2 = unhex(combined.toString(16).padStart(64, "0"), 32);
@@ -34572,18 +34708,18 @@ zoo`.split("\n"));
   async function endpoint(coin) {
     const { servers = {} } = await chrome.storage.local.get("servers");
     const server = servers[coin] || defaults[coin];
-    check25(typeof server === "string" && server.length > 0 && server !== "rpc");
+    check26(typeof server === "string" && server.length > 0 && server !== "rpc");
     return server;
   }
   function fresh3(io2, expires) {
-    check25(io2.live() === true && Date.now() < expires);
+    check26(io2.live() === true && Date.now() < expires);
   }
   async function review2(raw, s, io2, expires, signing = false) {
     const coin = s.approved.get, r = s.ownerSettlement, p = r.recovery, x = s.ownerPayout;
     let witness3;
     const point4 = { type: coin.toLowerCase() + "-output", txid: p.txid, index: p.vout };
     const proof = structuredClone(await io2.native(point4)), n2 = proof[coin];
-    check25(n2.headerVerified === true && n2.raw === s.funding.raw && checkUtxoDeposit(coin, point4, p.script, proof).amount === BigInt(p.amount));
+    check26(n2.headerVerified === true && n2.raw === s.funding.raw && checkUtxoDeposit(coin, point4, p.script, proof).amount === BigInt(p.amount));
     if (ordered(s) || p.vout !== 0) {
       verifyInclusion(coin, { txid: p.txid, vout: p.vout, amount: BigInt(p.amount), script: p.script }, {
         coin,
@@ -34596,32 +34732,32 @@ zoo`.split("\n"));
         root: hex2(unhex(n2.origin, coin === "XBT" ? 164 : 80).slice(36, 68).reverse())
       }, n2, 6);
       if (!ordered(s)) {
-        check25(!await importedRow(raw, s));
+        check26(!await importedRow(raw, s));
         await verifyPayerTranscript(raw, { ...s, ownerSettlement: void 0 }, "release");
         const snap = await indexedTransfer(raw, s, sources2(io2.readers), r.settlement);
         anchor2(s, snap);
-        check25(snap.claimKey === p.claimKey && same5(snap.result, r.transfer));
+        check26(snap.claimKey === p.claimKey && same5(snap.result, r.transfer));
       } else if (signing) witness3 = await orderedPayoutWitness(raw, s);
       else await verifyOrderedPayout(raw, s, io2.readers);
     } else {
       const evidence3 = await confirmOwnerSettlement(raw, s.offer, s.revision, sources2(io2.readers), { hash: r.settlement, xbt: proof });
-      check25(evidence3.revision === s.revision && evidence3.outcome === "claimed" && same5(evidence3.recovery, p) && same5(evidence3.transfer, r.transfer) && evidence3.swap === r.swap);
+      check26(evidence3.revision === s.revision && evidence3.outcome === "claimed" && same5(evidence3.recovery, p) && same5(evidence3.transfer, r.transfer) && evidence3.swap === r.swap);
     }
     const action = !x ? "sign" : x.status === "signed" ? "broadcast" : "retry";
     const server = x ? await endpoint(coin) : void 0;
     if (action === "retry") {
       const history2 = await io2.native({ type: "wallet", coin, endpoint: server, op: "swap-history", script: p.script });
-      check25(!history2.error && Array.isArray(history2.rows) && history2.rows.length === 1 && history2.rows[0].txid === p.txid && history2.rows[0].height === n2.height - n2.depth + 1);
+      check26(!history2.error && Array.isArray(history2.rows) && history2.rows.length === 1 && history2.rows[0].txid === p.txid && history2.rows[0].height === n2.height - n2.depth + 1);
     }
     const cost = (rate) => {
-      check25(Number.isSafeInteger(rate) && rate > 0 && rate <= 1e6);
+      check26(Number.isSafeInteger(rate) && rate > 0 && rate <= 1e6);
       return (112n * BigInt(rate) + 999n) / 1000n;
     };
     const floor = cost(n2.floor);
     const estimate = x || n2.rate === null ? floor : cost(n2.rate);
     const fee4 = x ? BigInt(x.fee) : estimate > floor ? estimate : floor;
     const net = BigInt(p.amount) - fee4;
-    check25(fee4 >= floor && fee4 <= cap && net >= 546n);
+    check26(fee4 >= floor && fee4 <= cap && net >= 546n);
     await session4(raw, s);
     const until = Math.min(expires, proof.observed + 6e4);
     fresh3(io2, until);
@@ -34643,7 +34779,7 @@ zoo`.split("\n"));
   }
   async function planOwnerPayout(raw, s, io2) {
     try {
-      check25(io2.live() === true);
+      check26(io2.live() === true);
       s = await session4(raw, structuredClone(s));
       const { plan: plan2, until } = await review2(raw, s, io2, Date.now() + 6e4);
       plan2.expires = until;
@@ -34656,12 +34792,12 @@ zoo`.split("\n"));
   }
   async function approved(raw, expected, plan2, io2, sign4) {
     const saved = reviews2.get(expected.offer);
-    check25(saved && saved.plan === digest5(plan2) && saved.session === digest5(expected) && (sign4 ? plan2.action === "sign" : ["broadcast", "retry"].includes(plan2.action)));
+    check26(saved && saved.plan === digest5(plan2) && saved.session === digest5(expected) && (sign4 ? plan2.action === "sign" : ["broadcast", "retry"].includes(plan2.action)));
     reviews2.delete(expected.offer);
     fresh3(io2, plan2.expires);
     const s = await session4(raw, expected);
     const current7 = await review2(raw, s, io2, plan2.expires, sign4);
-    check25(same5(plan2, current7.plan));
+    check26(same5(plan2, current7.plan));
     return { s, until: current7.until, witness: current7.witness };
   }
   async function sign(raw, s, plan2, io2, { until, witness: witness3 }) {
@@ -34669,16 +34805,16 @@ zoo`.split("\n"));
     const call2 = { to: escrow, data: contract.encodeFunctionData("secrets", [r.swap]) };
     const snap = await finalizedSnapshot(s.arc.chain, sources2(io2.readers), async (provider, { head }) => {
       if (ordered(s)) await witness3(provider, head);
-      else check25(same5(await observeClaimTransfer(s.arc, abi(s), provider, s.lock, r.settlement), r.transfer));
+      else check26(same5(await observeClaimTransfer(s.arc, abi(s), provider, s.lock, r.settlement), r.transfer));
       const word8 = await provider.request({ method: "eth_call", params: [call2, head.number] });
-      check25(typeof word8 === "string" && /^0x[0-9a-f]{64}$/.test(word8));
+      check26(typeof word8 === "string" && /^0x[0-9a-f]{64}$/.test(word8));
       return word8;
     });
     anchor2(s, snap);
     const reveal = unhex(snap.result.slice(2), 32);
     let keys;
     try {
-      check25(hex2(secp256k1.getPublicKey(reveal)) === p.claimKey);
+      check26(hex2(secp256k1.getPublicKey(reveal)) === p.claimKey);
       keys = await deriveOperatorKeys(raw, s.nonce, s.offer);
       await session4(raw, s);
       fresh3(io2, until);
@@ -34729,14 +34865,14 @@ zoo`.split("\n"));
         const approval = await approved(raw, s, plan2, io2, false);
         s = approval.s;
         const coin = s.approved.get;
-        check25(await endpoint(coin) === plan2.server);
+        check26(await endpoint(coin) === plan2.server);
         const x = s.ownerPayout;
         x.status = "submitted";
         s.receipt = coin + " submission uncertain";
         fresh3(io2, approval.until);
         await operatorSession(raw, s.offer, s);
         await session4(raw, s);
-        check25(await endpoint(coin) === plan2.server);
+        check26(await endpoint(coin) === plan2.server);
         fresh3(io2, approval.until);
         const reply = await io2.native({
           type: "wallet",
@@ -34746,7 +34882,7 @@ zoo`.split("\n"));
           txid: x.txid,
           raw: x.raw
         });
-        check25(!reply.error && reply.txid === x.txid);
+        check26(!reply.error && reply.txid === x.txid);
         x.status = "acknowledged";
         s.receipt = coin + " payout acknowledged";
         await operatorSession(raw, s.offer, s);
@@ -34760,18 +34896,18 @@ zoo`.split("\n"));
     s = structuredClone(s);
     return exclusive2(async () => {
       try {
-        check25(io2.live() === true);
+        check26(io2.live() === true);
         s = await session4(raw, s);
         const x = s.ownerPayout, r = s.ownerSettlement, p = r.recovery;
         if (ordered(s)) await verifyOrderedPayout(raw, s, io2.readers);
         else {
           const snap = await finalizedSwap(s.arc, abi(s), sources2(io2.readers), s.lock, r.settlement);
           anchor2(s, snap);
-          check25(snap.result.stage === 3 && snap.result.outcome === "claimed" && snap.result.id === r.swap && snap.result.settlement === r.settlement);
+          check26(snap.result.stage === 3 && snap.result.outcome === "claimed" && snap.result.id === r.swap && snap.result.settlement === r.settlement);
         }
         const coin = s.approved.get, tx = await confirmedSpend(coin, p, x.txid);
         const signed2 = transaction(unhex(x.raw));
-        check25(tx.id === x.txid && same5(tx.inputs[0].witness, signed2.inputs[0].witness) && io2.live() === true);
+        check26(tx.id === x.txid && same5(tx.inputs[0].witness, signed2.inputs[0].witness) && io2.live() === true);
         s.stage = coin + " received";
         x.status = "confirmed";
         s.receipt = coin + " payout confirmed";
@@ -34782,7 +34918,7 @@ zoo`.split("\n"));
       }
     });
   }
-  var check25, label, same5, abi, digest5, reviews2, exclusive2, cap, summary;
+  var check26, label, same5, abi, digest5, reviews2, exclusive2, cap, summary;
   var init_operator_owner_payout = __esm({
     "operator-owner-payout.mjs"() {
       init_crypto_lib();
@@ -34803,7 +34939,7 @@ zoo`.split("\n"));
       init_engine2();
       init_finalized();
       init_abi();
-      check25 = (ok) => {
+      check26 = (ok) => {
         if (!ok) throw Error("Unverified owner payout");
       };
       label = (s) => isUtxoChain(s?.approved?.get) ? s.approved.get : "Owner";
@@ -34825,49 +34961,49 @@ zoo`.split("\n"));
 
   // operator-evm-transfer.mjs
   function units2(x) {
-    check26(typeof x === "string" && /^0x(?:0|[1-9a-f][0-9a-f]{0,63})$/.test(x));
+    check27(typeof x === "string" && /^0x(?:0|[1-9a-f][0-9a-f]{0,63})$/.test(x));
     return BigInt(x);
   }
   function number4(x) {
     const n2 = Number(units2(x));
-    check26(Number.isSafeInteger(n2));
+    check27(Number.isSafeInteger(n2));
     return n2;
   }
   function gasCost(chain2, f2) {
     const cap2 = chain2 === 1 ? 5000000000n : 1000000000000n;
-    check26(f2 && Object.keys(f2).length === 4 && ["gasLimit", "maxFeePerGas", "maxPriorityFeePerGas", "maxTotalFee"].every((k) => typeof f2[k] === "string" && /^(0|[1-9][0-9]{0,19})$/.test(f2[k])));
+    check27(f2 && Object.keys(f2).length === 4 && ["gasLimit", "maxFeePerGas", "maxPriorityFeePerGas", "maxTotalFee"].every((k) => typeof f2[k] === "string" && /^(0|[1-9][0-9]{0,19})$/.test(f2[k])));
     const price = BigInt(f2.maxFeePerGas), cost = 21000n * price;
-    check26(f2.gasLimit === "21000" && price > 0n && price <= cap2 && BigInt(f2.maxPriorityFeePerGas) <= price && cost <= BigInt(f2.maxTotalFee) && BigInt(f2.maxTotalFee) <= (chain2 === 1 ? 145000n : 180000n) * cap2);
+    check27(f2.gasLimit === "21000" && price > 0n && price <= cap2 && BigInt(f2.maxPriorityFeePerGas) <= price && cost <= BigInt(f2.maxTotalFee) && BigInt(f2.maxTotalFee) <= (chain2 === 1 ? 145000n : 180000n) * cap2);
     return cost;
   }
   async function current4(raw, expected) {
     const s = await operatorSession(raw, expected.offer);
-    check26(s && same6(s, expected));
+    check27(s && same6(s, expected));
     return s;
   }
   function cancellationSource(s, paying) {
-    check26(!s.imported && !s.funding && !s.fundingProof && !s.pendingTx && !s.ownerHistory && !s.ready && !s.disclosed && !s.ownerNotice && !s.ownerSettlement && !s.ownerConfirmation && !s.ownerPayout && !s.settlement && !s.refundHash && Array.isArray(s.messages));
+    check27(!s.imported && !s.funding && !s.fundingProof && !s.pendingTx && !s.ownerHistory && !s.ready && !s.disclosed && !s.ownerNotice && !s.ownerSettlement && !s.ownerConfirmation && !s.ownerPayout && !s.settlement && !s.refundHash && Array.isArray(s.messages));
     const expired = (t2) => Number.isSafeInteger(t2) && t2 > 0 && Math.floor(Date.now() / 1e3) > t2;
     if (s.route === void 0) {
-      check26(!s.arc && !s.lock && s.messages.length === 2);
+      check27(!s.arc && !s.lock && s.messages.length === 2);
       return "draft";
     }
-    check26(s.route === "nostr-peer" && expired(s.deadline));
+    check27(s.route === "nostr-peer" && expired(s.deadline));
     if (!s.arc) {
-      check26(!s.lock && s.messages.length === 2);
+      check27(!s.lock && s.messages.length === 2);
       return "awaiting maker";
     }
-    check26(s.arc.chain === s.settlementAccount.chain);
+    check27(s.arc.chain === s.settlementAccount.chain);
     if (paying) {
-      check26(s.messages.length === 3 && s.arc.owner === s.approved.destination && !s.lock && !s.arc.start && !s.arc.deadline);
+      check27(s.messages.length === 3 && s.arc.owner === s.approved.destination && !s.lock && !s.arc.start && !s.arc.deadline);
       return "escrow review";
     }
     if (s.messages.length === 3) {
       const duration = s.approved.lock;
-      check26(s.arc.claimer === s.approved.destination && s.arc.owner === void 0 && s.lock === void 0 && s.arc.start === void 0 && s.arc.deadline === void 0 && !s.makerProof && !s.btcLock && !s.outbox && !s.transferHistory?.fee && Number.isSafeInteger(duration) && duration >= minimumLock(s.approved) && duration <= 345600 && s.arc.duration === duration && expired(s.deadline + duration));
+      check27(s.arc.claimer === s.approved.destination && s.arc.owner === void 0 && s.lock === void 0 && s.arc.start === void 0 && s.arc.deadline === void 0 && !s.makerProof && !s.btcLock && !s.outbox && !s.transferHistory?.fee && Number.isSafeInteger(duration) && duration >= minimumLock(s.approved) && duration <= 345600 && s.arc.duration === duration && expired(s.deadline + duration));
       return "awaiting escrow";
     }
-    check26(s.messages.length === 4 && s.arc.claimer === s.approved.destination && word6(s.lock) && expired(s.arc.deadline) && Number.isSafeInteger(s.arc.start) && s.arc.start > 0 && s.arc.deadline > s.arc.start);
+    check27(s.messages.length === 4 && s.arc.claimer === s.approved.destination && word6(s.lock) && expired(s.arc.deadline) && Number.isSafeInteger(s.arc.start) && s.arc.start > 0 && s.arc.deadline > s.arc.start);
     return "lock evidence";
   }
   async function requireLocal(raw, s) {
@@ -34894,32 +35030,32 @@ zoo`.split("\n"));
         }
       };
     });
-    check26(row2?.revision === s.revision && !row2.imported);
+    check27(row2?.revision === s.revision && !row2.imported);
   }
   async function account4(raw, s) {
     const a = s.approved, d = s.settlementAccount;
-    check26(!s.historyOnly && !s.ownerPending && s.verifiedOffer === true && a.kind === 7 && a.network === "main" && a.offer === s.offer && a.depth === 6 && a.unit === 2 && (d.chain === 1 || d.chain === 5042) && Number.isInteger(d.index) && d.index >= 0 && d.index < 2147483648 && address5(d.address) && address5(d.external) && d.address !== d.external && a.destination === d.address && await settlementAddress(raw, d.chain, d.index) === d.address);
+    check27(!s.historyOnly && !s.ownerPending && s.verifiedOffer === true && a.kind === 7 && a.network === "main" && a.offer === s.offer && a.depth === 6 && a.unit === 2 && (d.chain === 1 || d.chain === 5042) && Number.isInteger(d.index) && d.index >= 0 && d.index < 2147483648 && address5(d.address) && address5(d.external) && d.address !== d.external && a.destination === d.address && await settlementAddress(raw, d.chain, d.index) === d.address);
     const asset = d.chain === 1 ? "ETH" : "USDC", paying = a.pay === asset;
-    check26(["BTC", "XBT", "LTC"].includes(paying ? a.get : a.pay) && (paying || a.get === asset));
+    check27(["BTC", "XBT", "LTC"].includes(paying ? a.get : a.pay) && (paying || a.get === asset));
     for (const id5 of await operatorOffers(raw)) {
       if (id5 === s.offer) continue;
       const other = (await operatorSession(raw, id5)).settlementAccount;
-      check26(!other || other.chain !== d.chain || other.index !== d.index && other.address !== d.address);
+      check27(!other || other.chain !== d.chain || other.index !== d.index && other.address !== d.address);
     }
     const fee4 = feePreview(asset, paying ? a.send : a.receive);
-    check26(d.external !== fee4.address.toLowerCase() && ![escrow, stable].includes(d.external));
+    check27(d.external !== fee4.address.toLowerCase() && ![escrow, stable].includes(d.external));
     return { a, d, asset, paying, fee: fee4 };
   }
   async function cancelSettlementDraft(raw, s, live2) {
     try {
       s = structuredClone(s);
       return await lock2(async () => {
-        check26(live2() === true);
+        check27(live2() === true);
         s = await current4(raw, s);
-        check26(!s.transferPending && !s.transferHistory);
+        check27(!s.transferPending && !s.transferHistory);
         const { paying } = await account4(raw, s);
         await requireLocal(raw, s);
-        check26(s.stage === cancellationSource(s, paying) && live2() === true);
+        check27(s.stage === cancellationSource(s, paying) && live2() === true);
         s.stage = "draft cancelled";
         s.receipt = "No lock submitted from this wallet";
         delete s.outbox;
@@ -34932,42 +35068,42 @@ zoo`.split("\n"));
     }
   }
   async function policy(raw, s, action) {
-    check26(action === "fee" || action === "withdraw");
+    check27(action === "fee" || action === "withdraw");
     let witness3;
     const { a, d, asset, paying, fee: fee4 } = await account4(raw, s);
     const paid = s.transferHistory?.fee, completed = paying && s.stage === a.get + " received";
     if (s.stage === "draft cancelled") {
-      check26(action === "withdraw");
+      check27(action === "withdraw");
       cancellationSource(s, paying);
       await requireLocal(raw, s);
     } else {
-      check26(s.route === "nostr-peer" && s.arc.chain === d.chain && word6(s.lock) && (paying ? s.arc.owner : s.arc.claimer) === d.address);
+      check27(s.route === "nostr-peer" && s.arc.chain === d.chain && word6(s.lock) && (paying ? s.arc.owner : s.arc.claimer) === d.address);
       if (completed) {
-        check26(!s.pendingTx && !s.disclosed && s.ownerPayout?.status === "confirmed" && s.ownerSettlement?.outcome === "claimed" && s.ownerSettlement.lock === s.lock && s.ownerSettlement.chain === d.chain && word6(s.ownerSettlement.settlement) && s.ownerHistory.lock.hash === s.lock && String(s.arc.atoms) === a.send);
+        check27(!s.pendingTx && !s.disclosed && s.ownerPayout?.status === "confirmed" && s.ownerSettlement?.outcome === "claimed" && s.ownerSettlement.lock === s.lock && s.ownerSettlement.chain === d.chain && word6(s.ownerSettlement.settlement) && s.ownerHistory.lock.hash === s.lock && String(s.arc.atoms) === a.send);
         const release = s.ownerHistory.release;
         if (release && (Object.hasOwn(release, "sameBlockClaim") || release.block === s.ownerSettlement.transfer?.block)) {
           const { orderedPayoutWitness: orderedPayoutWitness2 } = await Promise.resolve().then(() => (init_operator_owner_payout(), operator_owner_payout_exports));
           witness3 = await orderedPayoutWitness2(raw, s);
         }
       } else if (paying) {
-        check26(!s.pendingTx && s.stage === "owner refunded" && word6(s.settlement) && s.ownerHistory.refund.hash === s.settlement && s.ownerHistory.refund.owner === d.address);
+        check27(!s.pendingTx && s.stage === "owner refunded" && word6(s.settlement) && s.ownerHistory.refund.hash === s.settlement && s.ownerHistory.refund.owner === d.address);
       } else {
-        check26(s.stage === asset + " received" && word6(s.settlement) && !s.pendingTx || s.stage === "recovered" && (!s.pendingTx || s.pendingTx.plan?.kind === "recovery" && (s.pendingTx.plan.coin === void 0 || s.pendingTx.plan.coin === a.pay)));
+        check27(s.stage === asset + " received" && word6(s.settlement) && !s.pendingTx || s.stage === "recovered" && (!s.pendingTx || s.pendingTx.plan?.kind === "recovery" && (s.pendingTx.plan.coin === void 0 || s.pendingTx.plan.coin === a.pay)));
       }
     }
     const value2 = fee4.amount * 10000000000n;
     const destination3 = action === "fee" ? fee4.address.toLowerCase() : d.external;
-    check26(address5(destination3) && ![d.address, escrow, stable].includes(destination3));
-    if (action === "fee") check26(completed && !paid);
-    else if (completed) check26(word6(paid?.hash) && paid.amount === String(value2) && paid.destination === fee4.address.toLowerCase() && paid.chain === d.chain);
+    check27(address5(destination3) && ![d.address, escrow, stable].includes(destination3));
+    if (action === "fee") check27(completed && !paid);
+    else if (completed) check27(word6(paid?.hash) && paid.amount === String(value2) && paid.destination === fee4.address.toLowerCase() && paid.chain === d.chain);
     return { asset, chain: d.chain, address: d.address, index: d.index, destination: destination3, fee: value2, witness: witness3 };
   }
   async function accounts(read2, p, block) {
     for (const addr of [p.address, p.destination]) {
-      check26(await read2("eth_getCode", addr, block) === "0x");
+      check27(await read2("eth_getCode", addr, block) === "0x");
       if (p.chain === 5042) {
         const data = "0xfe575a87" + addr.slice(2).padStart(64, "0");
-        check26(await read2("eth_call", { to: stable, data }, block) === "0x" + "0".repeat(64));
+        check27(await read2("eth_call", { to: stable, data }, block) === "0x" + "0".repeat(64));
       }
     }
   }
@@ -34978,16 +35114,16 @@ zoo`.split("\n"));
       const read2 = readers[index], at = head.number;
       if (prior) {
         const anchor3 = await req("eth_getBlockByNumber", toQuantity(prior.height), false);
-        check26(anchor3.number === toQuantity(prior.height) && anchor3.hash === prior.block);
+        check27(anchor3.number === toQuantity(prior.height) && anchor3.hash === prior.block);
       }
       await accounts(read2, p, at);
       const balance = units2(await req("eth_getBalance", p.address, at));
       const nonce = number4(await req("eth_getTransactionCount", p.address, at));
-      check26(nonce < Number.MAX_SAFE_INTEGER && units2(head.gasLimit) >= 21000n && units2(head.baseFeePerGas) <= BigInt(p.fees.maxFeePerGas));
-      for (const addr of [p.address, p.destination]) check26(await read2("eth_getCode", addr, "latest") === "0x");
+      check27(nonce < Number.MAX_SAFE_INTEGER && units2(head.gasLimit) >= 21000n && units2(head.baseFeePerGas) <= BigInt(p.fees.maxFeePerGas));
+      for (const addr of [p.address, p.destination]) check27(await read2("eth_getCode", addr, "latest") === "0x");
       for (const tag2 of ["latest", "pending"])
-        check26(number4(await read2("eth_getTransactionCount", p.address, tag2)) === nonce);
-      check26(units2(await read2("eth_getBalance", p.address, "pending")) === balance);
+        check27(number4(await read2("eth_getTransactionCount", p.address, tag2)) === nonce);
+      check27(units2(await read2("eth_getBalance", p.address, "pending")) === balance);
       return { balance: String(balance), nonce };
     });
     return { ...result, height, block: hash8 };
@@ -35009,12 +35145,12 @@ zoo`.split("\n"));
   }
   function verify3(p, wire) {
     const tx = Transaction.from(wire);
-    check26(tx.isSigned() && tx.serialized === wire && tx.hash === keccak256(wire) && tx.unsignedSerialized === unsigned2(p).unsignedSerialized && tx.from?.toLowerCase() === p.address);
+    check27(tx.isSigned() && tx.serialized === wire && tx.hash === keccak256(wire) && tx.unsignedSerialized === unsigned2(p).unsignedSerialized && tx.from?.toLowerCase() === p.address);
     return tx.hash;
   }
   function pending(s, p) {
     const x = s.transferPending;
-    check26(x.action === p.action && x.hash === verify3(p, x.signed) && x.hash === p.hash);
+    check27(x.action === p.action && x.hash === verify3(p, x.signed) && x.hash === p.hash);
     return x;
   }
   async function build(raw, s, action, io2, prior) {
@@ -35024,14 +35160,14 @@ zoo`.split("\n"));
     const view2 = await snapshot4(p, io2.readers, prior ?? x?.review, witness3);
     const balance = BigInt(view2.balance), nonce = view2.nonce;
     const lastWithdrawal = s.transferHistory?.withdraw;
-    if (lastWithdrawal) check26(action === "withdraw" && Number.isSafeInteger(lastWithdrawal.nonce) && lastWithdrawal.nonce + 1 === nonce && lastWithdrawal.chain === p.chain && lastWithdrawal.destination === p.destination && word6(lastWithdrawal.hash));
-    else if (s.stage === "draft cancelled") check26(nonce === 0);
+    if (lastWithdrawal) check27(action === "withdraw" && Number.isSafeInteger(lastWithdrawal.nonce) && lastWithdrawal.nonce + 1 === nonce && lastWithdrawal.chain === p.chain && lastWithdrawal.destination === p.destination && word6(lastWithdrawal.hash));
+    else if (s.stage === "draft cancelled") check27(nonce === 0);
     if (action === "fee") {
       const last = s.ownerHistory.release ?? s.ownerHistory.lock;
-      check26(last.owner === p.address && last.chain === p.chain && last.accountNonce === nonce && last.nonce + 1 === nonce && last.hash === (s.ready ?? s.lock));
+      check27(last.owner === p.address && last.chain === p.chain && last.accountNonce === nonce && last.nonce + 1 === nonce && last.hash === (s.ready ?? s.lock));
     }
     const amount6 = action === "fee" ? fee4 : x ? BigInt(x.review.amount) : balance - cost;
-    check26(amount6 > 0n && amount6 + cost <= balance);
+    check27(amount6 > 0n && amount6 + cost <= balance);
     Object.assign(p, view2, { amount: String(amount6), retry: !!x, expires: prior?.expires ?? Date.now() + 6e4 });
     validateSettlementFunds(
       { address: p.address, action, unsigned: unsigned2(p).unsignedSerialized, expires: p.expires },
@@ -35042,16 +35178,16 @@ zoo`.split("\n"));
       pending(s, p);
     }
     if (prior) {
-      check26(view2.height >= prior.height && same6({ ...p, height: prior.height, block: prior.block }, prior));
+      check27(view2.height >= prior.height && same6({ ...p, height: prior.height, block: prior.block }, prior));
     }
     await current4(raw, s);
-    check26(io2.live() === true && Date.now() < p.expires);
+    check27(io2.live() === true && Date.now() < p.expires);
     return p;
   }
   async function planTransfer(raw, s, action, io2) {
     try {
       const input = { live: io2.live, readers: [...io2.readers], fees: structuredClone(io2.fees) };
-      check26(input.live() === true);
+      check27(input.live() === true);
       s = await current4(raw, structuredClone(s));
       const p = await build(raw, s, action, input);
       for (const [id5, r] of reviews3) if (Date.now() >= r.expires) reviews3.delete(id5);
@@ -35067,8 +35203,8 @@ zoo`.split("\n"));
       s = structuredClone(s);
       const p = structuredClone(review3), auth = reviews3.get(s.offer);
       const { live: live2, sign: sign4, deliverSigned } = io2, input = { live: live2, readers: [...io2.readers], fees: structuredClone(io2.fees) };
-      const valid = () => check26(live2() === true && Date.now() < p.expires && reviews3.get(s.offer) === auth);
-      check26(auth && auth.review === digest6(p) && auth.session === digest6(s) && typeof deliverSigned === "function");
+      const valid = () => check27(live2() === true && Date.now() < p.expires && reviews3.get(s.offer) === auth);
+      check27(auth && auth.review === digest6(p) && auth.session === digest6(s) && typeof deliverSigned === "function");
       return await lock2(async () => {
         valid();
         s = await current4(raw, s);
@@ -35080,9 +35216,9 @@ zoo`.split("\n"));
           const tx = unsigned2(p);
           const sig = await sign4({ address: p.address, action: p.action, unsigned: tx.unsignedSerialized, expires: p.expires });
           valid();
-          check26(typeof sig === "string" && /^0x[0-9a-f]{128}1[bc]$/.test(sig));
+          check27(typeof sig === "string" && /^0x[0-9a-f]{128}1[bc]$/.test(sig));
           tx.signature = sig;
-          check26(tx.signature.serialized === sig);
+          check27(tx.signature.serialized === sig);
           signed2 = tx.serialized;
         }
         const hash8 = verify3(p, signed2);
@@ -35094,7 +35230,7 @@ zoo`.split("\n"));
         await current4(raw, s);
         valid();
         reviews3.delete(s.offer);
-        check26(await deliverSigned(signed2) === hash8);
+        check27(await deliverSigned(signed2) === hash8);
         return hash8;
       });
     } catch {
@@ -35106,25 +35242,25 @@ zoo`.split("\n"));
       const { live: live2 } = io2, readers = [...io2.readers];
       s = structuredClone(s);
       return await lock2(async () => {
-        check26(live2() === true);
+        check27(live2() === true);
         s = await current4(raw, s);
         const { action, hash: hash8, review: p } = s.transferPending;
         const { fee: fee4, witness: witness3, ...base2 } = await policy(raw, s, action);
-        check26(p.offer === s.offer && p.action === action && p.revision + 1 === s.revision && Object.keys(base2).every((k) => p[k] === base2[k]) && String(gasCost(p.chain, p.fees)) === p.gasCost && (action !== "fee" || p.amount === String(fee4)));
+        check27(p.offer === s.offer && p.action === action && p.revision + 1 === s.revision && Object.keys(base2).every((k) => p[k] === base2[k]) && String(gasCost(p.chain, p.fees)) === p.gasCost && (action !== "fee" || p.amount === String(fee4)));
         pending(s, { ...p, hash: hash8 });
         const { result } = await finalizedSnapshot(p.chain, readers, async (provider, { index, head }) => {
           if (witness3) await witness3(provider, head);
           const req = (method, ...params) => provider.request({ method, params });
           const r = await req("eth_getTransactionReceipt", hash8);
-          check26(r.status === "0x1" && r.from?.toLowerCase() === p.address && r.to?.toLowerCase() === p.destination && number4(r.blockNumber) > p.height && units2(r.gasUsed) === 21000n);
+          check27(r.status === "0x1" && r.from?.toLowerCase() === p.address && r.to?.toLowerCase() === p.destination && number4(r.blockNumber) > p.height && units2(r.gasUsed) === 21000n);
           const block = await req("eth_getBlockByNumber", r.blockNumber, false);
-          check26(block.number === r.blockNumber && block.hash === r.blockHash && number4(block.timestamp) <= number4(head.timestamp));
+          check27(block.number === r.blockNumber && block.hash === r.blockHash && number4(block.timestamp) <= number4(head.timestamp));
           await accounts(readers[index], p, r.blockNumber);
           const tx = await req("eth_getTransactionByBlockHashAndIndex", r.blockHash, r.transactionIndex);
-          check26(tx.hash === hash8 && tx.blockHash === block.hash && tx.blockNumber === block.number && tx.transactionIndex === r.transactionIndex && tx.from?.toLowerCase() === p.address && tx.to?.toLowerCase() === p.destination && tx.type === "0x2" && tx.nonce === toQuantity(p.nonce) && tx.value === toQuantity(p.amount) && tx.input === "0x" && tx.gas === toQuantity(p.fees.gasLimit) && (tx.accessList == null || Array.isArray(tx.accessList) && !tx.accessList.length) && tx.authorizationList == null && tx.blobVersionedHashes == null && tx.maxFeePerBlobGas == null && tx.maxFeePerGas === toQuantity(p.fees.maxFeePerGas) && tx.maxPriorityFeePerGas === toQuantity(p.fees.maxPriorityFeePerGas) && (tx.chainId == null || tx.chainId === toQuantity(p.chain)));
-          const max = BigInt(p.fees.maxFeePerGas), baseFee = units2(block.baseFeePerGas);
+          check27(tx.hash === hash8 && tx.blockHash === block.hash && tx.blockNumber === block.number && tx.transactionIndex === r.transactionIndex && tx.from?.toLowerCase() === p.address && tx.to?.toLowerCase() === p.destination && tx.type === "0x2" && tx.nonce === toQuantity(p.nonce) && tx.value === toQuantity(p.amount) && tx.input === "0x" && tx.gas === toQuantity(p.fees.gasLimit) && (tx.accessList == null || Array.isArray(tx.accessList) && !tx.accessList.length) && tx.authorizationList == null && tx.blobVersionedHashes == null && tx.maxFeePerBlobGas == null && tx.maxFeePerGas === toQuantity(p.fees.maxFeePerGas) && tx.maxPriorityFeePerGas === toQuantity(p.fees.maxPriorityFeePerGas) && (tx.chainId == null || tx.chainId === toQuantity(p.chain)));
+          const max2 = BigInt(p.fees.maxFeePerGas), baseFee = units2(block.baseFeePerGas);
           const offered = baseFee + BigInt(p.fees.maxPriorityFeePerGas);
-          check26(baseFee <= max && units2(r.effectiveGasPrice) === (offered < max ? offered : max) && number4(await req("eth_getTransactionCount", p.address, head.number)) === p.nonce + 1);
+          check27(baseFee <= max2 && units2(r.effectiveGasPrice) === (offered < max2 ? offered : max2) && number4(await req("eth_getTransactionCount", p.address, head.number)) === p.nonce + 1);
           return {
             hash: hash8,
             action,
@@ -35140,7 +35276,7 @@ zoo`.split("\n"));
           };
         });
         await current4(raw, s);
-        check26(live2() === true);
+        check27(live2() === true);
         (s.transferHistory ??= {})[action] = result;
         delete s.transferPending;
         await operatorSession(raw, s.offer, s);
@@ -35150,7 +35286,7 @@ zoo`.split("\n"));
       throw Error("Transfer confirmation unavailable");
     }
   }
-  var check26, word6, address5, same6, digest6, stable, reviews3, lock2;
+  var check27, word6, address5, same6, digest6, stable, reviews3, lock2;
   var init_operator_evm_transfer = __esm({
     "operator-evm-transfer.mjs"() {
       init_lock_policy();
@@ -35160,7 +35296,7 @@ zoo`.split("\n"));
       init_recovery();
       init_operator_evm_account();
       init_operator_fees();
-      check26 = (ok) => {
+      check27 = (ok) => {
         if (!ok) throw Error("Unverified transfer");
       };
       word6 = (x) => typeof x === "string" && /^0x[0-9a-f]{64}$/.test(x) && BigInt(x) > 0n;
@@ -35170,7 +35306,7 @@ zoo`.split("\n"));
       stable = "0x3600000000000000000000000000000000000000";
       reviews3 = /* @__PURE__ */ new Map();
       lock2 = (fn2) => navigator.locks.request("paperclip-evm-owner-v1", { ifAvailable: true }, (held2) => {
-        check26(held2);
+        check27(held2);
         return fn2();
       });
     }
@@ -35190,38 +35326,25 @@ zoo`.split("\n"));
   });
   async function account5(raw, s) {
     const d = s.settlementAccount;
-    check27(privateEvm && canApprove(s) && d.address === await settlementAddress(raw, d.chain, d.index));
+    check28(privateEvm && canApprove(s) && d.address === await settlementAddress(raw, d.chain, d.index));
     return d;
   }
-  async function feesFor(chain2, readers) {
-    const [a, b2] = (await Promise.all(readers.map((r) => r("eth_gasPrice")))).map(units3);
-    const price = a > b2 ? a : b2, gas2 = chain2 === 1 ? 145000n : 180000n;
-    check27(a > 0n && b2 > 0n && a <= 4n * b2 && b2 <= 4n * a);
-    const cap2 = price * 2n, tip = price / 10n + 1n;
-    check27(cap2 <= (chain2 === 1 ? 5000000000n : 1000000000000n));
-    return {
-      gasLimit: String(gas2),
-      maxFeePerGas: String(cap2),
-      maxPriorityFeePerGas: String(tip),
-      maxTotalFee: String(gas2 * cap2)
-    };
-  }
-  function fitPayerGas(fees2, budget2) {
+  function fitPayerGas(fees2, budget2, minimum) {
     const cap2 = BigInt(fees2.maxFeePerGas), units4 = BigInt(fees2.gasLimit);
     if (budget2 >= cap2) return fees2;
-    check27(budget2 >= cap2 / 2n + BigInt(fees2.maxPriorityFeePerGas));
+    check28(budget2 >= (minimum ?? cap2 / 2n + BigInt(fees2.maxPriorityFeePerGas)));
     return { ...fees2, maxFeePerGas: String(budget2), maxTotalFee: String(budget2 * units4) };
   }
   async function fundingQuote(raw, s, approvedTotal) {
     const { address: address7, chain: chain2, external } = await account5(raw, s);
     const readers = readersFor(chain2), paying = ["ETH", "USDC"].includes(s.approved.pay);
-    const [fees2, balance, checks] = await Promise.all([
-      feesFor(chain2, readers),
+    const [market, balance, checks] = await Promise.all([
+      gasMarket(chain2, readers),
       finalizedSnapshot(chain2, readers, async (p, { head }) => {
         const call2 = (method, ...params) => p.request({ method, params });
         if (chain2 === 5042) for (const target of [address7, external]) {
           const data = "0xfe575a87" + target.slice(2).padStart(64, "0");
-          check27(await call2("eth_call", { to: "0x3600000000000000000000000000000000000000", data }, head.number) === "0x" + "0".repeat(64));
+          check28(await call2("eth_call", { to: "0x3600000000000000000000000000000000000000", data }, head.number) === "0x" + "0".repeat(64));
         }
         return call2("eth_getBalance", address7, head.number);
       }),
@@ -35235,7 +35358,7 @@ zoo`.split("\n"));
     ]);
     let available3 = units3(balance.result), unsettled = false;
     for (const [code2, current7, pending2, value2, destinationCode] of checks) {
-      check27(code2 === "0x" && destinationCode === "0x" && current7 === pending2 && current7 === checks[0][1]);
+      check28(code2 === "0x" && destinationCode === "0x" && current7 === pending2 && current7 === checks[0][1]);
       if (units3(value2) !== units3(balance.result)) unsettled = true;
       if (units3(value2) < available3) available3 = units3(value2);
     }
@@ -35244,22 +35367,43 @@ zoo`.split("\n"));
     const requested = !paying && s.approved.gasRequest !== void 0;
     if (requested) {
       const bid = decode(s.messages[1].payload, 17, "ibiiibbbbi");
-      check27(["BTC", "XBT", "LTC"].includes(s.approved.pay) && s.approved.gasRequest === claimGasRequest(s.approved.get) && String(bid[10]) === s.approved.gasRequest && new TextDecoder().decode(bid[6]) === address7);
+      check28(["BTC", "XBT", "LTC"].includes(s.approved.pay) && s.approved.gasRequest === claimGasRequest(s.approved.get) && String(bid[10]) === s.approved.gasRequest && new TextDecoder().decode(bid[6]) === address7);
     }
-    let gas2 = paying ? BigInt(fees2.maxTotalFee) * 3n + BigInt(fees2.maxFeePerGas) * 42000n : requested ? 0n : BigInt(fees2.maxTotalFee);
     const budget2 = approvedTotal !== void 0 && approvedTotal < available3 ? approvedTotal : available3;
-    const reserve = budget2 - principal - fee4;
-    if (paying && reserve > 0n && reserve < gas2) {
-      const units4 = 3n * BigInt(fees2.gasLimit) + 42000n;
-      const perGas = reserve / units4;
-      if (perGas >= BigInt(fees2.maxFeePerGas) / 2n + BigInt(fees2.maxPriorityFeePerGas))
-        gas2 = units4 * perGas;
+    const { rate, gas: held2 } = payerFunding(market, budget2 - principal - fee4);
+    const preview2 = feeEstimate(chain2, market.price);
+    const drip = claimFunding(chain2, market.base, market.tip);
+    let assistance = 0n;
+    if (requested) {
+      const limit2 = BigInt(s.approved.gasRequest), minimum = market.minimum * market.gas;
+      if (available3 < drip) assistance = drip - available3 < limit2 ? drip - available3 : limit2;
+      check28(minimum <= limit2 && minimum <= available3 + assistance);
     }
+    const gas2 = paying ? held2 : requested ? 0n : fundingHold(market, false);
     const required = principal + fee4 + gas2;
-    return { address: address7, chain: chain2, principal, fee: fee4, gas: gas2, required, available: available3, unsettled, shortfall: available3 < required ? required - available3 : 0n };
+    return {
+      address: address7,
+      chain: chain2,
+      principal,
+      fee: fee4,
+      gas: gas2,
+      required,
+      available: available3,
+      unsettled,
+      shortfall: available3 < required ? required - available3 : 0n,
+      preview: preview2,
+      market,
+      gasPrice: market.price,
+      rate,
+      claimFunding: drip,
+      assistance
+    };
   }
   async function checkSettlementFunds(raw, s) {
-    check27(!s.transferPending && !(await fundingQuote(raw, s)).shortfall);
+    check28(!s.transferPending);
+    const quote2 = await fundingQuote(raw, s);
+    check28(!quote2.shortfall);
+    return quote2;
   }
   async function verifyCredit(raw, s, hash8) {
     await account5(raw, s);
@@ -35267,23 +35411,25 @@ zoo`.split("\n"));
   }
   async function row(raw, offer, revision) {
     const s = await operatorSession(raw, offer);
-    check27(s?.revision === revision);
+    check28(s?.revision === revision);
     await account5(raw, s);
     return s;
   }
   async function capabilities(raw, s, live2, quote2 = false) {
     const { chain: chain2, address: address7 } = await account5(raw, s), readers = readersFor(chain2);
-    const fees2 = quote2 ? await feesFor(chain2, readers) : void 0;
-    check27(live2());
+    const market = quote2 ? await gasMarket(chain2, readers) : void 0;
+    const fees2 = market ? gasFees(market) : void 0;
+    check28(live2());
     return {
       live: live2,
       readers,
       native,
       fees: fees2,
+      market,
       sign: (request) => signSettlement(raw, s, request, live2),
       async commit({ offer, revision, hash: hash8, disclosed }) {
         const state = await row(raw, offer, revision);
-        check27(live2() && offer === s.offer && s.revision === revision && !state.disclosed && hash8 === disclosed.hash);
+        check28(live2() && offer === s.offer && s.revision === revision && !state.disclosed && hash8 === disclosed.hash);
         state.disclosed = disclosed;
         state.receipt = "Claim submission uncertain";
         await operatorSession(raw, offer, state);
@@ -35291,7 +35437,7 @@ zoo`.split("\n"));
       },
       async deliverSigned(signed2) {
         const tx = Transaction.from(signed2);
-        check27(live2() && tx.isSigned() && tx.type === 2 && tx.from.toLowerCase() === address7 && tx.chainId === BigInt(chain2) && tx.serialized === signed2);
+        check28(live2() && tx.isSigned() && tx.type === 2 && tx.from.toLowerCase() === address7 && tx.chainId === BigInt(chain2) && tx.serialized === signed2);
         const result = await native({
           type: "evm-submit",
           chain: chain2,
@@ -35299,7 +35445,7 @@ zoo`.split("\n"));
           hash: tx.hash,
           approval: hex2(sha256(unhex(signed2.slice(2))))
         });
-        check27(result?.hash === tx.hash);
+        check28(result?.hash === tx.hash);
         return tx.hash;
       }
     };
@@ -35317,44 +35463,65 @@ zoo`.split("\n"));
   }
   async function planAction(raw, r, live2, action, xbtTxid, backup2, payerGasLimit) {
     const s = await row(raw, r.offer, r.revision);
-    check27(s.route === "nostr-peer" || action === "withdraw" && s.stage === "draft cancelled");
+    check28(s.route === "nostr-peer" || action === "withdraw" && s.stage === "draft cancelled");
     if (action === "lock") await verifyEscrowBackup(raw, backup2, s);
-    const io2 = await capabilities(raw, s, live2, !["notice", "payout"].includes(action));
+    const replay = s.transferPending && ["withdraw", "fee"].includes(action);
+    const io2 = await capabilities(raw, s, live2, !replay && !["notice", "payout", "lock"].includes(action));
+    if (action === "lock") {
+      const q = await checkSettlementFunds(raw, s);
+      io2.market = q.market;
+      io2.fees = gasFees(q.market, q.rate);
+      check28(live2());
+    }
     if (payerGasLimit !== void 0 && io2.fees && ["ETH", "USDC"].includes(s.approved.pay) && !s.transferPending)
-      io2.fees = fitPayerGas(io2.fees, BigInt(payerGasLimit) / BigInt(io2.fees.gasLimit));
+      io2.fees = fitPayerGas(io2.fees, BigInt(payerGasLimit) / BigInt(io2.fees.gasLimit), io2.market.minimum);
     if (action === "notice") return noticePayer(raw, s, io2);
     if (action === "payout") return planOwnerPayout(raw, s, io2);
     if (action === "withdraw" || action === "fee") {
-      io2.fees.gasLimit = "21000";
-      io2.fees.maxTotalFee = String(21000n * BigInt(io2.fees.maxFeePerGas));
+      if (!replay) {
+        io2.fees.gasLimit = "21000";
+        io2.fees.maxTotalFee = String(21000n * BigInt(io2.fees.maxFeePerGas));
+      }
       return planTransfer(raw, s, action, io2);
     }
     if (action === "claim") {
+      if (s.approved.gasRequest !== void 0)
+        io2.fees = gasFees(io2.market, BigInt(s.approved.gasRequest) / io2.market.gas);
       const { maxFeePerGas, maxPriorityFeePerGas, maxTotalFee: limit2 } = io2.fees;
-      return planReceiverClaim(raw, s, { maxFeePerGas, maxPriorityFeePerGas, limit: limit2 }, io2);
+      const plan2 = await planReceiverClaim(raw, s, { maxFeePerGas, maxPriorityFeePerGas, limit: limit2 }, io2);
+      checkReviewedGas(io2.market, plan2);
+      return plan2;
     }
     if (action === "release") xbtTxid = await findPayerOutput(s, io2, xbtTxid);
-    if (action === "lock") await checkSettlementFunds(raw, s);
     return reviewPayer(raw, s, action, io2, xbtTxid);
   }
   async function executeAction(raw, r, live2, action, review3) {
     const revision = action === "notice" ? review3.revision : r.revision;
     const s = await row(raw, r.offer, revision);
-    check27(s.route === "nostr-peer" || action === "withdraw" && s.stage === "draft cancelled");
+    check28(s.route === "nostr-peer" || action === "withdraw" && s.stage === "draft cancelled");
     const io2 = await capabilities(raw, s, live2);
     if (action === "notice") return relayPayer(raw, s, io2, review3.eventId);
     if (action === "payout") {
       return review3.action === "sign" ? signOwnerPayout(raw, s, review3, io2) : broadcastOwnerPayout(raw, s, review3, io2);
     }
+    if (!s.transferPending && !s.ownerPending) {
+      if (action === "lock") {
+        const q = await checkSettlementFunds(raw, s);
+        checkReviewedGas(q.market, review3.fees);
+        const price = BigInt(review3.fees.maxFeePerGas);
+        check28(q.available >= q.principal + q.fee + (2n * q.market.gas + 42000n) * price + fundingHold(q.market, true, price));
+      } else checkReviewedGas(await gasMarket(s.settlementAccount.chain, io2.readers), action === "claim" ? review3 : review3.fees);
+      check28(live2());
+    }
     if (action === "withdraw" || action === "fee") {
-      check27(action === review3.action);
+      check28(action === review3.action);
       return sendTransfer(raw, s, review3, { ...io2, fees: review3.fees });
     }
     if (action === "claim") return handoffReceiverClaim(raw, s, review3, io2);
-    check27(action === review3.plan.action);
+    check28(action === review3.plan.action);
     return sendPayer(raw, s, review3, io2);
   }
-  var check27, native, readersFor, units3;
+  var check28, native, readersFor, units3;
   var init_operator_evm = __esm({
     "operator-evm.mjs"() {
       init_ethers();
@@ -35365,18 +35532,19 @@ zoo`.split("\n"));
       init_operator_peer();
       init_peer();
       init_operator_fees();
+      init_operator_evm_gas();
       init_operator_evm_account();
       init_operator_receiver();
       init_operator_evm_flow();
       init_operator_owner_payout();
       init_operator_evm_transfer();
-      check27 = (ok) => {
+      check28 = (ok) => {
         if (!ok) throw Error("Settlement check failed");
       };
       native = (msg) => globalThis.paperclip.dispatch(msg);
       readersFor = (chain2) => [reader2(0, chain2), reader2(1, chain2)];
       units3 = (q) => {
-        check27(typeof q === "string" && /^0x(?:0|[1-9a-f][0-9a-f]{0,63})$/.test(q));
+        check28(typeof q === "string" && /^0x(?:0|[1-9a-f][0-9a-f]{0,63})$/.test(q));
         return BigInt(q);
       };
     }
@@ -35402,25 +35570,25 @@ zoo`.split("\n"));
   async function endpoint2(coin) {
     const { servers = {} } = await chrome.storage.local.get("servers");
     const value2 = servers[coin] || defaults[coin];
-    check28(value2 && value2 !== "rpc");
+    check29(value2 && value2 !== "rpc");
     return value2;
   }
   async function wallet(coin, op, fields2, server) {
     const reply = await native2({ type: "wallet", coin, op, endpoint: server || await endpoint2(coin), ...fields2 });
-    check28(reply && !reply.error);
+    check29(reply && !reply.error);
     return reply;
   }
   function receiverChain(a) {
-    check28(a.kind === 7 && isUtxoChain(a.pay) && a.depth === 6 && BigInt(a.send) >= utxoMinimum(a.pay) && (a.get === "ETH" || a.get === "USDC"));
+    check29(a.kind === 7 && isUtxoChain(a.pay) && a.depth === 6 && BigInt(a.send) >= utxoMinimum(a.pay) && (a.get === "ETH" || a.get === "USDC"));
     return a.get === "ETH" ? 1 : 5042;
   }
   async function terms6(s) {
     const a = s.approved;
-    check28(a.network === "main" && isUtxoChain(a.pay) && a.pay !== a.get && a.offer === s.offer && a.depth === 6);
+    check29(a.network === "main" && isUtxoChain(a.pay) && a.pay !== a.get && a.offer === s.offer && a.depth === 6);
     if (isUtxoChain(a.get)) return inspectOperator(a, s.messages);
-    check28(s.arc.chain === receiverChain(a) && s.arc.claimer === a.destination && s.arc.atoms === Number(a.receive));
+    check29(s.arc.chain === receiverChain(a) && s.arc.claimer === a.destination && s.arc.atoms === Number(a.receive));
     const funding4 = s.stage === "funding signed" ? s.pendingTx : s.funding;
-    if (funding4?.plan) check28(funding4.plan.coin === a.pay);
+    if (funding4?.plan) check29(funding4.plan.coin === a.pay);
     const joint2 = unhex(s.joint, 33);
     return { b: a.pay, joint: joint2, second: { amount: BigInt(a.send), script: scriptFor(joint2) } };
   }
@@ -35429,15 +35597,15 @@ zoo`.split("\n"));
     const n2 = await native2(p).catch(() => null);
     if (!n2?.[t2.b]) throw new MissingOutput(t2.b + " funding output unavailable");
     const proof = checkUtxoDeposit(t2.b, p, t2.second.script, n2);
-    check28(proof.amount === t2.second.amount && n2[t2.b].raw === s.funding.raw);
+    check29(proof.amount === t2.second.amount && n2[t2.b].raw === s.funding.raw);
     return n2;
   }
   async function fundingHistory(funding4, t2) {
     const { rows } = await wallet(t2.b, "swap-history", { script: t2.second.script });
     const height = rows.find((row2) => row2.txid === funding4.txid)?.height;
-    check28(Number.isSafeInteger(height) && height > 0);
+    check29(Number.isSafeInteger(height) && height > 0);
     const snap = await native2({ type: t2.b.toLowerCase() + "-spend", txid: funding4.txid, index: 0, height }), n2 = snap[t2.b];
-    check28(Number.isSafeInteger(snap.observed) && snap.observed <= Date.now() + 5e3 && Date.now() - snap.observed < 6e4 && n2.raw === funding4.raw && n2.txid === funding4.txid && n2.index === 0 && n2.coinbase === false && n2.script === t2.second.script && n2.amount === String(t2.second.amount) && n2.depth === n2.height - height + 1 && n2.utxo?.[0] === false && n2.utxo[1] === false);
+    check29(Number.isSafeInteger(snap.observed) && snap.observed <= Date.now() + 5e3 && Date.now() - snap.observed < 6e4 && n2.raw === funding4.raw && n2.txid === funding4.txid && n2.index === 0 && n2.coinbase === false && n2.script === t2.second.script && n2.amount === String(t2.second.amount) && n2.depth === n2.height - height + 1 && n2.utxo?.[0] === false && n2.utxo[1] === false);
     verifyDeposit(t2.b, { ...t2.second, txid: funding4.txid, vout: 0 }, {
       coin: t2.b,
       raw: n2.raw,
@@ -35458,20 +35626,20 @@ zoo`.split("\n"));
     const [input] = tx.inputs, [out] = tx.outputs;
     if (tx.inputs.length !== 1 || tx.outputs.length !== 1 || input.sequence !== 0 || input.script.length || hex2(out.script) !== await walletScript(raw, t2.b) || out.amount < 546n || out.amount >= prev.amount || prev.amount - out.amount > maxFee) return;
     const [signature2, pub4] = input.witness;
-    check28(input.witness.length === 2 && hex2(pub4) === hex2(t2.joint) && signature2.at(-1) === (t2.b === "XBT" ? 33 : 1));
+    check29(input.witness.length === 2 && hex2(pub4) === hex2(t2.joint) && signature2.at(-1) === (t2.b === "XBT" ? 33 : 1));
     const digest8 = spendDigest(t2.b, { ...tx, ...input, script: keyScript(pub4), prevAmount: prev.amount });
-    check28(secp256k1.verify(signature2.slice(0, -1), digest8, pub4, { format: "der", prehash: false, lowS: true }));
+    check29(secp256k1.verify(signature2.slice(0, -1), digest8, pub4, { format: "der", prehash: false, lowS: true }));
     return tx.id;
   }
   async function confirmedSpend(coin, prev, id5) {
     const history2 = await wallet(coin, "swap-history", { script: prev.script });
     const candidates = history2.rows.filter((r) => r.txid === id5);
-    check28(candidates.length === 1);
+    check29(candidates.length === 1);
     const [row2] = candidates;
-    check28(row2 && Number.isSafeInteger(row2.height) && row2.height > 0);
+    check29(row2 && Number.isSafeInteger(row2.height) && row2.height > 0);
     const snap = await native2({ type: coin.toLowerCase() + "-spend", txid: id5, index: 0, height: row2.height });
     const n2 = snap[coin], tx = transaction(unhex(n2.raw));
-    check28(Number.isSafeInteger(snap.observed) && snap.observed <= Date.now() + 5e3 && Date.now() - snap.observed < 6e4 && n2.txid === id5 && tx.id === id5 && n2.depth === n2.height - row2.height + 1 && n2.coinbase === false);
+    check29(Number.isSafeInteger(snap.observed) && snap.observed <= Date.now() + 5e3 && Date.now() - snap.observed < 6e4 && n2.txid === id5 && tx.id === id5 && n2.depth === n2.height - row2.height + 1 && n2.coinbase === false);
     verifySpend(coin, prev, {
       coin,
       raw: n2.raw,
@@ -35509,10 +35677,10 @@ zoo`.split("\n"));
     if (pending2?.plan.kind === kind) return "Check the existing " + t2.a + " transaction before retrying.";
     if (!pending2 && !result.remaining && s.stage === kind + " ready") return s.stage;
     if (first2) {
-      check28(!s.refundHash);
+      check29(!s.refundHash);
       s.receipt = t2.a + " lock expired. Review the agreed refund transaction.";
     } else {
-      check28(result.status === "refund-waiting" || result.status === "refund-mature");
+      check29(result.status === "refund-waiting" || result.status === "refund-mature");
       s.refundHash = t2.refund.id;
       s.receipt = result.remaining ? result.remaining + " " + result.unit + " until " + t2.a + " timeout" : t2.a + " timeout payout available";
     }
@@ -35522,7 +35690,7 @@ zoo`.split("\n"));
   async function refundShare(raw, s, t2, hash8) {
     if (s.approved.get === "USDC" || s.approved.get === "ETH") {
       const evidence3 = await checkMakerLock(raw, s.offer, hash8);
-      check28(evidence3.asset === s.approved.get && evidence3.outcome === "refunded" && hash8 === s.refundHash && evidence3.settlement === hash8 && /^0x[0-9a-f]{64}$/.test(evidence3.refundReveal));
+      check29(evidence3.asset === s.approved.get && evidence3.outcome === "refunded" && hash8 === s.refundHash && evidence3.settlement === hash8 && /^0x[0-9a-f]{64}$/.test(evidence3.refundReveal));
       return unhex(evidence3.refundReveal.slice(2), 32);
     }
     const { recoverBtcRefundShare: recoverBtcRefundShare2 } = await Promise.resolve().then(() => (init_operator_btc_refund(), operator_btc_refund_exports));
@@ -35597,7 +35765,7 @@ zoo`.split("\n"));
     if (s.stage === "awaiting escrow release" || !t2.lock && s.stage === "recoverable") {
       const e = await checkMakerLock(raw, id5, hash8 || s.refundHash);
       if (e.outcome === "claimed") {
-        check28(e.settlement);
+        check29(e.settlement);
         if (s.settlementAccount) {
           const { verifyCredit: verifyCredit2 } = await Promise.resolve().then(() => (init_operator_evm(), operator_evm_exports));
           await verifyCredit2(raw, s, e.settlement);
@@ -35607,21 +35775,21 @@ zoo`.split("\n"));
         return save2(s.approved.get + " received");
       }
       if (e.outcome === "refunded") {
-        check28(e.refundReveal && e.settlement);
+        check29(e.refundReveal && e.settlement);
         try {
           await jointOutput(s, t2);
         } catch (error) {
           return restoreRecovery(error);
         }
         if (s.stage === "recoverable") {
-          check28(e.settlement === s.refundHash);
+          check29(e.settlement === s.refundHash);
           return network + " refund verified \xC2\xB7 " + t2.b + " recovery available";
         }
         s.refundHash = e.settlement;
         s.receipt = "Finalized " + network + " refund";
         return save2("recoverable");
       }
-      check28(!hash8 && s.stage === "awaiting escrow release");
+      check29(!hash8 && s.stage === "awaiting escrow release");
       await jointOutput(s, t2);
       return t2.b + " confirmed \xC2\xB7 " + network + " stage " + e.stage + " \xC2\xB7 first deadline " + new Date(e.deadlines[0] * 1e3).toISOString();
     }
@@ -35629,7 +35797,7 @@ zoo`.split("\n"));
       if (!(error instanceof MissingOutput)) throw error;
       const { rows } = await fundingHistory(s.funding, t2);
       const recovered = await pastRecovery(raw, s, t2, rows);
-      check28(recovered);
+      check29(recovered);
       s.settlement = recovered;
       s.receipt = t2.b + " recovery confirmed";
       return save2("recovered");
@@ -35644,16 +35812,16 @@ zoo`.split("\n"));
     try {
       lock3 = await checkMakerLock(raw, id5);
     } catch {
-      check28(t2.lock);
+      check29(t2.lock);
       return btcTimeout(raw, s, t2, save2);
     }
     if (lock3.remaining <= 0) return btcTimeout(raw, s, t2, save2);
     return t2.b + " confirmed \xC2\xB7 " + t2.a + " lock unspent \xC2\xB7 " + lock3.remaining + (lock3.unit === 2 ? " seconds" : " blocks") + " remaining";
   }
   function fee(rate, vbytes) {
-    check28(Number.isSafeInteger(rate) && rate > 0);
+    check29(Number.isSafeInteger(rate) && rate > 0);
     const value2 = (BigInt(rate) * BigInt(vbytes) + 999n) / 1000n;
-    check28(value2 <= maxFee);
+    check29(value2 <= maxFee);
     return value2;
   }
   function fundingTimeLeft(lock3, kind = "funding") {
@@ -35662,20 +35830,20 @@ zoo`.split("\n"));
   }
   function windowOpen(lock3, kind) {
     if (isUtxoChain(lock3.asset)) {
-      check28(lock3.depth >= 6 && fundingTimeLeft(lock3, kind));
+      check29(lock3.depth >= 6 && fundingTimeLeft(lock3, kind));
     } else {
       const now5 = Math.max(lock3.now, Date.now() / 1e3);
-      check28(["USDC", "ETH"].includes(lock3.asset) && kind === "funding" && lock3.stage === 1 && !lock3.outcome && now5 < fundingCutoff(lock3.now + lock3.remaining, lock3.deadlines[0], lock3.coin));
+      check29(["USDC", "ETH"].includes(lock3.asset) && kind === "funding" && lock3.stage === 1 && !lock3.outcome && now5 < fundingCutoff(lock3.now + lock3.remaining, lock3.deadlines[0], lock3.coin));
     }
   }
   async function verifyDirectFunding(raw, s, lock3) {
-    check28(isUtxoChain(s.approved.get) && s.messages.length === 5);
+    check29(isUtxoChain(s.approved.get) && s.messages.length === 5);
     const t2 = await terms6(s);
-    check28(t2.claim && t2.refundCipher && !t2.release && lock3.asset === t2.a && lock3.unit === s.approved.unit);
+    check29(t2.claim && t2.refundCipher && !t2.release && lock3.asset === t2.a && lock3.unit === s.approved.unit);
     const destination3 = await walletScript(raw, t2.a);
-    check28(destination3 === "0014" + s.approved.destination && hex2(t2.claim.outputs[0].script) === destination3);
+    check29(destination3 === "0014" + s.approved.destination && hex2(t2.claim.outputs[0].script) === destination3);
     await usingKeys(raw, s, (k) => {
-      check28(hex2(secp256k1.getPublicKey(k.lock)) === hex2(t2.follower) && hex2(secp256k1.getPublicKey(k.share)) === hex2(t2.x) && hex2(secp256k1.getPublicKey(k.identity)) === s.approved.taker);
+      check29(hex2(secp256k1.getPublicKey(k.lock)) === hex2(t2.follower) && hex2(secp256k1.getPublicKey(k.share)) === hex2(t2.x) && hex2(secp256k1.getPublicKey(k.identity)) === s.approved.taker);
     });
     for (const [tx, size2] of [
       [t2.claim, 150],
@@ -35683,19 +35851,19 @@ zoo`.split("\n"));
       [t2.refundSpend, 82 + Math.ceil((153 + t2.refundSpend.script.length) / 4)]
     ]) {
       const paid = tx.prevAmount - tx.outputs[0].amount;
-      check28(paid >= fee(lock3.floor, size2) && paid <= maxFee);
+      check29(paid >= fee(lock3.floor, size2) && paid <= maxFee);
     }
   }
   async function verifyPayout(raw, s, plan2, signed2) {
     const { kind, coin, destination: destination3 } = plan2;
-    check28((kind === "claim" || kind === "recovery") && s.funding && plan2.offer === s.offer);
+    check29((kind === "claim" || kind === "recovery") && s.funding && plan2.offer === s.offer);
     const t2 = await terms6(s);
     const claim = kind === "claim";
-    check28(isUtxoChain(coin) && coin === (claim ? t2.a : t2.b) && destination3 === await walletScript(raw, coin));
+    check29(isUtxoChain(coin) && coin === (claim ? t2.a : t2.b) && destination3 === await walletScript(raw, coin));
     const networkFee = BigInt(plan2.fee);
-    check28(networkFee > 0n && networkFee <= maxFee);
+    check29(networkFee > 0n && networkFee <= maxFee);
     if (!claim) {
-      check28(t2.second.script === scriptFor(t2.joint) && String(t2.second.amount - networkFee) === plan2.amount);
+      check29(t2.second.script === scriptFor(t2.joint) && String(t2.second.amount - networkFee) === plan2.amount);
       const id5 = verifyRecovery({
         chain: coin,
         txid: s.funding.txid,
@@ -35706,15 +35874,15 @@ zoo`.split("\n"));
         networkFee,
         limit: maxFee
       }, signed2.raw);
-      check28(id5 === signed2.txid);
+      check29(id5 === signed2.txid);
       return id5;
     }
     const tx = transaction(unhex(signed2.raw)), [vin] = tx.inputs, [out] = tx.outputs;
-    check28(t2.release && tx.id === signed2.txid && tx.id === t2.claim.id && tx.version === 2 && tx.locktime === 0 && tx.segwit && tx.inputs.length === 1 && hex2(vin.txid) === t2.lock.txid && vin.vout === t2.lock.vout && vin.sequence === 0 && !vin.script.length && tx.outputs.length === 1 && hex2(out.script) === destination3 && String(out.amount) === plan2.amount && out.amount >= 546n && t2.lock.amount - out.amount === networkFee);
+    check29(t2.release && tx.id === signed2.txid && tx.id === t2.claim.id && tx.version === 2 && tx.locktime === 0 && tx.segwit && tx.inputs.length === 1 && hex2(vin.txid) === t2.lock.txid && vin.vout === t2.lock.vout && vin.sequence === 0 && !vin.script.length && tx.outputs.length === 1 && hex2(out.script) === destination3 && String(out.amount) === plan2.amount && out.amount >= 546n && t2.lock.amount - out.amount === networkFee);
     const [empty3, leader, follower, script] = vin.witness, flag = coin === "XBT" ? 33 : 1;
-    check28(vin.witness.length === 4 && !empty3.length && hex2(script) === hex2(t2.claim.script) && leader.at(-1) === flag && follower.at(-1) === flag);
+    check29(vin.witness.length === 4 && !empty3.length && hex2(script) === hex2(t2.claim.script) && leader.at(-1) === flag && follower.at(-1) === flag);
     const digest8 = spendDigest(coin, { ...tx, ...vin, script, prevAmount: t2.lock.amount });
-    check28(secp256k1.verify(
+    check29(secp256k1.verify(
       follower.slice(0, -1),
       digest8,
       t2.follower,
@@ -35726,7 +35894,7 @@ zoo`.split("\n"));
   }
   async function makePlan(raw, s, account7, kind, input, hash8) {
     if (btcTimeoutKind(kind)) {
-      check28(s.stage === kind + " ready" || s.stage === kind + " signed");
+      check29(s.stage === kind + " ready" || s.stage === kind + " signed");
       const { planBtcTimeout: planBtcTimeout2 } = await Promise.resolve().then(() => (init_operator_btc_refund(), operator_btc_refund_exports));
       return { ...await planBtcTimeout2(raw, s, kind, lockSources(s.approved.get)), server: await endpoint2(s.approved.get) };
     }
@@ -35734,8 +35902,8 @@ zoo`.split("\n"));
     const server = await endpoint2(coin);
     const base2 = { kind, coin, server, offer: s.offer, receive: s.approved.receive, asset: s.approved.get };
     if (kind === "funding") {
-      check28(isUtxoChain(s.approved.get) || s.approved.get === "USDC" || s.approved.get === "ETH" && s.settlementAccount);
-      check28(!s.historyOnly && !s.funding && ["lock evidence", "funding signed"].includes(s.stage));
+      check29(isUtxoChain(s.approved.get) || s.approved.get === "USDC" || s.approved.get === "ETH" && s.settlementAccount);
+      check29(!s.historyOnly && !s.funding && ["lock evidence", "funding signed"].includes(s.stage));
       if (s.settlementAccount) {
         const { checkSettlementFunds: checkSettlementFunds2 } = await Promise.resolve().then(() => (init_operator_evm(), operator_evm_exports));
         await checkSettlementFunds2(raw, s);
@@ -35745,10 +35913,10 @@ zoo`.split("\n"));
       while (change && paths.some((k) => k.branch === 1 && k.index === changeIndex)) changeIndex++;
       const changeScript = await walletScript(raw, coin, { branch: 1, index: changeIndex });
       const lock3 = await checkMakerLock(raw, s.offer);
-      check28(lock3.asset === s.approved.get);
-      if (!isUtxoChain(lock3.asset)) check28(lock3.coin === void 0 || lock3.coin === coin);
+      check29(lock3.asset === s.approved.get);
+      if (!isUtxoChain(lock3.asset)) check29(lock3.coin === void 0 || lock3.coin === coin);
       windowOpen({ ...lock3, coin }, kind);
-      check28(Date.now() - oldest < 6e4);
+      check29(Date.now() - oldest < 6e4);
       if (isUtxoChain(s.approved.get)) await verifyDirectFunding(raw, s, lock3);
       return {
         ...base2,
@@ -35764,21 +35932,21 @@ zoo`.split("\n"));
         changeScript
       };
     }
-    check28(s.funding && ["claim", "recovery"].includes(kind));
+    check29(s.funding && ["claim", "recovery"].includes(kind));
     const n2 = await jointOutput(s, t2);
     if (kind === "claim") {
-      check28(["released", "claim signed"].includes(s.stage) && t2.release);
+      check29(["released", "claim signed"].includes(s.stage) && t2.release);
       const lock3 = await checkMakerLock(raw, s.offer);
       windowOpen(lock3, kind);
       const value2 = t2.claim.outputs[0].amount, networkFee = t2.claim.prevAmount - value2;
-      check28(networkFee >= fee(lock3.floor, 150) && networkFee <= maxFee && hex2(t2.claim.outputs[0].script) === await walletScript(raw, coin));
+      check29(networkFee >= fee(lock3.floor, 150) && networkFee <= maxFee && hex2(t2.claim.outputs[0].script) === await walletScript(raw, coin));
       return { ...base2, amount: String(value2), destination: hex2(t2.claim.outputs[0].script), fee: String(networkFee) };
     }
-    check28(["recoverable", "recovery signed"].includes(s.stage));
+    check29(["recoverable", "recovery signed"].includes(s.stage));
     const reveal = await refundShare(raw, s, t2, hash8);
     reveal.fill(0);
     const f2 = fee(Math.max(n2[coin].floor, n2[coin].rate), 112);
-    check28(t2.second.amount - f2 >= 546n);
+    check29(t2.second.amount - f2 >= 546n);
     return { ...base2, amount: String(t2.second.amount - f2), fee: String(f2), destination: await walletScript(raw, coin) };
   }
   async function available(coin, row2, owner) {
@@ -35787,25 +35955,25 @@ zoo`.split("\n"));
   }
   async function selectInput(s, account7, selected4, minRate = 0) {
     const { pay: coin, send: send2 } = s.approved;
-    check28(isUtxoChain(coin));
+    check29(isUtxoChain(coin));
     const keys = account7.keys[coin].flat(), scripts = [...new Set(keys.map((k) => k.script))];
     const amount6 = BigInt(send2), candidates = /* @__PURE__ */ new Map();
     let rate = minRate;
     for (let i = 0; i < scripts.length; i += 40) {
       const result = await wallet(coin, "coins", { scripts: scripts.slice(i, i + 40), allowRewards: true });
-      check28(Number.isSafeInteger(result.height) && Number.isSafeInteger(result.rate) && result.rate > 0);
+      check29(Number.isSafeInteger(result.height) && Number.isSafeInteger(result.rate) && result.rate > 0);
       rate = Math.max(rate, result.rate);
       for (const r of result.rows) {
         if (!Number.isSafeInteger(r.height) || r.height <= 0 || result.height - r.height < 5 || r.matures !== void 0 && (!Number.isSafeInteger(r.matures) || r.matures > result.height)) continue;
-        check28(scripts.includes(r.script) && /^[a-f0-9]{64}$/.test(r.txid) && Number.isInteger(r.vout) && r.vout >= 0 && r.vout < 65536 && /^[1-9]\d{0,15}$/.test(r.amount));
-        check28(!candidates.has(outpoint(r)));
+        check29(scripts.includes(r.script) && /^[a-f0-9]{64}$/.test(r.txid) && Number.isInteger(r.vout) && r.vout >= 0 && r.vout < 65536 && /^[1-9]\d{0,15}$/.test(r.amount));
+        check29(!candidates.has(outpoint(r)));
         candidates.set(outpoint(r), r);
       }
     }
     if (selected4) {
-      check28(Array.isArray(selected4) && selected4.length > 0 && selected4.length <= 32 && new Set(selected4).size === selected4.length);
+      check29(Array.isArray(selected4) && selected4.length > 0 && selected4.length <= 32 && new Set(selected4).size === selected4.length);
       const rows2 = selected4.map((id5) => candidates.get(id5));
-      for (const r of rows2) check28(r && await available(coin, r));
+      for (const r of rows2) check29(r && await available(coin, r));
       return rows2.length === 1 ? rows2[0] : rows2;
     }
     const rows = [...candidates.values()].sort((a, b2) => Number(BigInt(a.amount) - BigInt(b2.amount)) || outpoint(a).localeCompare(outpoint(b2)));
@@ -35825,16 +35993,16 @@ zoo`.split("\n"));
   }
   async function verifyFundingInputs(raw, account7, coin, input, amount6) {
     const rows = fundingRows(input), keys = account7.keys[coin].flat();
-    check28(rows.length > 0 && rows.length <= 32 && new Set(rows.map(outpoint)).size === rows.length);
+    check29(rows.length > 0 && rows.length <= 32 && new Set(rows.map(outpoint)).size === rows.length);
     const paths = [], checked = /* @__PURE__ */ new Map();
     let total = 0n, oldest = Date.now(), budget2, tip;
     for (const r of rows) {
       const match = keys.find((k) => k.script === r.script);
-      check28(match);
+      check29(match);
       const { branch, index } = match;
       paths.push({ branch, index });
       if (!checked.has(r.script)) {
-        check28(r.script === await walletScript(raw, coin, match));
+        check29(r.script === await walletScript(raw, coin, match));
         checked.set(r.script, true);
       }
     }
@@ -35843,9 +36011,9 @@ zoo`.split("\n"));
         const point4 = { type: coin.toLowerCase() + "-output", txid: r.txid, index: r.vout };
         const snap = await native2(point4);
         const proof = checkUtxoDeposit(coin, point4, r.script, snap, true);
-        check28(proof.amount === BigInt(r.amount));
+        check29(proof.amount === BigInt(r.amount));
         const node = snap[coin];
-        check28(!tip || tip.height === node.height && tip.hash === node.hash);
+        check29(!tip || tip.height === node.height && tip.hash === node.hash);
         tip = node;
         total += proof.amount;
         oldest = Math.min(oldest, snap.observed);
@@ -35853,11 +36021,11 @@ zoo`.split("\n"));
         if (!budget2 || q.networkFee > budget2.networkFee) budget2 = q;
       }));
     }
-    check28(Date.now() - oldest < 6e4);
+    check29(Date.now() - oldest < 6e4);
     if (total < budget2.debit) throw Object.assign(Error("Funding rate changed"), { fundingRate: budget2.rate });
     let change = total - budget2.debit;
     if (change > 0n && change < 546n) {
-      check28(budget2.networkFee + change <= maxFee);
+      check29(budget2.networkFee + change <= maxFee);
       budget2 = { ...budget2, debit: total, networkFee: budget2.networkFee + change };
       change = 0n;
     }
@@ -35865,9 +36033,9 @@ zoo`.split("\n"));
   }
   async function checkBidFunds(raw, id5, account7, revision) {
     const s = await operatorSession(raw, id5);
-    check28(canApprove(s) && s.revision === revision && ["draft", "refund reply"].includes(s.stage));
+    check29(canApprove(s) && s.revision === revision && ["draft", "refund reply"].includes(s.stage));
     const { pay: coin, send: send2, get } = s.approved;
-    if (!isUtxoChain(get)) check28(s.settlementAccount && s.settlementAccount.chain === receiverChain(s.approved) && s.settlementAccount.address === s.approved.destination);
+    if (!isUtxoChain(get)) check29(s.settlementAccount && s.settlementAccount.chain === receiverChain(s.approved) && s.settlementAccount.address === s.approved.destination);
     let input = await selectInput(s, account7), q;
     try {
       q = (await verifyFundingInputs(raw, account7, coin, input, BigInt(send2))).budget;
@@ -35881,7 +36049,7 @@ zoo`.split("\n"));
   }
   async function prepare3(raw, id5, account7, selected4) {
     const s = await operatorSession(raw, id5);
-    check28(!s.historyOnly);
+    check29(!s.historyOnly);
     const kind = {
       "lock evidence": "funding",
       released: "claim",
@@ -35889,7 +36057,7 @@ zoo`.split("\n"));
       "refund ready": "refund",
       "swipe ready": "swipe"
     }[s.stage];
-    check28(kind);
+    check29(kind);
     const input = kind === "funding" ? await selectInput(s, account7, selected4) : void 0;
     const plan2 = await makePlan(raw, s, account7, kind, input, s.refundHash);
     return { plan: plan2, revision: s.revision, expires: Date.now() + 6e4 };
@@ -35903,64 +36071,64 @@ zoo`.split("\n"));
     const t2 = await terms6(s), { kind, coin, server } = plan2;
     const tx = transaction(unhex(s.pendingTx.raw));
     const scripts = kind === "funding" ? fundingRows(plan2.input).map((r) => r.script) : [kind === "recovery" ? t2.second.script : kind === "swipe" ? hex2(t2.refund.outputs[0].script) : t2.lock.script];
-    check28(tx.inputs.length === scripts.length);
+    check29(tx.inputs.length === scripts.length);
     const histories = /* @__PURE__ */ new Map();
     for (const [i, script] of scripts.entries()) {
       if (!histories.has(script)) {
         const { rows } = await wallet(coin, "swap-history", { script }, server);
-        check28(Array.isArray(rows) && rows.length <= 128 && rows.every((r) => typeof r.txid === "string" && /^[a-f0-9]{64}$/.test(r.txid) && Number.isSafeInteger(r.height) && r.height >= -1 && r.txid !== tx.id));
+        check29(Array.isArray(rows) && rows.length <= 128 && rows.every((r) => typeof r.txid === "string" && /^[a-f0-9]{64}$/.test(r.txid) && Number.isSafeInteger(r.height) && r.height >= -1 && r.txid !== tx.id));
         histories.set(script, rows);
       }
       const parent = hex2(tx.inputs[i].txid);
-      check28(histories.get(script).filter((r) => r.txid === parent && r.height > 0).length === 1);
+      check29(histories.get(script).filter((r) => r.txid === parent && r.height > 0).length === 1);
     }
   }
   function retryContext(s) {
     const tx = s.pendingTx, kind = tx?.plan?.kind;
-    check28(!s.historyOnly && ["funding", "claim", "recovery", "refund", "swipe"].includes(kind) && s.stage === kind + " submitted" && (s.receipt === "Submission uncertain" || directSwap(s) && s.receipt === "Electrum acknowledged") && transaction(unhex(tx.raw)).id === tx.txid);
-    if (kind === "funding") check28(s.funding?.txid === tx.txid && s.funding.raw === tx.raw);
+    check29(!s.historyOnly && ["funding", "claim", "recovery", "refund", "swipe"].includes(kind) && s.stage === kind + " submitted" && (s.receipt === "Submission uncertain" || directSwap(s) && s.receipt === "Electrum acknowledged") && transaction(unhex(tx.raw)).id === tx.txid);
+    if (kind === "funding") check29(s.funding?.txid === tx.txid && s.funding.raw === tx.raw);
     return { ...s, stage: kind + " signed", funding: kind === "funding" ? void 0 : s.funding };
   }
   async function reviewRetry(raw, id5, account7) {
     const s = await operatorSession(raw, id5), context2 = retryContext(s);
     const plan2 = await selectedPlan(s), { txid } = s.pendingTx;
     await checkDropped(s, plan2);
-    check28(same7(plan2, await makePlan(raw, context2, account7, plan2.kind, plan2.input, s.refundHash)));
+    check29(same7(plan2, await makePlan(raw, context2, account7, plan2.kind, plan2.input, s.refundHash)));
     return { plan: plan2, txid, retry: true, revision: s.revision, expires: Date.now() + 6e4 };
   }
   async function checkpointGrant(s, autoId) {
     if (!autoId || !s.resumeApproval) return;
     const { lockGrants } = await chrome.storage.session.get("lockGrants");
     const grant = lockGrants?.[autoId];
-    check28(s.resumeApproval.id === autoId && grant?.mode === "completion" && grant.until === s.resumeApproval.until);
+    check29(s.resumeApproval.id === autoId && grant?.mode === "completion" && grant.until === s.resumeApproval.until);
     s.resumeApproval = { ...grant, id: autoId };
   }
   async function authorize(raw, account7, review3, live2, backup2, autoId) {
-    check28(armed || fundedUtxo);
+    check29(armed || fundedUtxo);
     const { plan: plan2, expires, revision, txid, retry: requestedRetry } = structuredClone(review3);
     const { offer: id5, kind, input, coin, server } = plan2;
     return navigator.locks.request("addresses-" + account7.fingerprint, async () => {
       const s = await operatorSession(raw, id5);
       const cutoff = kind === "funding" ? sendBy(s) : void 0;
-      if (kind === "funding" && !isUtxoChain(s.approved.get)) check28(Number.isSafeInteger(cutoff));
+      if (kind === "funding" && !isUtxoChain(s.approved.get)) check29(Number.isSafeInteger(cutoff));
       const valid = () => live2() && Date.now() < expires && expires <= Date.now() + 6e4 && (cutoff === void 0 || Date.now() < cutoff * 1e3);
-      check28(!s.historyOnly && canApprove(s) && (armed || s.route === "nostr-peer") && valid() && revision === s.revision);
+      check29(!s.historyOnly && canApprove(s) && (armed || s.route === "nostr-peer") && valid() && revision === s.revision);
       if (txid && kind === "funding") await verifyFundingBackup(raw, backup2, s);
       const retry = requestedRetry === true;
-      if (retry) check28(txid && s.pendingTx.txid === txid);
+      if (retry) check29(txid && s.pendingTx.txid === txid);
       const context2 = retry ? retryContext(s) : s;
       if (txid) {
-        check28(context2.stage === kind + " signed" && s.pendingTx.txid === txid && same7(plan2, await selectedPlan(s)));
+        check29(context2.stage === kind + " signed" && s.pendingTx.txid === txid && same7(plan2, await selectedPlan(s)));
         if (retry) await checkDropped(s, plan2);
       }
       const fresh6 = await makePlan(raw, context2, account7, kind, input, s.refundHash);
-      check28(valid() && same7(fresh6, plan2) && await endpoint2(coin) === server);
+      check29(valid() && same7(fresh6, plan2) && await endpoint2(coin) === server);
       const t2 = await terms6(s);
       if (!txid) {
-        check28(!s.pendingTx || kind === "recovery" && s.stage === "recoverable");
+        check29(!s.pendingTx || kind === "recovery" && s.stage === "recoverable");
         let signed3;
         if (kind === "funding") {
-          for (const r of fundingRows(input)) check28(await available(coin, r));
+          for (const r of fundingRows(input)) check29(await available(coin, r));
           const prev = Array.isArray(input) ? input.map((r, i) => ({ ...r, ...plan2.paths[i] })) : input;
           signed3 = await jointPayment(raw, coin, prev, t2.joint, t2.second.amount, BigInt(plan2.fee), maxFee, plan2.branch, plan2.index, plan2.changeIndex);
         } else if (kind === "claim") signed3 = await usingKeys(raw, s, (k) => operatorClaim(s.approved, s.messages, k));
@@ -35984,28 +36152,28 @@ zoo`.split("\n"));
             reveal.fill(0);
           }
         }
-        check28(valid() && transaction(unhex(signed3.raw)).id === signed3.txid);
+        check29(valid() && transaction(unhex(signed3.raw)).id === signed3.txid);
         if (kind === "claim" || kind === "recovery") await verifyPayout(raw, s, plan2, signed3);
-        check28(valid());
+        check29(valid());
         s.pendingTx = { ...signed3, plan: plan2 };
         s.stage = kind + " signed";
         await checkpointGrant(s, autoId);
-        check28(valid());
+        check29(valid());
         await operatorSession(raw, id5, s);
         return s.stage;
       }
       const signed2 = s.pendingTx;
-      check28(transaction(unhex(signed2.raw)).id === txid);
+      check29(transaction(unhex(signed2.raw)).id === txid);
       if (kind === "claim" || kind === "recovery") {
-        check28(await verifyPayout(raw, s, plan2, signed2) === txid);
+        check29(await verifyPayout(raw, s, plan2, signed2) === txid);
       }
       if (btcTimeoutKind(kind)) {
         const { verifyBtcTimeout: verifyBtcTimeout2 } = await Promise.resolve().then(() => (init_operator_btc_refund(), operator_btc_refund_exports));
-        check28(await verifyBtcTimeout2(raw, s, plan2, lockSources(s.approved.get), signed2) === txid);
+        check29(await verifyBtcTimeout2(raw, s, plan2, lockSources(s.approved.get), signed2) === txid);
       }
       if (kind === "funding") {
         const rows = fundingRows(input);
-        check28(verifyPayment({
+        check29(verifyPayment({
           chain: coin,
           input: rows.map((r) => ({ ...r, amount: BigInt(r.amount) })),
           joint: plan2.destination,
@@ -36014,21 +36182,21 @@ zoo`.split("\n"));
           networkFee: BigInt(plan2.fee),
           limit: maxFee
         }, signed2.raw) === txid);
-        for (const r of rows) check28(await available(coin, r, txid));
-        check28(valid());
+        for (const r of rows) check29(await available(coin, r, txid));
+        check29(valid());
         await chrome.storage.local.set(Object.fromEntries(rows.map((r) => [reservation(coin, r), txid])));
         s.funding = signed2;
       }
-      check28(valid() && await endpoint2(coin) === server && valid());
+      check29(valid() && await endpoint2(coin) === server && valid());
       signed2.plan.server = server;
       s.stage = kind + " submitted";
       await checkpointGrant(s, autoId);
-      check28(valid());
+      check29(valid());
       s.receipt = "Submission uncertain";
       await operatorSession(raw, id5, s);
-      check28(valid() && await endpoint2(coin) === server && valid());
+      check29(valid() && await endpoint2(coin) === server && valid());
       const reply = await wallet(coin, "swap-broadcast", { txid, raw: signed2.raw }, server);
-      check28(reply.txid === txid);
+      check29(reply.txid === txid);
       s.receipt = "Electrum acknowledged";
       await operatorSession(raw, id5, s);
       return s.receipt;
@@ -36036,31 +36204,31 @@ zoo`.split("\n"));
   }
   async function signedReview(raw, id5) {
     const s = await operatorSession(raw, id5);
-    check28(!s.historyOnly && s.stage === s.pendingTx.plan.kind + " signed");
+    check29(!s.historyOnly && s.stage === s.pendingTx.plan.kind + " signed");
     return { plan: await selectedPlan(s), txid: s.pendingTx.txid, revision: s.revision, expires: Date.now() + 6e4 };
   }
   async function discardUnsignedAttempt(raw, id5, revision) {
     const s = await operatorSession(raw, id5);
-    check28(s.revision === revision && s.stage === s.pendingTx.plan.kind + " signed");
+    check29(s.revision === revision && s.stage === s.pendingTx.plan.kind + " signed");
     const kind = s.pendingTx.plan.kind;
-    check28(kind === "recovery" || kind === "claim");
+    check29(kind === "recovery" || kind === "claim");
     s.stage = kind === "claim" ? "released" : "recoverable";
     delete s.pendingTx;
     await operatorSession(raw, id5, s);
     return "Local signature cleared. Recheck the on-chain state.";
   }
   async function arcRelease(raw, id5, revision, live2) {
-    check28(armed && live2());
+    check29(armed && live2());
     const s = await operatorSession(raw, id5);
-    check28(!s.historyOnly && s.approved.get === "USDC" && s.revision === revision && s.stage === "awaiting escrow release" && !s.disclosed);
+    check29(!s.historyOnly && s.approved.get === "USDC" && s.revision === revision && s.stage === "awaiting escrow release" && !s.disclosed);
     const proof = await chrome.runtime.sendMessage({ type: "arc-request" });
-    check28(proof?.address === s.arc.claimer && proof.id === null && proof.asset === "USDC");
+    check29(proof?.address === s.arc.claimer && proof.id === null && proof.asset === "USDC");
     await verifyRecipient({ recipient: proof, expires: proof.expires }, {});
     await checkArcGas(s.arc.claimer);
     const t2 = await terms6(s), n2 = await jointOutput(s, t2);
     const e = await checkMakerLock(raw, id5);
     const valid = () => live2() && Date.now() < proof.expires && Date.now() - n2.observed < 6e4;
-    check28(valid() && e.stage === 2 && !e.outcome && e.deadlines[1] - Math.max(e.now, Date.now() / 1e3) > 3600);
+    check29(valid() && e.stage === 2 && !e.outcome && e.deadlines[1] - Math.max(e.now, Date.now() / 1e3) > 3600);
     const [{ Interface: Interface2, AbiCoder: AbiCoder2, keccak256: keccak2562 }, { default: abi2 }, { escrow: escrow3, commitment: commitment4 }] = await Promise.all([
       Promise.resolve().then(() => (init_ethers(), ethers_exports)),
       Promise.resolve().then(() => (init_abi(), abi_exports)),
@@ -36068,22 +36236,22 @@ zoo`.split("\n"));
     ]);
     const a = s.arc, contract = new Interface2(abi2), type = contract.getFunction("claim").inputs[0];
     const tuple = [a.owner, a.claimer, a.claim, a.refund, ...e.deadlines, BigInt(a.atoms) * 10000000000n, a.nonce];
-    check28(keccak2562(AbiCoder2.defaultAbiCoder().encode([type], [tuple])) === e.swap);
+    check29(keccak2562(AbiCoder2.defaultAbiCoder().encode([type], [tuple])) === e.swap);
     await usingKeys(raw, s, async (k) => {
       const secret = "0x" + hex2(k.share);
-      check28(valid() && commitment4(secret) === a.claim);
+      check29(valid() && commitment4(secret) === a.claim);
       const data = contract.encodeFunctionData("claim", [tuple, secret]);
-      check28(/^0x5193161c[a-f0-9]{640}$/.test(data));
+      check29(/^0x5193161c[a-f0-9]{640}$/.test(data));
       s.disclosed = { swap: e.swap, contract: escrow3, at: Date.now() };
       s.receipt = "Arc claim requested. Treat the swap share as exposed";
       await operatorSession(raw, id5, s);
-      check28(valid());
+      check29(valid());
       const result = await chrome.runtime.sendMessage({ type: "arc-release", nonce: proof.nonce, from: a.claimer, data });
-      check28(result?.ok);
+      check29(result?.ok);
     });
     return "Review the claim in your EVM wallet. Verify the transaction hash here after finalization.";
   }
-  var check28, native2, MissingOutput, lockSources, timeoutStages, btcTimeoutKind, reservation, frozen, held, maxFee, fundingRows, outpoint, same7, directSwap;
+  var check29, native2, MissingOutput, lockSources, timeoutStages, btcTimeoutKind, reservation, frozen, held, maxFee, fundingRows, outpoint, same7, directSwap;
   var init_operator_settle = __esm({
     "operator-settle.mjs"() {
       init_transaction();
@@ -36098,7 +36266,7 @@ zoo`.split("\n"));
       init_trusted_input();
       init_engine();
       init_recipient2();
-      check28 = (ok) => {
+      check29 = (ok) => {
         if (!ok) throw Error("Swap verification failed");
       };
       native2 = (msg) => globalThis.paperclip.dispatch(msg);
@@ -36126,41 +36294,43 @@ zoo`.split("\n"));
     payerCost: () => payerCost
   });
   function amount4(value2) {
-    check29(typeof value2 === "string" && /^[1-9][0-9]{0,77}$/.test(value2));
+    check30(typeof value2 === "string" && /^[1-9][0-9]{0,77}$/.test(value2));
     return BigInt(value2);
   }
   function terms7(s) {
     const { approved: a, settlementAccount: d } = s;
     const paying = ["ETH", "USDC"].includes(a.pay), asset = paying ? a.pay : a.get;
-    check29(!s.historyOnly && s.verifiedOffer === true && a.offer === s.offer && a.network === "main" && a.kind === 7 && a.depth === 6 && ["BTC", "XBT", "LTC"].includes(paying ? a.get : a.pay) && (asset === "ETH" && d.chain === 1 || asset === "USDC" && d.chain === 5042) && a.destination === d.address && d.external !== d.address);
-    if (!paying) check29(a.gasRequest === claimGasRequest(asset));
+    check30(!s.historyOnly && s.verifiedOffer === true && a.offer === s.offer && a.network === "main" && a.kind === 7 && a.depth === 6 && ["BTC", "XBT", "LTC"].includes(paying ? a.get : a.pay) && (asset === "ETH" && d.chain === 1 || asset === "USDC" && d.chain === 5042) && a.destination === d.address && d.external !== d.address);
+    if (!paying) check30(a.gasRequest === claimGasRequest(asset));
     return { a, d, paying, asset };
   }
   async function evmQuote(raw, s, depositTotal) {
     const { a, d, paying, asset } = terms7(s);
     const approved2 = depositTotal === void 0 ? void 0 : amount4(depositTotal);
     const q = await fundingQuote(raw, s, approved2);
-    check29(q.address === d.address && q.chain === d.chain && q.shortfall === 0n);
+    check30(q.address === d.address && q.chain === d.chain && q.shortfall === 0n);
     if (!paying) return { gasLimit: a.gasRequest };
-    if (approved2 !== void 0) check29(!q.unsettled && q.available >= approved2 && q.required <= approved2);
+    if (approved2 !== void 0) check30(!q.unsettled && q.available >= approved2 && q.required <= approved2);
     return payerCost(s, q);
   }
   function payerCost(s, q) {
     const { a, d, paying, asset } = terms7(s);
-    check29(paying && q.address === d.address && q.chain === d.chain);
-    check29(q.principal === amount4(a.send) * wei && q.fee === feePreview(asset, a.send).amount * wei && q.required === q.principal + q.fee + q.gas);
-    const units4 = d.chain === 1 ? 145000n : 180000n, reserved = 3n * units4 + 42000n;
-    check29(q.gas > 0n && q.gas % reserved === 0n);
+    check30(paying && q.address === d.address && q.chain === d.chain);
+    check30(q.principal === amount4(a.send) * wei && q.fee === feePreview(asset, a.send).amount * wei && q.required === q.principal + q.fee + q.gas);
+    const { gas: gas2, cap: cap2 } = gasPolicy(d.chain), rate = q.rate;
+    const floor = feeEstimate(d.chain, q.gasPrice).refund * wei;
+    const call2 = gas2 * rate, other = (2n * gas2 + 42000n) * rate;
+    check30(rate >= q.gasPrice && rate <= cap2 && q.gas === other + (call2 > floor ? call2 : floor));
     return {
-      networkFee: String(q.gas),
+      networkFee: String(other + call2),
       charge: String(q.fee),
       total: String(q.required),
-      gasLimit: String(q.gas / reserved * units4)
+      gasLimit: String(call2)
     };
   }
   function gas(fees2, limit2) {
     const cost = amount4(fees2.gasLimit) * amount4(fees2.maxFeePerGas);
-    check29(cost === amount4(fees2.maxTotalFee) && cost <= limit2);
+    check30(cost === amount4(fees2.maxTotalFee) && cost <= limit2);
     return cost;
   }
   function payerReserve(s, grant, cost) {
@@ -36168,29 +36338,29 @@ zoo`.split("\n"));
     let spent = 0n;
     for (const receipt of Object.values(s.ownerHistory ?? {})) {
       const used = BigInt(receipt.gas), price = BigInt(receipt.price);
-      check29(used >= 21000n && price > 0n);
+      check30(used >= 21000n && price > 0n);
       spent += used * price;
     }
     if (s.transferHistory?.fee) spent += amount4(s.transferHistory.fee.gasCost);
-    check29(spent + cost <= amount4(grant.networkFee));
+    check30(spent + cost <= amount4(grant.networkFee));
   }
   async function reserveReplay(raw, s, row2, grant, valid, action, review3) {
     const payout = action === "payout", x = payout ? s.ownerPayout : s.transferPending;
     const wire = payout ? x.raw : x.signed;
-    check29(valid() && Number.isSafeInteger(review3.expires) && Date.now() < review3.expires && typeof wire === "string" && (payout ? /^(?:[0-9a-f]{2})+$/ : /^0x(?:[0-9a-f]{2})+$/).test(wire));
+    check30(valid() && Number.isSafeInteger(review3.expires) && Date.now() < review3.expires && typeof wire === "string" && (payout ? /^(?:[0-9a-f]{2})+$/ : /^0x(?:[0-9a-f]{2})+$/).test(wire));
     const bytes8 = new TextEncoder().encode(JSON.stringify([payout ? x.txid : x.hash, wire]));
     const pin3 = Array.from(
       new Uint8Array(await crypto.subtle.digest("SHA-256", bytes8)),
       (b2) => b2.toString(16).padStart(2, "0")
     ).join("");
-    check29(valid() && same8(s, await operatorSession(raw, s.offer)));
+    check30(valid() && same8(s, await operatorSession(raw, s.offer)));
     return navigator.locks.request("paperclip-wallet-view", async () => {
       const session8 = chrome.storage.session;
       const { lockGrants, viewUntil, swapUnlock } = await session8.get(["lockGrants", "viewUntil", "swapUnlock"]);
       const current7 = lockGrants?.[row2.autoId], now5 = Date.now();
-      check29(valid() && now5 < review3.expires && swapUnlock && viewUntil > now5 && current7 && same8(current7, grant));
+      check30(valid() && now5 < review3.expires && swapUnlock && viewUntil > now5 && current7 && same8(current7, grant));
       const retries2 = current7.evmRetry ??= {}, prior = retries2[action];
-      check29(!prior || prior.pin === pin3 && Number.isSafeInteger(prior.attempts) && prior.attempts > 0 && Number.isSafeInteger(prior.next) && now5 >= prior.next);
+      check30(!prior || prior.pin === pin3 && Number.isSafeInteger(prior.attempts) && prior.attempts > 0 && Number.isSafeInteger(prior.next) && now5 >= prior.next);
       const attempts = Math.min(5, (prior?.attempts ?? 0) + 1);
       const next = Math.min(current7.until, now5 + Math.min(3e5, 3e4 * 2 ** (attempts - 1)));
       current7.evmRetry = { ...retries2, [action]: { pin: pin3, attempts, next } };
@@ -36206,9 +36376,9 @@ zoo`.split("\n"));
     const s = await operatorSession(raw, offer);
     if (!valid() || !s || s.offer !== offer || s.stage !== stage || s.revision !== revision || s.route !== "nostr-peer" || s.historyOnly || s.messages[1].id !== row2.bid) return;
     const { a, d, paying, asset } = terms7(s);
-    check29(a.pay === row2.pay && a.get === row2.asset && a.send === row2.send && a.receive === row2.receive && d.address === row2.destination && d.external === row2.recipient);
+    check30(a.pay === row2.pay && a.get === row2.asset && a.send === row2.send && a.receive === row2.receive && d.address === row2.destination && d.external === row2.recipient);
     if (point4) {
-      check29(paying && !["escrow review", "awaiting maker", "draft"].includes(stage) && typeof point4.lock === "string" && /^0x[0-9a-f]{64}$/.test(point4.lock) && typeof point4.txid === "string" && /^[0-9a-f]{64}$/.test(point4.txid) && Number.isSafeInteger(point4.index) && point4.index >= 0 && point4.index < 65536 && s.lock === point4.lock && s.ownerHistory?.lock?.hash === point4.lock && (!s.funding || s.funding.txid === point4.txid && (s.funding.vout ?? 0) === point4.index));
+      check30(paying && !["escrow review", "awaiting maker", "draft"].includes(stage) && typeof point4.lock === "string" && /^0x[0-9a-f]{64}$/.test(point4.lock) && typeof point4.txid === "string" && /^[0-9a-f]{64}$/.test(point4.txid) && Number.isSafeInteger(point4.index) && point4.index >= 0 && point4.index < 65536 && s.lock === point4.lock && s.ownerHistory?.lock?.hash === point4.lock && (!s.funding || s.funding.txid === point4.txid && (s.funding.vout ?? 0) === point4.index));
     }
     const status = () => checkStatus(raw, row2, valid);
     if (s.ownerPending || stage === "owner submission uncertain") return status();
@@ -36225,59 +36395,59 @@ zoo`.split("\n"));
       } catch (error) {
         if (!valid() || s.pendingTx || s.imported || grant.mode !== "completion" || !Number.isSafeInteger(until) || !row2.autoId || row2.autoUntil !== until) throw error;
         if (payout) {
-          check29(["signed", "submitted", "acknowledged"].includes(saved.status) && row2.payout === saved.status && row2.payoutHash === saved.txid);
+          check30(["signed", "submitted", "acknowledged"].includes(saved.status) && row2.payout === saved.status && row2.payoutHash === saved.txid);
         } else {
-          check29(["fee", "withdraw"].includes(transfer2.action) && row2.transfer === transfer2.action && row2.transferHash === transfer2.hash);
+          check30(["fee", "withdraw"].includes(transfer2.action) && row2.transfer === transfer2.action && row2.transferHash === transfer2.hash);
         }
         const prior = grant.evmRetry?.[payout ? "payout" : transfer2.action];
         if (prior && Date.now() < prior.next) return;
-        check29(same8(s, await operatorSession(raw, offer)) && valid());
+        check30(same8(s, await operatorSession(raw, offer)) && valid());
       }
     }
     if (paying && ["awaiting maker", "escrow review"].includes(stage) && s.deadline < Math.floor(Date.now() / 1e3)) {
-      check29(!s.lock && !s.funding && !s.ownerHistory && !s.disclosed && !s.settlement && valid());
+      check30(!s.lock && !s.funding && !s.ownerHistory && !s.disclosed && !s.settlement && valid());
       return cancelDraft(raw, row2, valid);
     }
     const limit2 = amount4(gasLimit);
     const plan2 = async (action, archive) => {
-      check29(valid());
+      check30(valid());
       const review3 = await planAction(raw, row2, valid, action, void 0, archive, paying ? gasLimit : void 0);
-      check29(valid());
+      check30(valid());
       return review3;
     };
     const execute2 = async (action, review3) => {
       const p = review3.plan ?? review3;
-      check29(valid() && p.offer === offer && (p.revision === revision || action === "notice" && !s.ownerNotice && p.revision === revision + 1));
+      check30(valid() && p.offer === offer && (p.revision === revision || action === "notice" && !s.ownerNotice && p.revision === revision + 1));
       if (saved) {
         await reserveReplay(raw, s, row2, grant, valid, action, review3);
-        check29(valid() && Date.now() < review3.expires);
+        check30(valid() && Date.now() < review3.expires);
       }
       return executeAction(raw, row2, valid, action, review3);
     };
     if (payout) {
       const x = s.ownerPayout;
       const p = await plan2("payout");
-      check29(p.action === (!x ? "sign" : x.status === "signed" ? "broadcast" : "retry") && p.coin === a.get && p.funding === s.funding.txid && p.settlement === s.ownerSettlement.settlement && p.vout === s.ownerSettlement.recovery.vout && p.vout === (s.funding.vout ?? 0) && account7.keys[a.get].flat().some((key2) => key2.script === p.destination) && amount4(p.fee) <= amount4(payoutLimit) && amount4(p.amount) + amount4(p.fee) === amount4(a.receive) && (!x || p.txid === x.txid && p.wireHash === x.wireHash && /^[0-9a-f]{64}$/.test(x.txid) && /^[0-9a-f]{64}$/.test(x.wireHash) && p.destination === x.destination && p.fee === x.fee && p.amount === x.amount));
+      check30(p.action === (!x ? "sign" : x.status === "signed" ? "broadcast" : "retry") && p.coin === a.get && p.funding === s.funding.txid && p.settlement === s.ownerSettlement.settlement && p.vout === s.ownerSettlement.recovery.vout && p.vout === (s.funding.vout ?? 0) && account7.keys[a.get].flat().some((key2) => key2.script === p.destination) && amount4(p.fee) <= amount4(payoutLimit) && amount4(p.amount) + amount4(p.fee) === amount4(a.receive) && (!x || p.txid === x.txid && p.wireHash === x.wireHash && /^[0-9a-f]{64}$/.test(x.txid) && /^[0-9a-f]{64}$/.test(x.wireHash) && p.destination === x.destination && p.fee === x.fee && p.amount === x.amount));
       return execute2("payout", p);
     }
     if (finalTransfer) {
       if (s.transferHistory?.withdraw) return;
-      if (completed) check29(s.ownerPayout?.status === "confirmed");
-      else if (unused2) check29(!s.lock && !s.funding && !s.ownerHistory && !s.disclosed && !s.settlement);
-      else check29(s.settlement);
+      if (completed) check30(s.ownerPayout?.status === "confirmed");
+      else if (unused2) check30(!s.lock && !s.funding && !s.ownerHistory && !s.disclosed && !s.settlement);
+      else check30(s.settlement);
       const action = completed && !s.transferHistory?.fee ? "fee" : "withdraw";
-      if (transfer2) check29(transfer2.action === action && transfer2.review?.action === action && transfer2.review.offer === offer && transfer2.review.revision + 1 === revision && /^0x[0-9a-f]{64}$/.test(transfer2.hash));
+      if (transfer2) check30(transfer2.action === action && transfer2.review?.action === action && transfer2.review.offer === offer && transfer2.review.revision + 1 === revision && /^0x[0-9a-f]{64}$/.test(transfer2.hash));
       const p = await plan2(action);
-      check29(p.action === action && p.retry === !!transfer2 && p.address === d.address && p.chain === d.chain && p.asset === asset && gas(p.fees, limit2) === amount4(p.gasCost));
+      check30(p.action === action && p.retry === !!transfer2 && p.address === d.address && p.chain === d.chain && p.asset === asset && gas(p.fees, limit2) === amount4(p.gasCost));
       if (transfer2) {
         const old = transfer2.review;
-        check29(p.hash === transfer2.hash && (!old.retry || old.hash === p.hash) && Number.isSafeInteger(p.nonce) && p.nonce >= 0 && Number.isSafeInteger(p.index) && p.index === d.index && ["nonce", "address", "destination", "amount", "chain", "asset", "index", "gasCost"].every((k) => p[k] === old[k]) && same8(p.fees, old.fees));
+        check30(p.hash === transfer2.hash && (!old.retry || old.hash === p.hash) && Number.isSafeInteger(p.nonce) && p.nonce >= 0 && Number.isSafeInteger(p.index) && p.index === d.index && ["nonce", "address", "destination", "amount", "chain", "asset", "index", "gasCost"].every((k) => p[k] === old[k]) && same8(p.fees, old.fees));
       }
       if (paying) payerReserve(s, grant, amount4(p.gasCost));
       if (action === "fee") {
         const fee4 = feePreview(asset, a.send);
-        check29(p.destination === fee4.address.toLowerCase() && amount4(p.amount) === fee4.amount * wei && (grant.charge === void 0 || p.amount === grant.charge));
-      } else check29(p.destination === d.external && amount4(p.amount) + amount4(p.gasCost) === amount4(p.balance));
+        check30(p.destination === fee4.address.toLowerCase() && amount4(p.amount) === fee4.amount * wei && (grant.charge === void 0 || p.amount === grant.charge));
+      } else check30(p.destination === d.external && amount4(p.amount) + amount4(p.gasCost) === amount4(p.balance));
       return execute2(action, p);
     }
     if (s.pendingTx || s.settlement || s.ownerPayout || s.ownerSettlement) return;
@@ -36286,32 +36456,32 @@ zoo`.split("\n"));
       const result = await monitor(raw, offer);
       if (!valid() || s.disclosed || (await operatorSession(raw, offer)).revision !== revision) return result;
       const p = await plan2("claim");
-      check29(p.chain === d.chain && p.claimer === d.address && p.asset === asset && p.pay === a.pay && p.receive === a.receive && p.send === a.send && p.lock === s.lock && p.funding === s.funding.txid && amount4(p.cost) === BigInt(p.gas) * amount4(p.maxFeePerGas) && amount4(p.cost) <= amount4(p.limit) && amount4(p.limit) <= limit2);
+      check30(p.chain === d.chain && p.claimer === d.address && p.asset === asset && p.pay === a.pay && p.receive === a.receive && p.send === a.send && p.lock === s.lock && p.funding === s.funding.txid && amount4(p.cost) === BigInt(p.gas) * amount4(p.maxFeePerGas) && amount4(p.cost) <= amount4(p.limit) && amount4(p.limit) <= limit2);
       return execute2("claim", p);
     }
     if (s.disclosed) return;
     const owner = (action, review3) => {
       const p = review3.plan;
-      check29(p.action === action && p.chain === d.chain && p.owner === d.address && p.asset === asset && p.atoms === a.send && p.receive === a.receive && p.bid === row2.bid && BigInt(p.value) === (action === "lock" ? amount4(a.send) * wei : 0n) && p.disclosesShare === (action === "refund"));
+      check30(p.action === action && p.chain === d.chain && p.owner === d.address && p.asset === asset && p.atoms === a.send && p.receive === a.receive && p.bid === row2.bid && BigInt(p.value) === (action === "lock" ? amount4(a.send) * wei : 0n) && p.disclosesShare === (action === "refund"));
       payerReserve(s, grant, gas(review3.fees, limit2));
-      if (action !== "lock") check29(p.lock === s.lock);
-      if (action === "release") check29(typeof p.xbt === "string" && /^[0-9a-f]{64}$/.test(p.xbt) && (!point4 || p.xbt === point4.txid && (p.xbtVout ?? 0) === point4.index) && (!s.funding || p.xbt === s.funding.txid && (p.xbtVout ?? 0) === (s.funding.vout ?? 0)));
+      if (action !== "lock") check30(p.lock === s.lock);
+      if (action === "release") check30(typeof p.xbt === "string" && /^[0-9a-f]{64}$/.test(p.xbt) && (!point4 || p.xbt === point4.txid && (p.xbtVout ?? 0) === point4.index) && (!s.funding || p.xbt === s.funding.txid && (p.xbtVout ?? 0) === (s.funding.vout ?? 0)));
       return execute2(action, review3);
     };
     if (stage === "escrow review") {
       if (Date.now() >= Math.min(s.deadline, a.expires) * 1e3) return;
       const archive = await backup2(raw);
-      check29(archive instanceof Blob && archive.size > 0);
+      check30(archive instanceof Blob && archive.size > 0);
       return owner("lock", await plan2("lock", archive));
     }
     if (stage !== "owner locked" && stage !== "owner released") return;
     const now5 = Math.floor(Date.now() / 1e3), { start, duration, deadline: deadline2 } = s.arc;
     const first2 = start + duration, locked3 = stage === "owner locked";
-    check29(Number.isSafeInteger(start) && Number.isSafeInteger(deadline2) && duration === a.lock && start < deadline2 && deadline2 < first2 && s.ownerHistory.lock.hash === s.lock);
+    check30(Number.isSafeInteger(start) && Number.isSafeInteger(deadline2) && duration === a.lock && start < deadline2 && deadline2 < first2 && s.ownerHistory.lock.hash === s.lock);
     const delivery = s.ownerNotice?.delivery;
     if (locked3 && !delivery && now5 < deadline2) {
       const p = await plan2("notice");
-      check29(p.lock === s.lock && p.eventId && Date.now() < p.expires);
+      check30(p.lock === s.lock && p.eventId && Date.now() < p.expires);
       return execute2("notice", p);
     }
     const early = locked3 && s.approved.get === "XBT" && s.xbtAnchor && !s.ready && !s.funding && now5 >= deadline2 && now5 < first2 - 3600;
@@ -36342,32 +36512,33 @@ zoo`.split("\n"));
         return status();
       }
       const { finalized, xbtScan } = refund.plan;
-      if (early) check29(finalized >= deadline2 && xbtScan?.observed >= deadline2 * 1e3 && xbtScan.XBT.headerVerified === true && xbtScan.XBT.matches.length === 0 && xbtScan.XBT.anchor.height === s.xbtAnchor.height && xbtScan.XBT.anchor.hash === s.xbtAnchor.hash);
-      else check29(finalized >= first2 + duration);
+      if (early) check30(finalized >= deadline2 && xbtScan?.observed >= deadline2 * 1e3 && xbtScan.XBT.headerVerified === true && xbtScan.XBT.matches.length === 0 && xbtScan.XBT.anchor.height === s.xbtAnchor.height && xbtScan.XBT.anchor.hash === s.xbtAnchor.hash);
+      else check30(finalized >= first2 + duration);
       return owner("refund", refund);
     }
     return status();
   }
   async function retryNotice(raw, s, row2, grant, valid) {
     const { event: event2, mid, delivery } = s.ownerNotice;
-    check29(valid() && grant.mode === "completion" && Number.isSafeInteger(grant.until) && delivery.eventId === event2.id && row2.notice === event2.id && row2.noticeStatus === "uncertain");
+    check30(valid() && grant.mode === "completion" && Number.isSafeInteger(grant.until) && delivery.eventId === event2.id && row2.notice === event2.id && row2.noticeStatus === "uncertain");
     const latest = await operatorSession(raw, s.offer);
-    check29(valid() && latest?.revision === s.revision && JSON.stringify(latest) === JSON.stringify(s));
+    check30(valid() && latest?.revision === s.revision && JSON.stringify(latest) === JSON.stringify(s));
     const retry = noticeRetryLive(s, valid);
-    check29(retry());
+    check30(retry());
     const p = await planAction(raw, row2, retry, "notice");
-    check29(retry() && p.offer === s.offer && p.revision === s.revision && p.lock === s.lock && p.mid === mid && p.eventId === event2.id && Date.now() < p.expires);
+    check30(retry() && p.offer === s.offer && p.revision === s.revision && p.lock === s.lock && p.mid === mid && p.eventId === event2.id && Date.now() < p.expires);
     return executeAction(raw, row2, retry, "notice", p);
   }
-  var check29, wei, same8;
+  var check30, wei, same8;
   var init_operator_auto_evm = __esm({
     "operator-auto-evm.mjs"() {
       init_recovery();
       init_operator_evm();
       init_operator_evm_flow();
       init_operator_fees();
+      init_operator_evm_gas();
       init_operator_settle();
-      check29 = (ok) => {
+      check30 = (ok) => {
         if (!ok) throw Error("Automatic settlement unavailable");
       };
       wei = 10000000000n;
@@ -36380,8 +36551,8 @@ zoo`.split("\n"));
   __export(operator_auto_utxo_exports, {
     advanceUtxo: () => advanceUtxo
   });
-  function atoms3(value2) {
-    check30(typeof value2 === "string" && /^[1-9][0-9]{0,18}$/.test(value2));
+  function atoms4(value2) {
+    check31(typeof value2 === "string" && /^[1-9][0-9]{0,18}$/.test(value2));
     return BigInt(value2);
   }
   function matches(s, r) {
@@ -36396,27 +36567,27 @@ zoo`.split("\n"));
   async function validatePlan(raw, s, kind, p, limit2) {
     const a = s.approved, recovery = kind === "recovery", swipe = kind === "swipe";
     const coin = recovery ? a.pay : a.get;
-    check30(p.kind === kind && p.offer === s.offer && p.asset === a.get && p.receive === a.receive && p.coin === coin && typeof p.server === "string" && p.server.length > 0);
-    const amount6 = atoms3(p.amount), fee4 = atoms3(p.fee), gross = atoms3(recovery ? a.send : a.receive);
-    check30(amount6 >= 546n && fee4 <= 100000n && gross - amount6 <= limit2 && amount6 + fee4 === (swipe ? atoms3(p.prevAmount) : gross));
+    check31(p.kind === kind && p.offer === s.offer && p.asset === a.get && p.receive === a.receive && p.coin === coin && typeof p.server === "string" && p.server.length > 0);
+    const amount6 = atoms4(p.amount), fee4 = atoms4(p.fee), gross = atoms4(recovery ? a.send : a.receive);
+    check31(amount6 >= 546n && fee4 <= 100000n && gross - amount6 <= limit2 && amount6 + fee4 === (swipe ? atoms4(p.prevAmount) : gross));
     if (a.kind === 7) {
-      check30(recovery && isUtxoChain(coin) && p.destination === await walletScript(raw, coin));
+      check31(recovery && isUtxoChain(coin) && p.destination === await walletScript(raw, coin));
       return;
     }
     const t2 = await inspectOperator(a, s.messages);
-    check30(t2.a === a.get && t2.b === a.pay && t2.lock.amount === atoms3(a.receive) && t2.second.amount === atoms3(a.send) && s.btcLock?.txid === t2.lock.txid && s.btcLock.vout === t2.lock.vout);
+    check31(t2.a === a.get && t2.b === a.pay && t2.lock.amount === atoms4(a.receive) && t2.second.amount === atoms4(a.send) && s.btcLock?.txid === t2.lock.txid && s.btcLock.vout === t2.lock.vout);
     if (kind === "refund" || swipe) {
-      check30(p.sequence === t2.refund.sequence && p.prevTxid === (swipe ? t2.refund.id : t2.lock.txid) && p.prevVout === (swipe ? 0 : t2.lock.vout) && atoms3(p.prevAmount) === (swipe ? t2.refund.outputs[0].amount : t2.lock.amount));
+      check31(p.sequence === t2.refund.sequence && p.prevTxid === (swipe ? t2.refund.id : t2.lock.txid) && p.prevVout === (swipe ? 0 : t2.lock.vout) && atoms4(p.prevAmount) === (swipe ? t2.refund.outputs[0].amount : t2.lock.amount));
       if (!swipe) {
-        check30(!s.refundHash && p.expectedTxid === t2.refund.id && amount6 === t2.refund.outputs[0].amount && p.destination === hex2(t2.refund.outputs[0].script));
+        check31(!s.refundHash && p.expectedTxid === t2.refund.id && amount6 === t2.refund.outputs[0].amount && p.destination === hex2(t2.refund.outputs[0].script));
         return t2.refund.id;
       }
-      check30(s.refundHash === t2.refund.id && atoms3(p.prevAmount) < gross);
+      check31(s.refundHash === t2.refund.id && atoms4(p.prevAmount) < gross);
     }
-    check30(p.destination === await walletScript(raw, coin));
-    if (!recovery) check30(p.destination === "0014" + a.destination);
+    check31(p.destination === await walletScript(raw, coin));
+    if (!recovery) check31(p.destination === "0014" + a.destination);
     if (kind === "claim") {
-      check30(t2.release && t2.claim.outputs[0].amount === amount6);
+      check31(t2.release && t2.claim.outputs[0].amount === amount6);
       return t2.claim.id;
     }
     return swipe ? p.expectedTxid : void 0;
@@ -36429,21 +36600,21 @@ zoo`.split("\n"));
     if (!valid()) return;
     const r = structuredClone(row2), s = await operatorSession(raw, r.offer);
     if (!matches(s, r) || !valid()) return;
-    const limit2 = atoms3(kind === "recovery" ? networkFee : payoutLimit);
-    check30(account7?.fingerprint === await fingerprint(raw) && valid());
+    const limit2 = atoms4(kind === "recovery" ? networkFee : payoutLimit);
+    check31(account7?.fingerprint === await fingerprint(raw) && valid());
     const review3 = await prepare3(raw, r.offer, account7);
-    check30(review3.revision === r.revision && !review3.txid && !review3.retry);
+    check31(review3.revision === r.revision && !review3.txid && !review3.retry);
     const expected = await validatePlan(raw, s, kind, review3.plan, limit2);
-    check30(valid() && await authorize(raw, account7, review3, valid) === kind + " signed");
+    check31(valid() && await authorize(raw, account7, review3, valid) === kind + " signed");
     const signed2 = await signedReview(raw, r.offer);
     const saved = await operatorSession(raw, r.offer);
-    check30(valid() && !signed2.retry && signed2.revision === r.revision + 1 && saved.revision === signed2.revision && saved.stage === kind + " signed" && same9(review3.plan, signed2.plan) && same9(signed2.plan, saved.pendingTx.plan) && signed2.txid === saved.pendingTx.txid && transaction(unhex(saved.pendingTx.raw)).id === signed2.txid && (expected === void 0 || expected === signed2.txid));
+    check31(valid() && !signed2.retry && signed2.revision === r.revision + 1 && saved.revision === signed2.revision && saved.stage === kind + " signed" && same9(review3.plan, signed2.plan) && same9(signed2.plan, saved.pendingTx.plan) && signed2.txid === saved.pendingTx.txid && transaction(unhex(saved.pendingTx.raw)).id === signed2.txid && (expected === void 0 || expected === signed2.txid));
     await rememberSigned?.(saved.pendingTx);
     const archive = await backup2(raw);
-    check30(archive instanceof Blob && archive.size > 60 && archive.size <= backupLimit && same9(saved, await operatorSession(raw, r.offer)) && valid());
+    check31(archive instanceof Blob && archive.size > 60 && archive.size <= backupLimit && same9(saved, await operatorSession(raw, r.offer)) && valid());
     return authorize(raw, account7, signed2, valid, archive, row2.autoId);
   }
-  var actions, check30, same9, evmHash;
+  var actions, check31, same9, evmHash;
   var init_operator_auto_utxo = __esm({
     "operator-auto-utxo.mjs"() {
       init_operator_peer();
@@ -36460,7 +36631,7 @@ zoo`.split("\n"));
         ["refund ready", "refund"],
         ["swipe ready", "swipe"]
       ]);
-      check30 = (ok) => {
+      check31 = (ok) => {
         if (!ok) throw Error("Automatic UTXO settlement unavailable");
       };
       same9 = (a, b2) => JSON.stringify(a) === JSON.stringify(b2);
@@ -36489,7 +36660,7 @@ zoo`.split("\n"));
     stopAutomatic: () => stopAutomatic
   });
   async function saveApproval(raw, s, id5, grant) {
-    check31(!s.imported && !s.historyOnly && s.route === "nostr-peer" && canApprove(s) && id5 === await identity(s) && grant.until === horizon(s) && grant.until > Date.now());
+    check32(!s.imported && !s.historyOnly && s.route === "nostr-peer" && canApprove(s) && id5 === await identity(s) && grant.until === horizon(s) && grant.until > Date.now());
     s.resumeApproval = { ...grant, id: id5 };
     await operatorSession(raw, s.offer, s);
   }
@@ -36515,18 +36686,18 @@ zoo`.split("\n"));
   }
   async function directQuote(raw, row2, account7, live2) {
     const { swapUnlock, viewUntil } = await session5().get(["swapUnlock", "viewUntil"]);
-    check31(swapUnlock?.iv?.length && viewUntil > Date.now());
+    check32(swapUnlock?.iv?.length && viewUntil > Date.now());
     const login = { id: swapUnlock.id, iv: String(swapUnlock.iv) };
     const s = await operatorSession(raw, row2.offer);
-    check31(live2() && current5(s, row2) && s.approved.kind === 5 && s.stage === "lock evidence" && s.route === "nostr-peer" && !s.imported && !s.funding && !s.pendingTx && !s.settlement && !s.resumeApproval && s.btcLock?.txid === row2.makerLock && s.btcLock.vout === row2.makerVout && s.messages.length === 5 && !await automatic(s));
+    check32(live2() && current5(s, row2) && s.approved.kind === 5 && s.stage === "lock evidence" && s.route === "nostr-peer" && !s.imported && !s.funding && !s.pendingTx && !s.settlement && !s.resumeApproval && s.btcLock?.txid === row2.makerLock && s.btcLock.vout === row2.makerVout && s.messages.length === 5 && !await automatic(s));
     const { checkMakerLock: checkMakerLock2 } = await Promise.resolve().then(() => (init_operator_peer(), operator_peer_exports));
     const { fundingTimeLeft: fundingTimeLeft2 } = await Promise.resolve().then(() => (init_operator_settle(), operator_settle_exports));
     const lock3 = await checkMakerLock2(raw, s.offer);
-    check31(live2() && lock3.asset === row2.asset && lock3.unit === s.approved.unit);
+    check32(live2() && lock3.asset === row2.asset && lock3.unit === s.approved.unit);
     if (lock3.depth < 6) return { waiting: true };
     if (!fundingTimeLeft2(lock3) || Date.now() >= horizon(s)) return { closed: true };
     const { plan: p, revision, expires } = await prepare3(raw, s.offer, account7);
-    check31(live2() && revision === s.revision && p.kind === "funding" && p.offer === row2.offer && p.coin === row2.pay && p.amount === row2.send && p.receive === row2.receive && p.asset === row2.asset);
+    check32(live2() && revision === s.revision && p.kind === "funding" && p.offer === row2.offer && p.coin === row2.pay && p.amount === row2.send && p.receive === row2.receive && p.asset === row2.asset);
     const quote2 = Object.freeze({
       id: await identity(s),
       mode: "completion",
@@ -36542,19 +36713,19 @@ zoo`.split("\n"));
       revision,
       planVersion: 2
     });
-    check31(live2() && Date.now() < expires);
+    check32(live2() && Date.now() < expires);
     previews.set(quote2, { login, account: account7, lock: s.btcLock.txid, vout: s.btcLock.vout });
     return quote2;
   }
   async function resumeDirect(raw, row2, account7, quote2, live2) {
     const preview2 = previews.get(quote2);
-    check31(preview2 && preview2.account === account7 && live2());
+    check32(preview2 && preview2.account === account7 && live2());
     const s = await operatorSession(raw, row2.offer);
-    check31(current5(s, row2) && s.revision === quote2.revision && s.approved.kind === 5 && s.stage === "lock evidence" && !s.resumeApproval && !s.funding && !s.pendingTx && !s.settlement && s.messages.length === 5 && s.btcLock?.txid === preview2.lock && s.btcLock.vout === preview2.vout && await identity(s) === quote2.id);
+    check32(current5(s, row2) && s.revision === quote2.revision && s.approved.kind === 5 && s.stage === "lock evidence" && !s.resumeApproval && !s.funding && !s.pendingTx && !s.settlement && s.messages.length === 5 && s.btcLock?.txid === preview2.lock && s.btcLock.vout === preview2.vout && await identity(s) === quote2.id);
     await guarded(async () => {
       const { lockGrants = {}, viewUntil, swapUnlock: v } = await session5().get(["lockGrants", "viewUntil", "swapUnlock"]);
       const { login } = preview2;
-      check31(live2() && Date.now() < quote2.expires && viewUntil > Date.now() && v && v.id === login.id && String(v.iv) === String(login.iv) && !lockGrants[quote2.id]);
+      check32(live2() && Date.now() < quote2.expires && viewUntil > Date.now() && v && v.id === login.id && String(v.iv) === String(login.iv) && !lockGrants[quote2.id]);
       await saveApproval(raw, s, quote2.id, quote2);
       previews.delete(quote2);
       lockGrants[quote2.id] = s.resumeApproval;
@@ -36566,11 +36737,11 @@ zoo`.split("\n"));
     return ["BTC", "LTC", "XBT"].includes(row2.asset) ? String(amount6 / 20n < 100000n ? amount6 / 20n : 100000n) : null;
   }
   async function fundingConsent(s, row2, q) {
-    check31(current5(s, row2) && s.stage === "draft" && !s.route && row2.event === s.outbox.id && !q.unsettled && q.shortfall > 0n && q.required === q.shortfall + q.available && row2.expires === Math.min(s.deadline, s.approved.expires) && Date.now() < row2.expires * 1e3);
+    check32(current5(s, row2) && s.stage === "draft" && !s.route && row2.event === s.outbox.id && !q.unsettled && q.shortfall > 0n && q.required === q.shortfall + q.available && row2.expires === Math.min(s.deadline, s.approved.expires) && Date.now() < row2.expires * 1e3);
     const { payerCost: payerCost2 } = await Promise.resolve().then(() => (init_operator_auto_evm(), operator_auto_evm_exports));
     const cost = payerCost2(s, q);
     const { swapUnlock, viewUntil } = await session5().get(["swapUnlock", "viewUntil"]);
-    check31(swapUnlock?.iv?.length && viewUntil > Date.now());
+    check32(swapUnlock?.iv?.length && viewUntil > Date.now());
     return {
       offer: row2.offer,
       bid: row2.bid,
@@ -36585,7 +36756,7 @@ zoo`.split("\n"));
   }
   async function lockQuote(raw, row2, account7, depositTotal) {
     const s = await operatorSession(raw, row2.offer);
-    check31(current5(s, row2) && row2.stage === "draft" && !s.route && row2.event === s.outbox.id);
+    check32(current5(s, row2) && row2.stage === "draft" && !s.route && row2.event === s.outbox.id);
     const id5 = await identity(s);
     const payoutLimit = payoutCap(row2);
     let gasLimit;
@@ -36611,27 +36782,27 @@ zoo`.split("\n"));
   }
   async function approveSwap(raw, row2, account7, quote2, live2, expires) {
     const valid = () => live2() && Date.now() < expires && expires <= quote2.until;
-    check31(valid());
+    check32(valid());
     if (quote2.login) {
       const { swapUnlock: swapUnlock2 } = await session5().get("swapUnlock");
-      check31(quote2.login === String(swapUnlock2?.iv) && quote2.offer === row2.offer && quote2.event === row2.event && quote2.bid === row2.bid && quote2.revision === row2.revision && row2.expires * 1e3 === quote2.until && ["ETH", "USDC"].includes(row2.pay) && ["XBT", "BTC", "LTC"].includes(row2.asset));
+      check32(quote2.login === String(swapUnlock2?.iv) && quote2.offer === row2.offer && quote2.event === row2.event && quote2.bid === row2.bid && quote2.revision === row2.revision && row2.expires * 1e3 === quote2.until && ["ETH", "USDC"].includes(row2.pay) && ["XBT", "BTC", "LTC"].includes(row2.asset));
     }
     const next = await lockQuote(raw, row2, account7, quote2.login ? quote2.total : void 0);
-    check31(next.id === quote2.id && next.input === quote2.input && next.feeScript === quote2.feeScript && next.charge === quote2.charge && next.payoutLimit === quote2.payoutLimit && BigInt(next.gasLimit ?? 0) <= BigInt(quote2.gasLimit ?? 0) && BigInt(next.total) <= BigInt(quote2.total) && BigInt(next.networkFee) <= BigInt(quote2.networkFee) && valid());
+    check32(next.id === quote2.id && next.input === quote2.input && next.feeScript === quote2.feeScript && next.charge === quote2.charge && next.payoutLimit === quote2.payoutLimit && BigInt(next.gasLimit ?? 0) <= BigInt(quote2.gasLimit ?? 0) && BigInt(next.total) <= BigInt(quote2.total) && BigInt(next.networkFee) <= BigInt(quote2.networkFee) && valid());
     const { swapUnlock } = await session5().get("swapUnlock");
-    check31(swapUnlock && (!quote2.login || quote2.login === String(swapUnlock.iv)) && valid());
+    check32(swapUnlock && (!quote2.login || quote2.login === String(swapUnlock.iv)) && valid());
     const s = await operatorSession(raw, row2.offer);
-    check31(current5(s, row2) && await identity(s) === quote2.id);
+    check32(current5(s, row2) && await identity(s) === quote2.id);
     let xbtAnchor;
     if (row2.asset === "XBT" && ["ETH", "USDC"].includes(row2.pay)) {
       const { observed, XBT } = await globalThis.paperclip.dispatch({ type: "tips" });
-      check31(XBT.chain === "XBT" && XBT.headerVerified === true && Number.isSafeInteger(XBT.height) && XBT.height > 0 && /^[a-f0-9]{64}$/.test(XBT.hash) && Number.isSafeInteger(observed) && observed <= Date.now() && Date.now() - observed < 3e4 && valid());
+      check32(XBT.chain === "XBT" && XBT.headerVerified === true && Number.isSafeInteger(XBT.height) && XBT.height > 0 && /^[a-f0-9]{64}$/.test(XBT.hash) && Number.isSafeInteger(observed) && observed <= Date.now() && Date.now() - observed < 3e4 && valid());
       xbtAnchor = { height: XBT.height, hash: XBT.hash };
     }
     const onQueued = async (queued) => guarded(async () => {
       const { lockGrants = {}, viewUntil, swapUnlock: now5 } = await session5().get(["lockGrants", "viewUntil", "swapUnlock"]);
-      check31(valid() && viewUntil > Date.now() && now5 && String(now5.iv) === String(swapUnlock.iv));
-      check31(await identity(queued) === quote2.id && queued.outbox.id === row2.event);
+      check32(valid() && viewUntil > Date.now() && now5 && String(now5.iv) === String(swapUnlock.iv));
+      check32(await identity(queued) === quote2.id && queued.outbox.id === row2.event);
       lockGrants[quote2.id] = {
         relay: { event: row2.event, next: Date.now() + 3e4, attempts: 1 },
         input: quote2.input,
@@ -36660,15 +36831,15 @@ zoo`.split("\n"));
   }
   async function completionQuote(raw, row2, live2) {
     const s = await operatorSession(raw, row2.offer);
-    check31(live2() && current5(s, row2) && s.stage === "owner locked" && s.route === "nostr-peer" && s.ownerHistory?.lock?.hash === s.lock && s.lock && s.ownerNotice?.delivery && !s.disclosed && !s.ownerPending && !s.ready && !s.settlement && !await automatic(s));
+    check32(live2() && current5(s, row2) && s.stage === "owner locked" && s.route === "nostr-peer" && s.ownerHistory?.lock?.hash === s.lock && s.lock && s.ownerNotice?.delivery && !s.disclosed && !s.ownerPending && !s.ready && !s.settlement && !await automatic(s));
     const { planAction: planAction2 } = await Promise.resolve().then(() => (init_operator_evm(), operator_evm_exports));
     const { feePreview: feePreview2 } = await Promise.resolve().then(() => (init_operator_fees(), operator_fees_exports));
     const { plan: p, fees: fees2 } = await planAction2(raw, row2, live2, "release");
     const d = s.settlementAccount, spent = s.ownerHistory.lock;
-    check31(live2() && p.offer === row2.offer && p.bid === row2.bid && p.revision === s.revision && p.action === "release" && p.owner === d.address && p.chain === d.chain && p.lock === s.lock && p.asset === row2.pay && p.atoms === row2.send && p.receive === row2.receive && d.external === row2.recipient && /^[0-9a-f]{64}$/.test(p.xbt));
+    check32(live2() && p.offer === row2.offer && p.bid === row2.bid && p.revision === s.revision && p.action === "release" && p.owner === d.address && p.chain === d.chain && p.lock === s.lock && p.asset === row2.pay && p.atoms === row2.send && p.receive === row2.receive && d.external === row2.recipient && /^[0-9a-f]{64}$/.test(p.xbt));
     const gas2 = BigInt(fees2.maxTotalFee), remaining = 2n * gas2 + 42000n * BigInt(fees2.maxFeePerGas);
     const paid = BigInt(spent.gas) * BigInt(spent.price), limit2 = BigInt(row2.receive) / 20n;
-    check31(gas2 > 0n && paid > 0n && limit2 > 0n && p.expires * 1e3 > Date.now());
+    check32(gas2 > 0n && paid > 0n && limit2 > 0n && p.expires * 1e3 > Date.now());
     return {
       id: await identity(s),
       releasePoint: { lock: s.lock, txid: p.xbt, index: p.xbtVout ?? 0 },
@@ -36686,14 +36857,14 @@ zoo`.split("\n"));
   async function resumeCompletion(raw, row2, quote2, live2) {
     const before = await session5().get("swapUnlock");
     const valid = () => live2() && Date.now() < quote2.expires && Date.now() < quote2.until;
-    check31(valid() && before.swapUnlock);
+    check32(valid() && before.swapUnlock);
     const next = await completionQuote(raw, row2, valid);
-    check31(next.id === quote2.id && JSON.stringify(next.releasePoint) === JSON.stringify(quote2.releasePoint) && next.charge === quote2.charge && next.payoutLimit === quote2.payoutLimit && BigInt(next.networkFee) <= BigInt(quote2.networkFee) && BigInt(next.gasLimit) <= BigInt(quote2.gasLimit));
+    check32(next.id === quote2.id && JSON.stringify(next.releasePoint) === JSON.stringify(quote2.releasePoint) && next.charge === quote2.charge && next.payoutLimit === quote2.payoutLimit && BigInt(next.networkFee) <= BigInt(quote2.networkFee) && BigInt(next.gasLimit) <= BigInt(quote2.gasLimit));
     await guarded(async () => {
       const { lockGrants = {}, viewUntil, swapUnlock: v } = await session5().get(["lockGrants", "viewUntil", "swapUnlock"]);
-      check31(valid() && viewUntil > Date.now() && v && v.id === before.swapUnlock.id && String(v.iv) === String(before.swapUnlock.iv) && !lockGrants[next.id]);
+      check32(valid() && viewUntil > Date.now() && v && v.id === before.swapUnlock.id && String(v.iv) === String(before.swapUnlock.iv) && !lockGrants[next.id]);
       const saved = await operatorSession(raw, row2.offer);
-      check31(current5(saved, row2) && valid());
+      check32(current5(saved, row2) && valid());
       await saveApproval(raw, saved, next.id, next);
       lockGrants[next.id] = next;
       await session5().set({ lockGrants });
@@ -36707,18 +36878,18 @@ zoo`.split("\n"));
         backupGroup = hex2(crypto.getRandomValues(new Uint8Array(16)));
         await storage2.set({ backupGroup });
       }
-      check31(/^[a-f0-9]{32}$/.test(backupGroup));
+      check32(/^[a-f0-9]{32}$/.test(backupGroup));
       return saveJournal(raw, backupGroup);
     });
   }
   async function saveJournal(raw, group) {
     const file = await exportJournal(raw, true);
-    check31(file instanceof Blob && file.size > 60 && file.size <= backupLimit);
+    check32(file instanceof Blob && file.size > 60 && file.size <= backupLimit);
     const bytes8 = new Uint8Array(await file.arrayBuffer());
-    check31(bytes8.length === file.size);
+    check32(bytes8.length === file.size);
     const sha2563 = await digest7(bytes8);
     const receipt = await globalThis.paperclip.saveSnapshot(bytes8, group, sha2563);
-    check31(receipt?.ok === true && receipt.sha256 === sha2563);
+    check32(receipt?.ok === true && receipt.sha256 === sha2563);
     return file;
   }
   async function automatic(s) {
@@ -36744,7 +36915,7 @@ zoo`.split("\n"));
   }
   async function stopAutomatic(raw, row2) {
     const s = await operatorSession(raw, row2.offer);
-    check31(current5(s, row2) && await identity(s) === row2.autoId);
+    check32(current5(s, row2) && await identity(s) === row2.autoId);
     return guarded(async () => {
       const { lockGrants = {} } = await session5().get("lockGrants");
       if (lockGrants[row2.autoId]?.until !== row2.autoUntil) return;
@@ -36758,7 +36929,7 @@ zoo`.split("\n"));
     return guarded(async () => {
       const { lockGrants } = await session5().get("lockGrants");
       const g = lockGrants?.[id5];
-      check31(valid() && g?.until === grant.until);
+      check32(valid() && g?.until === grant.until);
       const old = g[key2];
       const attempts = (old && (entry.event ? entry.event === old.event : entry.digest === old.digest) ? old.attempts : 0) + 1;
       g[key2] = { ...entry, attempts, next: Date.now() + Math.min(3e5, 3e4 * 2 ** (attempts - 1)) };
@@ -36776,7 +36947,7 @@ zoo`.split("\n"));
     const cutoff = sendBy(s);
     const valid = () => live2() && Date.now() < grant.until && (!["lock evidence", "funding signed"].includes(row2.stage) || cutoff === void 0 || Date.now() < cutoff * 1e3);
     if (row2.stage === "refund reply") {
-      check31(s.messages.length === 4 && s.outbox.id === row2.event && valid());
+      check32(s.messages.length === 4 && s.outbox.id === row2.event && valid());
       return deliver(raw, row2.offer, {
         offer: row2.offer,
         event: row2.event,
@@ -36792,25 +36963,26 @@ zoo`.split("\n"));
     if (permit.envelope) {
       if (Date.now() < grant.relay.next) return;
       const { event: event2 } = grant.relay;
-      await rememberAttempt(id5, grant, "relay", { event: event2 }, valid);
+      const updated = await rememberAttempt(id5, grant, "relay", { event: event2 }, valid);
+      if (s.resumeApproval) await saveApproval(raw, s, id5, updated);
       return retryEnvelope(raw, s, event2, valid);
     }
     const { walletView } = await session5().get("walletView"), account7 = walletView?.account;
-    check31(account7 && valid());
+    check32(account7 && valid());
     if (permit.replay || permit.payoutSigned) {
       const { digest: digest8, next } = grant.wire;
       if (Date.now() < next) return;
       await rememberAttempt(id5, grant, "wire", { digest: digest8 }, valid);
       const review4 = permit.replay ? await reviewRetry(raw, s.offer, account7) : await signedReview(raw, s.offer);
-      check31(valid() && review4.revision === s.revision && review4.txid === s.pendingTx.txid && JSON.stringify(review4.plan) === JSON.stringify(s.pendingTx.plan));
+      check32(valid() && review4.revision === s.revision && review4.txid === s.pendingTx.txid && JSON.stringify(review4.plan) === JSON.stringify(s.pendingTx.plan));
       const archive = await backup(raw);
-      check31(valid() && await pin((await operatorSession(raw, s.offer)).pendingTx) === digest8);
+      check32(valid() && await pin((await operatorSession(raw, s.offer)).pendingTx) === digest8);
       return authorize(raw, account7, review4, valid, archive, id5);
     }
     if (permit.resumable) {
       if (Date.now() < grant.resume?.next) return;
       const signed3 = await signedReview(raw, row2.offer);
-      check31(signed3.revision === s.revision && signed3.txid === s.pendingTx.txid && JSON.stringify(signed3.plan) === JSON.stringify(s.pendingTx.plan) && valid());
+      check32(signed3.revision === s.revision && signed3.txid === s.pendingTx.txid && JSON.stringify(signed3.plan) === JSON.stringify(s.pendingTx.plan) && valid());
       return submitPinned(raw, account7, signed3, id5, grant, valid, grant.resume?.pin ?? await pin([s.revision, s.pendingTx]));
     }
     if (["released", "recoverable", "refund ready", "swipe ready"].includes(row2.stage)) {
@@ -36827,39 +36999,39 @@ zoo`.split("\n"));
     if (s.pendingTx || s.funding) return;
     const review3 = await prepare3(raw, row2.offer, account7, grant.outpoints);
     const p = review3.plan;
-    check31(p.kind === "funding" && p.offer === row2.offer && review3.revision === row2.revision && p.coin === row2.pay && p.asset === row2.asset && p.receive === row2.receive && p.amount === row2.send && p.charge === grant.charge && p.feeScript === grant.feeScript && BigInt(p.fee) <= BigInt(grant.networkFee) && await inputPin(p.input, p.server) === grant.input && (!grant.planPin || grant.planPin === (grant.planVersion === 2 ? await directPlanPin(p) : await pin(p))) && valid());
+    check32(p.kind === "funding" && p.offer === row2.offer && review3.revision === row2.revision && p.coin === row2.pay && p.asset === row2.asset && p.receive === row2.receive && p.amount === row2.send && p.charge === grant.charge && p.feeScript === grant.feeScript && BigInt(p.fee) <= BigInt(grant.networkFee) && await inputPin(p.input, p.server) === grant.input && (!grant.planPin || grant.planPin === (grant.planVersion === 2 ? await directPlanPin(p) : await pin(p))) && valid());
     const signing = { plan: await pin(p), revision: s.revision };
     await guarded(async () => {
       const { lockGrants } = await session5().get("lockGrants");
-      check31(valid() && lockGrants?.[id5]?.until === grant.until);
+      check32(valid() && lockGrants?.[id5]?.until === grant.until);
       const g = lockGrants[id5];
       if (g.fundingStarted) {
-        check31(g.signing?.plan === signing.plan && g.signing.revision === signing.revision && !g.resume);
+        check32(g.signing?.plan === signing.plan && g.signing.revision === signing.revision && !g.resume);
         return;
       }
       g.signing = signing;
       g.fundingStarted = true;
       await session5().set({ lockGrants });
     });
-    check31(await authorize(raw, account7, review3, valid, void 0, id5) === "funding signed");
+    check32(await authorize(raw, account7, review3, valid, void 0, id5) === "funding signed");
     const signed2 = await signedReview(raw, row2.offer);
-    check31(JSON.stringify(signed2.plan) === JSON.stringify(p) && valid());
+    check32(JSON.stringify(signed2.plan) === JSON.stringify(p) && valid());
     const saved = await operatorSession(raw, row2.offer);
-    check31(saved.stage === "funding signed" && saved.revision === review3.revision + 1 && saved.revision === signed2.revision && saved.pendingTx.txid === signed2.txid && !saved.funding && valid());
+    check32(saved.stage === "funding signed" && saved.revision === review3.revision + 1 && saved.revision === signed2.revision && saved.pendingTx.txid === signed2.txid && !saved.funding && valid());
     return submitPinned(raw, account7, signed2, id5, grant, valid, await pin([saved.revision, saved.pendingTx]));
   }
   async function submitPinned(raw, account7, signed2, id5, grant, valid, fingerprint3) {
     await guarded(async () => {
       const { lockGrants } = await session5().get("lockGrants");
       const current7 = lockGrants?.[id5], prior = current7?.resume;
-      check31(valid() && current7?.fundingStarted && current7.until === grant.until && (!prior || prior.pin === fingerprint3 && Date.now() >= prior.next));
+      check32(valid() && current7?.fundingStarted && current7.until === grant.until && (!prior || prior.pin === fingerprint3 && Date.now() >= prior.next));
       const attempts = (prior?.attempts ?? 0) + 1;
       current7.resume = { pin: fingerprint3, attempts, next: Date.now() + Math.min(3e5, 3e4 * 2 ** (attempts - 1)) };
       await session5().set({ lockGrants });
     });
     const archive = await backup(raw);
     const saved = await operatorSession(raw, signed2.plan.offer);
-    check31(saved.stage === "funding signed" && !saved.funding && await pin([saved.revision, saved.pendingTx]) === fingerprint3 && valid());
+    check32(saved.stage === "funding signed" && !saved.funding && await pin([saved.revision, saved.pendingTx]) === fingerprint3 && valid());
     await rememberAttempt(id5, grant, "wire", { digest: await pin(saved.pendingTx) }, valid);
     return authorize(raw, account7, signed2, valid, archive, id5);
   }
@@ -36903,14 +37075,14 @@ zoo`.split("\n"));
       return next;
     });
   }
-  var check31, digest7, pin, identity, fields, inputPin, selected3, session5, guarded, current5, horizon, previews, directPlanPin;
+  var check32, digest7, pin, identity, fields, inputPin, selected3, session5, guarded, current5, horizon, previews, directPlanPin;
   var init_operator_auto = __esm({
     "operator-auto.mjs"() {
       init_recovery();
       init_operator_peer();
       init_operator_settle();
       init_transaction();
-      check31 = (ok) => {
+      check32 = (ok) => {
         if (!ok) throw Error("Automatic lock unavailable");
       };
       digest7 = async (data) => hex2(new Uint8Array(await crypto.subtle.digest("SHA-256", data)));
@@ -36958,7 +37130,7 @@ zoo`.split("\n"));
   });
   function moneroSummary(s) {
     const a = s.approved;
-    check32(s.xmrVersion === 1 && s.offer === a.offer && s.local === a.taker && s.messages[0].id === a.bid);
+    check33(s.xmrVersion === 1 && s.offer === a.offer && s.local === a.taker && s.messages[0].id === a.bid);
     return {
       offer: s.offer,
       bid: a.bid,
@@ -36997,23 +37169,23 @@ zoo`.split("\n"));
     };
   }
   async function save(raw, s, live2) {
-    check32(!s.historyOnly && s.xmrVersion === 1 && live2());
+    check33(!s.historyOnly && s.xmrVersion === 1 && live2());
     await operatorSession(raw, s.offer, s);
     return s;
   }
   async function savedCopy(raw, s, live2) {
     const file = await backup(raw);
     await verifyOperatorBackup(raw, file, s);
-    check32(await alive(raw, s, live2));
+    check33(await alive(raw, s, live2));
   }
   async function draftMonero(raw, terms9, event2, maker, external, live2) {
     return navigator.locks.request("paperclip-evm-index", async () => {
       const id5 = terms9.id;
-      check32(live2() && !await operatorSession(raw, id5));
+      check33(live2() && !await operatorSession(raw, id5));
       const input = { terms: terms9, event: event2, maker, nonce: hex2(crypto.getRandomValues(new Uint8Array(32))), firstHeight: await xmrAnchor() };
       let settlementAccount;
       if (terms9.kind === 7) {
-        check32(/^0x[0-9a-f]{40}$/.test(external) && BigInt(external) > 0n);
+        check33(/^0x[0-9a-f]{40}$/.test(external) && BigInt(external) > 0n);
         const chain2 = [terms9.pay, terms9.get].includes("ETH") ? 1 : 5042;
         let index = 0;
         for (const key2 of await operatorOffers(raw)) {
@@ -37021,7 +37193,7 @@ zoo`.split("\n"));
           if (d?.chain === chain2) index = Math.max(index, d.index + 1);
         }
         input.account = await settlementAddress(raw, chain2, index);
-        check32(input.account !== external);
+        check33(input.account !== external);
         settlementAccount = { chain: chain2, index, address: input.account, external };
       } else {
         const leader = terms9.get === "XMR";
@@ -37034,40 +37206,51 @@ zoo`.split("\n"));
       if (settlementAccount) s.settlementAccount = settlementAccount;
       s.revision = 0;
       s.stage = "draft";
-      check32(seconds() < s.deadline);
+      check33(seconds() < s.deadline);
       return save(raw, s, live2);
     });
   }
   async function publishMonero(raw, s, live2, permitted, onQueued, consent) {
-    check32(s.outbox.length > 0 && s.outbox.length <= 5 && await alive(raw, s, live2));
+    check33(s.outbox.length > 0 && s.outbox.length <= 5 && await alive(raw, s, live2));
     if (s.stage === "draft") {
-      check32(!s.route && seconds() < s.approved.expires);
+      await checkListing(s, native3);
+      s.initialEvent = s.outbox[0].id;
+      check33(!s.route && live2() && seconds() < s.approved.expires);
       if (consent) s.resumeApproval = consent;
       s.stage = "awaiting maker";
       s.route = "nostr-peer";
     }
-    check32(s.route === "nostr-peer");
-    if (s.stage === "awaiting maker" || s.stage === "negotiated") check32(seconds() < s.deadline);
-    if (s.receipt !== "Delivery uncertain") {
-      s.receipt = "Delivery uncertain";
-      await save(raw, s, live2);
-    }
+    check33(s.route === "nostr-peer");
+    if (s.stage === "awaiting maker" || s.stage === "negotiated") check33(seconds() < s.deadline);
+    if (s.relayRetry?.event === s.outbox[0].id && Date.now() < s.relayRetry.next) return s;
+    s.receipt = "Delivery uncertain";
+    await save(raw, s, live2);
     if (onQueued) await onQueued();
     await savedCopy(raw, s, live2);
-    for (const event2 of s.outbox) {
-      check32(await permitted() && live2() && seconds() < event2.created_at + 3600);
-      if (s.stage === "awaiting maker" || s.stage === "negotiated") check32(seconds() < s.deadline);
+    while (s.outbox.length) {
+      const event2 = s.outbox[0];
+      const attempts = s.relayRetry?.event === event2.id ? s.relayRetry.attempts + 1 : 1;
+      check33(Number.isSafeInteger(attempts) && attempts > 0);
+      if (attempts > 1 && s.stage === "awaiting maker" && event2.id === s.initialEvent)
+        await checkListing(s, native3);
+      check33(await permitted() && live2() && seconds() < event2.created_at + 3600);
+      if (s.stage === "awaiting maker" || s.stage === "negotiated") check33(seconds() < s.deadline);
+      s.relayRetry = { event: event2.id, attempts, next: Date.now() + Math.min(3e5, 1e4 * 2 ** (attempts - 1)) };
+      await save(raw, s, live2);
+      check33(await permitted() && live2());
       const reply = await native3({ type: "nostr-peer", approval: event2.id, event: event2 });
-      check32(reply.ack === event2.id && live2(), "Missing Monero peer acknowledgement");
+      check33(reply.ack === event2.id && live2(), "Missing Monero peer acknowledgement");
+      s.outbox.shift();
+      delete s.relayRetry;
+      if (s.outbox.length) await save(raw, s, live2);
     }
-    s.outbox = [];
     s.receipt = "Relay acknowledged";
     return save(raw, s, live2);
   }
   async function checkMoneroPeer(raw, s, live2) {
-    check32(s.stage === "awaiting maker" && s.route === "nostr-peer" && seconds() < s.deadline && await alive(raw, s, live2));
+    check33(s.stage === "awaiting maker" && s.route === "nostr-peer" && seconds() < s.deadline && await alive(raw, s, live2));
     const { events } = await native3({ type: "nostr-peer", since: s.messages[0].sent - 60 });
-    check32(live2() && Array.isArray(events) && events.length <= 256);
+    check33(live2() && Array.isArray(events) && events.length <= 256);
     const next = await receiveMoneroSession(raw, s, events, io());
     if (next.revision === s.revision) return s;
     if (next.acceptedAt && next.approved.kind === 5) await verifyContract(next);
@@ -37075,7 +37258,7 @@ zoo`.split("\n"));
     return save(raw, next, live2);
   }
   async function acceptMoneroContract(raw, s, funding4, live2) {
-    check32(s.stage === "needs contract" && s.approved.kind === 5 && await alive(raw, s, live2));
+    check33(s.stage === "needs contract" && s.approved.kind === 5 && await alive(raw, s, live2));
     const next = await prepareMoneroAcceptance(raw, s, { ...io(), contract: (a, keys) => createXmrContract(a, funding4, keys) });
     await verifyContract(next);
     next.revision = s.revision;
@@ -37086,32 +37269,32 @@ zoo`.split("\n"));
     return openXmrUtxo({ ...s, offer: s.offerRow }, { verifyProof: verifyLocalProof });
   }
   async function queueMoneroMessage(raw, s, payload, live2) {
-    check32(!s.outbox.length && s.acceptedAt && await alive(raw, s, live2));
+    check33(!s.outbox.length && s.acceptedAt && await alive(raw, s, live2));
     const { maker, taker, bid, kind } = s.approved;
     const now5 = seconds(), type = parseInt(payload.slice(0, 2), 16);
-    check32(payload.slice(2).startsWith("0a1c" + bid));
+    check33(payload.slice(2).startsWith("0a1c" + bid));
     const { mid, event: event2 } = await withMoneroBidKeys(
       raw,
       s.nonce,
       s.offer,
-      (keys) => sealMoneroMessage(keys.identity, maker, payload, now5)
+      (keys) => sealMoneroMessage(keys.identity, maker, payload, now5, needsHeader(s.approved))
     );
     if (kind === 5) {
-      check32([8, 9, 10].includes(type));
-      (s.settlement ??= []).push({ bound: true, src: taker, dst: maker, signer: taker, id: mid, sent: now5, payload });
+      check33([8, 9, 10].includes(type));
+      (s.settlement ??= []).push({ bound: true, headerSigned: needsHeader(s.approved), src: taker, dst: maker, signer: taker, id: mid, sent: now5, payload });
       await verifyContract(s);
-    } else check32(type === 19 && s.approved.get === "XMR" && s.lock);
+    } else check33(type === 19 && s.approved.get === "XMR" && s.lock);
     s.outbox = [event2];
     s.stage = "contract notice";
     return save(raw, s, live2);
   }
   async function receiveMoneroNotice(raw, s, type, live2) {
     const a = s.approved;
-    check32(s.acceptedAt && await alive(raw, s, live2));
-    if (a.kind === 5) check32(type === (await verifyContract(s)).plan.next);
-    else check32(type === 19 && a.pay === "XMR" && !s.notice);
+    check33(s.acceptedAt && await alive(raw, s, live2));
+    if (a.kind === 5) check33(type === (await verifyContract(s)).plan.next);
+    else check33(type === 19 && a.pay === "XMR" && !s.notice);
     const { events } = await native3({ type: "nostr-peer", since: Math.max(seconds() - 172800, s.messages[0].sent - 60) });
-    check32(Array.isArray(events) && events.length <= 256);
+    check33(Array.isArray(events) && events.length <= 256);
     const row2 = await withMoneroBidKeys(raw, s.nonce, s.offer, async (keys) => {
       let found;
       for (const event2 of events) {
@@ -37119,7 +37302,7 @@ zoo`.split("\n"));
         if (!m || m.signer !== a.maker || m.sent < s.messages[0].sent - 60 || !m.payload.startsWith(type.toString(16).padStart(2, "0") + "0a1c" + a.bid)) continue;
         const row3 = { ...m, src: a.maker, dst: a.taker, ...!m.bound ? { received: seconds() } : {} };
         if (!moneroEnvelope(a, row3)) continue;
-        check32(!found || found.id === m.id, "Conflicting maker replies");
+        check33(!found || found.id === m.id, "Conflicting maker replies");
         found = row3;
       }
       return found;
@@ -37134,7 +37317,7 @@ zoo`.split("\n"));
     return save(raw, s, live2);
   }
   async function scanMoneroLock(raw, s, live2) {
-    check32(s.acceptedAt && await alive(raw, s, live2));
+    check33(s.acceptedAt && await alive(raw, s, live2));
     const lock3 = await observeMonero(raw, s);
     if (lock3 && (lock3.txid !== s.xmrTxid || s.xmrDepth !== lock3.confirmations)) {
       s.xmrTxid = lock3.txid;
@@ -37145,7 +37328,7 @@ zoo`.split("\n"));
   }
   async function payMonero(raw, s, kind, feeLimit2, withEvidence, live2, observedEvmLock) {
     const locking = kind === "lock", field2 = locking ? "payment" : "sweep";
-    check32((locking || kind === "sweep") && s.acceptedAt && !s.outbox.length && s.route === "nostr-peer" && (locking ? !s.xmrTxid : s.xmrTxid) && await alive(raw, s, live2));
+    check33((locking || kind === "sweep") && s.acceptedAt && !s.outbox.length && s.route === "nostr-peer" && (locking ? !s.xmrTxid : s.xmrTxid) && await alive(raw, s, live2));
     const run3 = (draft) => withEvidence(s, async (share) => xmrOperation(
       raw,
       s,
@@ -37157,31 +37340,33 @@ zoo`.split("\n"));
     ));
     if (!s[field2]) {
       const prepared = await run3();
-      check32(prepared?.sealed && await alive(raw, s, live2));
+      check33(prepared?.sealed && await alive(raw, s, live2));
       if (locking && observedEvmLock) s.observedEvmLock = observedEvmLock;
       s[field2] = prepared;
       s.stage = "monero " + kind + " prepared";
       await save(raw, s, live2);
     }
-    check32(s.stage === "monero " + kind + " prepared");
+    check33(s.stage === "monero " + kind + " prepared");
     await savedCopy(raw, s, live2);
     const receipt = await run3(s[field2]);
-    check32(receipt.txid === s[field2].txid);
+    check33(receipt.txid === s[field2].txid);
     if (locking) s.xmrTxid = receipt.txid;
     s.stage = "monero " + kind + " submitted";
     return save(raw, s, live2);
   }
   async function confirmMoneroSweep(raw, s, live2) {
-    check32(s.stage === "monero sweep submitted" && await alive(raw, s, live2));
+    check33(s.stage === "monero sweep submitted" && await alive(raw, s, live2));
     const result = await moneroStatus(s.sweep.txid);
     if (!result || result.confirmations === s.sweepDepth) return s;
     s.sweepDepth = result.confirmations;
     if (result.confirmations >= 10) s.stage = s.approved.kind === 7 ? "evm payout" : s.approved.get === "XMR" ? "XMR received" : "recovered";
     return save(raw, s, live2);
   }
-  var check32, native3, io, same10, alive;
+  var check33, native3, io, same10, alive;
   var init_operator_xmr = __esm({
     "operator-xmr.mjs"() {
+      init_listing();
+      init_negotiated();
       init_vault();
       init_transaction();
       init_relay();
@@ -37196,7 +37381,7 @@ zoo`.split("\n"));
       init_operator_xmr_utxo();
       init_operator_evm_account();
       init_operator_auto();
-      check32 = (ok, msg = "Invalid Monero journal") => {
+      check33 = (ok, msg = "Invalid Monero journal") => {
         if (!ok) throw Error(msg);
       };
       native3 = (msg) => globalThis.paperclip.dispatch(msg);
@@ -37245,18 +37430,18 @@ zoo`.split("\n"));
   // operator-xmr-chain.mjs
   function fresh4(observed) {
     const age = Date.now() - observed;
-    check33(integer2(observed) && age >= -5e3 && age < 6e4, "stale chain evidence");
+    check34(integer2(observed) && age >= -5e3 && age < 6e4, "stale chain evidence");
   }
   function context(session8) {
     const s = structuredClone(session8), a = s.approved;
     if (typeof s.offer === "string") {
-      check33(s.offer === a.offer, "wrong offer ID");
+      check34(s.offer === a.offer, "wrong offer ID");
       s.offer = s.ad ?? s.offerRow;
     }
     const coin = a.get === "XMR" ? a.pay : a.get;
-    check33(a.kind === 5 && isUtxoChain(coin) && (a.get === "XMR" || a.pay === "XMR") && (a.network === void 0 || a.network === "main") && (a.depth === void 0 || a.depth === 6) && integer2(s.revision) && a.maker !== a.taker, "invalid session");
+    check34(a.kind === 5 && isUtxoChain(coin) && (a.get === "XMR" || a.pay === "XMR") && (a.network === void 0 || a.network === "main") && (a.depth === void 0 || a.depth === 6) && integer2(s.revision) && a.maker !== a.taker, "invalid session");
     const local6 = s.local ?? a.taker;
-    check33(local6 === a.taker || local6 === a.maker, "wrong local peer");
+    check34(local6 === a.taker || local6 === a.maker, "wrong local peer");
     const role = (a.get === "XMR" ? a.taker : a.maker) === local6 ? "leader" : "follower";
     a.feeRate = xmrUtxoRate(a, s.offer);
     const amount6 = BigInt(a.get === "XMR" ? a.send : a.receive);
@@ -37264,10 +37449,10 @@ zoo`.split("\n"));
   }
   async function usingKeys2(raw, c, fn2) {
     const { s, a, role, local: local6 } = c;
-    check33(raw instanceof Uint8Array && raw.length === 32 && (s.network === void 0 || s.network === "main-v1-" + layout(raw)), "wallet layout");
+    check34(raw instanceof Uint8Array && raw.length === 32 && (s.network === void 0 || s.network === "main-v1-" + layout(raw)), "wallet layout");
     return withMoneroBidKeys(raw, s.nonce, a.offer, (keys) => {
       const mine = { lockKey: pub2(keys.lock), adaptor: pub2(keys.share), view: point3(keys.view), spend: point3(keys.share) };
-      check33(pub2(keys.identity) === local6 && (!a[role] || Object.keys(mine).every((k) => a[role][k] === mine[k])), "local bid keys");
+      check34(pub2(keys.identity) === local6 && (!a[role] || Object.keys(mine).every((k) => a[role][k] === mine[k])), "local bid keys");
       return fn2(keys, mine);
     });
   }
@@ -37275,20 +37460,20 @@ zoo`.split("\n"));
     const { s, a, coin, role } = c;
     const destination3 = (await walletScript(raw, coin)).slice(4);
     if (creating) {
-      check33(role === "leader" && !a.contract && !s.settlement?.length && (!a.refundDestination || a.refundDestination === destination3), "unexpected contract stage");
+      check34(role === "leader" && !a.contract && !s.settlement?.length && (!a.refundDestination || a.refundDestination === destination3), "unexpected contract stage");
       const review3 = await inspectMoneroNegotiation(a, s.messages, now2(), io2.verifyProof);
-      check33(review3.next?.type === 7 && review3.proofsChecked === 1 && review3.pins.bid === a.bid && review3.pins.destination === a.destination, "missing follower pins");
+      check34(review3.next?.type === 7 && review3.proofsChecked === 1 && review3.pins.bid === a.bid && review3.pins.destination === a.destination, "missing follower pins");
       a.follower = review3.pins.follower;
       a.leader = await usingKeys2(raw, c, (_, pin3) => pin3);
       a.refundDestination = destination3;
       return;
     }
     const opened = await openXmrUtxo(s, io2);
-    check33(opened.plan.chain === coin && opened.plan.lock.amount === c.amount && integer2(s.acceptedAt) && s.acceptedAt <= now2() + 60, "wrong contract");
+    check34(opened.plan.chain === coin && opened.plan.lock.amount === c.amount && integer2(s.acceptedAt) && s.acceptedAt <= now2() + 60, "wrong contract");
     if (role === "leader") {
-      check33(hex2(opened.plan.refundSpend.outputs[0].script) === "0014" + destination3, "refund wallet");
+      check34(hex2(opened.plan.refundSpend.outputs[0].script) === "0014" + destination3, "refund wallet");
       a.refundDestination = destination3;
-    } else check33(destination3 === a.destination, "claim wallet");
+    } else check34(destination3 === a.destination, "claim wallet");
     await usingKeys2(raw, c, () => {
     });
     c.t = opened.plan;
@@ -37297,15 +37482,15 @@ zoo`.split("\n"));
   async function wallet2(io2, coin, op, data) {
     const fn2 = op === "coins" ? io2.coins : io2.history;
     if (fn2) return fn2(data.scripts ?? data.script, coin);
-    check33(typeof io2.endpoint === "string" && io2.endpoint && io2.endpoint !== "rpc", "wallet endpoint");
+    check34(typeof io2.endpoint === "string" && io2.endpoint && io2.endpoint !== "rpc", "wallet endpoint");
     return io2.native({ type: "wallet", coin, op, endpoint: io2.endpoint, ...data });
   }
   function header(coin, snapshot6) {
     fresh4(snapshot6.observed);
     const n2 = snapshot6[coin];
-    check33(!snapshot6.error && n2?.chain === coin && n2.headerVerified === true && hash5(n2.hash) && hash5(n2.block) && integer2(n2.height) && n2.height < 1e7 && integer2(n2.floor), "node snapshot");
+    check34(!snapshot6.error && n2?.chain === coin && n2.headerVerified === true && hash5(n2.hash) && hash5(n2.block) && integer2(n2.height) && n2.height < 1e7 && integer2(n2.floor), "node snapshot");
     const bytes8 = unhex(n2.origin, coin === "XBT" ? 164 : 80);
-    check33(coin === "XBT" || hex2(sha256(sha256(bytes8)).reverse()) === n2.block, "block hash");
+    check34(coin === "XBT" || hex2(sha256(sha256(bytes8)).reverse()) === n2.block, "block hash");
     return { n: n2, root: hex2(bytes8.slice(36, 68).reverse()) };
   }
   function quote(amount6, total, rate, service, count2) {
@@ -37323,7 +37508,7 @@ zoo`.split("\n"));
     let total = 0n, observed = Infinity, tip, height;
     async function verify4(row2) {
       const { txid: txid2, vout: vout2, branch: branch2, index: index2 } = row2;
-      check33(hash5(txid2) && integer2(vout2) && vout2 < 65536 && integer2(index2) && integer2(branch2), "funding outpoint");
+      check34(hash5(txid2) && integer2(vout2) && vout2 < 65536 && integer2(index2) && integer2(branch2), "funding outpoint");
       const script2 = await walletScript(raw, coin, { branch: branch2, index: index2 });
       const req = { type: coin.toLowerCase() + "-output", txid: txid2, index: vout2 };
       const snap = await io2.native(req);
@@ -37331,12 +37516,12 @@ zoo`.split("\n"));
       const verified = checkUtxoDeposit(coin, req, script2, snap, true);
       const prev = { txid: txid2, vout: vout2, branch: branch2, index: index2, script: script2, amount: String(verified.amount) };
       for (const k of Object.keys(prev))
-        check33(row2[k] === void 0 || row2[k] === prev[k], "changed wallet input");
+        check34(row2[k] === void 0 || row2[k] === prev[k], "changed wallet input");
       return { prev, n: n2, at: snap.observed };
     }
     for (let i = 0; i < rows.length; i += 4) {
       for (const { prev, n: n2, at } of await Promise.all(rows.slice(i, i + 4).map(verify4))) {
-        check33(n2.floor <= a.feeRate && (!tip || tip === n2.hash && height === n2.height), "funding tip or fee floor");
+        check34(n2.floor <= a.feeRate && (!tip || tip === n2.hash && height === n2.height), "funding tip or fee floor");
         tip = n2.hash;
         height = n2.height;
         observed = Math.min(observed, at);
@@ -37348,28 +37533,28 @@ zoo`.split("\n"));
     }
     const service = io2.coordination === true ? coordination(coin, amount6) : null;
     const cost = quote(amount6, total, a.feeRate, service, inputs.length);
-    check33(cost, "funding amount or fee floor");
+    check34(cost, "funding amount or fee floor");
     const single = inputs.length === 1;
     const { txid, vout, branch, index, script } = inputs[0];
     const changeKey = await withAddressKey(raw, coin, branch, index, (_, key2) => hex2(key2));
     const funding4 = single ? { txid, vout, branch, index, script, changeKey, amount: String(total), fee: String(cost) } : { inputs, changeKey, amount: String(total), fee: String(cost) };
     if (service) Object.assign(funding4, { charge: String(service.amount), feeScript: service.script });
-    else check33(input.charge === void 0 && input.feeScript === void 0, "missing fee policy");
+    else check34(input.charge === void 0 && input.feeScript === void 0, "missing fee policy");
     for (const k of ["changeKey", "amount", "fee", "charge", "feeScript"])
-      check33(input[k] === void 0 || input[k] === funding4[k], "changed wallet input");
+      check34(input[k] === void 0 || input[k] === funding4[k], "changed wallet input");
     return { funding: funding4, block: single ? blocks[0] : blocks, observed };
   }
   async function selectXmrFunding(raw, session8, io2) {
     const c = context(session8), { coin, amount: amount6, a } = c;
-    check33(c.role === "leader", "only leader funds");
+    check34(c.role === "leader", "only leader funds");
     await usingKeys2(raw, c, () => {
     });
     const paths = new Map((await publicAccounts(raw))[coin].flat().map(({ branch, index, program }) => ["0014" + hex2(program), { branch, index }]));
     const { rows, height } = await wallet2(io2, coin, "coins", { scripts: [...paths.keys()], allowRewards: true });
     const service = io2.coordination === true ? coordination(coin, amount6) : null;
-    check33(integer2(height) && Array.isArray(rows) && rows.length <= 512, "wallet inventory");
+    check34(integer2(height) && Array.isArray(rows) && rows.length <= 512, "wallet inventory");
     const candidates = rows.filter((r) => paths.has(r.script) && hash5(r.txid) && integer2(r.vout) && r.vout < 65536 && integer2(r.height) && r.height > 0 && height - r.height >= 5 && (r.matures === void 0 || r.matures <= height) && typeof r.amount === "string" && /^[1-9][0-9]{0,15}$/.test(r.amount) && BigInt(r.amount) <= 2100000000000000n).sort((x, y2) => Number(BigInt(x.amount) - BigInt(y2.amount)) || x.txid.localeCompare(y2.txid) || x.vout - y2.vout);
-    check33(new Set(candidates.map((r) => r.txid + ":" + r.vout)).size === candidates.length, "duplicate wallet output");
+    check34(new Set(candidates.map((r) => r.txid + ":" + r.vout)).size === candidates.length, "duplicate wallet output");
     const small = [];
     for (const row2 of candidates) {
       const input = { ...row2, ...paths.get(row2.script) };
@@ -37404,24 +37589,24 @@ zoo`.split("\n"));
   }
   async function history(io2, coin, script) {
     const reply = await wallet2(io2, coin, "swap-history", { script });
-    check33(!reply.error && Array.isArray(reply.rows) && reply.rows.length <= 128, "history");
+    check34(!reply.error && Array.isArray(reply.rows) && reply.rows.length <= 128, "history");
     return reply.rows;
   }
   function locate2(rows, ids) {
     const matches3 = rows.filter((r) => ids.includes(r.txid));
-    check33(matches3.length === 1 && integer2(matches3[0].height) && matches3[0].height > 0 && matches3[0].height < 1e7, "missing or ambiguous confirmed transaction");
+    check34(matches3.length === 1 && integer2(matches3[0].height) && matches3[0].height > 0 && matches3[0].height < 1e7, "missing or ambiguous confirmed transaction");
     return matches3[0];
   }
   async function evidence2(io2, coin, row2, index, prev, parent) {
     const { txid, height: at } = row2;
     const snap = await io2.native({ type: coin.toLowerCase() + "-spend", txid, index, height: at });
     const { n: n2, root } = header(coin, snap);
-    check33(n2.txid === txid && n2.index === index && n2.coinbase === false && integer2(n2.parentMtp) && n2.parentMtp > 0 && integer2(n2.tipMtp) && n2.tipMtp >= n2.parentMtp && Array.isArray(n2.utxo) && n2.utxo.length === 2 && n2.utxo.every((x) => typeof x === "boolean") && (n2.utxo[0] || !n2.utxo[1]), "invalid output evidence");
-    if (parent) check33(parent.tip === n2.hash && parent.height === n2.height && parent.tipMtp === n2.tipMtp && parent.block !== n2.block && parent.at < at && parent.parentMtp <= n2.parentMtp && !parent.unspent, "inconsistent chain path");
+    check34(n2.txid === txid && n2.index === index && n2.coinbase === false && integer2(n2.parentMtp) && n2.parentMtp > 0 && integer2(n2.tipMtp) && n2.tipMtp >= n2.parentMtp && Array.isArray(n2.utxo) && n2.utxo.length === 2 && n2.utxo.every((x) => typeof x === "boolean") && (n2.utxo[0] || !n2.utxo[1]), "invalid output evidence");
+    if (parent) check34(parent.tip === n2.hash && parent.height === n2.height && parent.tipMtp === n2.tipMtp && parent.block !== n2.block && parent.at < at && parent.parentMtp <= n2.parentMtp && !parent.unspent, "inconsistent chain path");
     const proof = { coin, raw: n2.raw, branch: n2.branch, pos: n2.pos, at, height: n2.height, tip: n2.hash, root };
     const result = (parent ? verifySpend : verifyInclusion)(coin, prev, proof, n2, 6);
     const tx = transaction(unhex(n2.raw)), out = tx.outputs[index];
-    check33(result.txid === txid && result.depth === n2.depth && out && n2.amount === String(out.amount) && n2.script === hex2(out.script), "wrong confirmed output");
+    check34(result.txid === txid && result.depth === n2.depth && out && n2.amount === String(out.amount) && n2.script === hex2(out.script), "wrong confirmed output");
     return {
       tx,
       raw: n2.raw,
@@ -37441,14 +37626,14 @@ zoo`.split("\n"));
   }
   function witness2(c, kind, parent, child) {
     const tx = c.t[kind], w = child.tx.inputs[0].witness;
-    check33(child.txid === tx.id && child.tx.segwit && hex2(w.at(-1)) === hex2(tx.script), "wrong spend witness");
-    if (tx.sequence) check33(
+    check34(child.txid === tx.id && child.tx.segwit && hex2(w.at(-1)) === hex2(tx.script), "wrong spend witness");
+    if (tx.sequence) check34(
       remainingLock(tx.sequence, child.at - parent.at, parent.parentMtp, child.parentMtp) <= 0,
       "premature mined spend"
     );
     const digest8 = spendDigest(c.coin, tx);
     function signature2(sig, role) {
-      check33(sig.at(-1) === (c.coin === "XBT" ? 33 : 1) && secp256k1.verify(
+      check34(sig.at(-1) === (c.coin === "XBT" ? 33 : 1) && secp256k1.verify(
         sig.slice(0, -1),
         digest8,
         unhex(c.a[role].lockKey, 33),
@@ -37456,10 +37641,10 @@ zoo`.split("\n"));
       ), "spend signature");
     }
     if (kind === "swipe") {
-      check33(w.length === 3 && !w[1].length, "swipe branch");
+      check34(w.length === 3 && !w[1].length, "swipe branch");
       signature2(w[0], "follower");
     } else {
-      check33(
+      check34(
         !w[0].length && (kind === "refundSpend" ? w.length === 5 && hex2(w[3]) === "01" : w.length === 4),
         "multisig branch"
       );
@@ -37536,15 +37721,15 @@ zoo`.split("\n"));
   }
   async function fundingPlan2(raw, c, io2, kind) {
     const { s, a, amount: amount6 } = c;
-    check33(c.role === "leader" && (kind === "contract" || c.payloads.length === 1), "funding stage");
+    check34(c.role === "leader" && (kind === "contract" || c.payloads.length === 1), "funding stage");
     const { funding: f2, block, observed } = await deposit(raw, c, io2, s.fundingInput ?? s.funding);
     c.observed = observed;
     const { raw: unsigned3, tx, change } = xmrFundingParent(a, f2);
     const destination3 = hex2(tx.outputs[0].script);
     const changeScript = "0014" + hex2(keyScript(unhex(f2.changeKey)).slice(3, 23));
-    check33(f2.feeScript !== changeScript, "repeated coordinator");
+    check34(f2.feeScript !== changeScript, "repeated coordinator");
     const txid = transaction(unsigned3).id;
-    if (kind === "lock") check33(c.t.lock.txid === txid && c.t.lock.vout === 0, "funding differs from contract");
+    if (kind === "lock") check34(c.t.lock.txid === txid && c.t.lock.vout === 0, "funding differs from contract");
     return {
       ...base(c, kind),
       funding: f2,
@@ -37560,7 +37745,7 @@ zoo`.split("\n"));
   function spendPlan(c, kind, tx, block, floor) {
     const out = tx.outputs[0], cost = tx.prevAmount - out.amount;
     const size2 = tx === c.t.refundSpend ? 82 + Math.ceil((153 + tx.script.length) / 4) : tx === c.t.swipe ? 82 + Math.ceil((78 + tx.script.length) / 4) : 150;
-    check33(cost > 0n && cost <= 100000n && cost >= fee2(floor, size2), "fee below relay floor");
+    check34(cost > 0n && cost <= 100000n && cost >= fee2(floor, size2), "fee below relay floor");
     return {
       ...base(c, kind),
       block,
@@ -37576,7 +37761,7 @@ zoo`.split("\n"));
   }
   function deadline(c, kind) {
     if (kind === "contract" || kind === "refundReply" || kind === "lock")
-      check33(now2() < c.s.messages[0].sent + 600, "bid expired before funding");
+      check34(now2() < c.s.messages[0].sent + 600, "bid expired before funding");
     if (c.observed !== void 0) fresh4(c.observed);
   }
   async function prepare4(raw, c, kind, io2) {
@@ -37586,31 +37771,31 @@ zoo`.split("\n"));
     if (kind === "contract" || kind === "lock") return fundingPlan2(raw, c, io2, kind);
     const leader = role === "leader";
     if (kind === "refundReply" || kind === "claimNotice") {
-      check33(
+      check34(
         kind === "refundReply" ? !leader && !payloads.length : leader && payloads.length === 1,
         "wrong message stage"
       );
       return spendPlan(c, kind, kind === "refundReply" ? t2.refund : t2.claim, null, 0);
     }
-    check33(
+    check34(
       payloads.length && ["claim", "refund", "refundSpend", "swipe", "release", "xmrLock"].includes(kind),
       "unexpected action"
     );
     const state = await trace(c, io2);
     const { status, block, remaining, floor } = state;
-    check33(
+    check34(
       state.available && status === (["refundSpend", "swipe"].includes(kind) ? "refund" : "lock"),
       "contract output unavailable"
     );
     if (kind === "xmrLock" || kind === "release") {
-      check33(leader === (kind === "release") && payloads.length === 2 && remaining > margin3 + (leader ? 0 : xmrAllowance) + 120, "wrong stage or unsafe lock window");
+      check34(leader === (kind === "release") && payloads.length === 2 && remaining > margin3 + (leader ? 0 : xmrAllowance) + 120, "wrong stage or unsafe lock window");
       for (const tx of [t2.refund, t2.refundSpend, t2.swipe]) spendPlan(c, kind, tx, block, floor);
       return spendPlan(c, kind, t2.claim, block, floor);
     }
-    if (kind === "claim") check33(!leader && payloads.length === 3 && remaining > margin3 + 120, "claim window");
-    if (kind === "refund") check33(!remaining, "lock timeout pending");
-    if (kind === "refundSpend") check33(leader && state.depth >= 1 && remaining > 0, "leader refund window");
-    if (kind === "swipe") check33(!leader && !remaining, "swipe timeout pending");
+    if (kind === "claim") check34(!leader && payloads.length === 3 && remaining > margin3 + 120, "claim window");
+    if (kind === "refund") check34(!remaining, "lock timeout pending");
+    if (kind === "refundSpend") check34(leader && state.depth >= 1 && remaining > 0, "leader refund window");
+    if (kind === "swipe") check34(!leader && !remaining, "swipe timeout pending");
     return spendPlan(c, kind, t2[kind], block, floor);
   }
   async function planXmrChain(raw, session8, kind, io2) {
@@ -37620,7 +37805,7 @@ zoo`.split("\n"));
     return plan2;
   }
   async function current6(c, kind, recheck, phase) {
-    check33(typeof recheck === "function" && await recheck(c.s.revision, c.a.bid, kind, phase) === true, "approval or revision changed");
+    check34(typeof recheck === "function" && await recheck(c.s.revision, c.a.bid, kind, phase) === true, "approval or revision changed");
     deadline(c, kind);
   }
   async function sign2(raw, c, plan2, keys) {
@@ -37629,7 +37814,7 @@ zoo`.split("\n"));
     if (kind === "contract") {
       const contract = createXmrContract(a, f2, keys);
       const t2 = await inspectXmrUtxo({ ...a, contract });
-      check33(t2.lock.txid === expectedTxid, "constructed lock differs");
+      check34(t2.lock.txid === expectedTxid, "constructed lock differs");
       return { contract, funding: f2, refundDestination: a.refundDestination };
     }
     if (kind === "refundReply") return { payload: await xmrRefundReply(a, keys) };
@@ -37640,15 +37825,15 @@ zoo`.split("\n"));
       const { branch, index } = inputs[i];
       return withAddressKey(raw, coin, branch, index, fn2);
     } }) : await xmrSpend(a, payloads, kind, keys);
-    check33(signed2.txid === expectedTxid && transaction(unhex(signed2.raw)).id === expectedTxid, "signed txid");
+    check34(signed2.txid === expectedTxid && transaction(unhex(signed2.raw)).id === expectedTxid, "signed txid");
     return signed2;
   }
   async function signXmrChain(raw, session8, review3, io2, recheck) {
     const c = context(session8), approved2 = structuredClone(review3), { kind } = approved2;
-    check33(kind !== "xmrLock", "XMR lock is read only");
+    check34(kind !== "xmrLock", "XMR lock is read only");
     await current6(c, kind, recheck, "before");
     const plan2 = await prepare4(raw, c, kind, io2);
-    check33(JSON.stringify(plan2) === JSON.stringify(approved2), "review changed");
+    check34(JSON.stringify(plan2) === JSON.stringify(approved2), "review changed");
     await current6(c, kind, recheck, "sign");
     const result = await usingKeys2(raw, c, (keys) => sign2(raw, c, plan2, keys));
     await current6(c, kind, recheck, "after");
@@ -37656,11 +37841,11 @@ zoo`.split("\n"));
   }
   async function recoverXmrChainShare(raw, session8, kind, io2, recheck) {
     const c = context(session8);
-    check33(kind === (c.role === "leader" ? "claim" : "refundSpend"), "wrong recovery role");
+    check34(kind === (c.role === "leader" ? "claim" : "refundSpend"), "wrong recovery role");
     await current6(c, kind, recheck, "before");
     await bind(raw, c, io2);
     const state = await trace(c, io2);
-    check33(state.status === kind, "no confirmed share disclosure");
+    check34(state.status === kind, "no confirmed share disclosure");
     await current6(c, kind, recheck, "recover");
     const share = await recoverXmrShare(c.a, c.payloads, kind, c.raw);
     try {
@@ -37671,7 +37856,7 @@ zoo`.split("\n"));
       throw error;
     }
   }
-  var check33, integer2, pub2, point3, fee2, hash5, now2, margin3, xmrAllowance;
+  var check34, integer2, pub2, point3, fee2, hash5, now2, margin3, xmrAllowance;
   var init_operator_xmr_chain = __esm({
     "operator-xmr-chain.mjs"() {
       init_crypto_lib();
@@ -37686,7 +37871,7 @@ zoo`.split("\n"));
       init_monero_negotiation();
       init_trusted_input();
       init_operator_xmr_utxo();
-      check33 = (ok, why) => {
+      check34 = (ok, why) => {
         if (!ok) throw Error("XMR contract: " + why);
       };
       integer2 = (n2) => Number.isSafeInteger(n2) && n2 >= 0;
@@ -37710,7 +37895,7 @@ zoo`.split("\n"));
   async function endpoint3(coin) {
     const { servers = {} } = await local4().get("servers");
     const server = servers[coin] || defaults[coin];
-    check34(typeof server === "string" && server.length > 0 && server !== "rpc", "wallet endpoint");
+    check35(typeof server === "string" && server.length > 0 && server !== "rpc", "wallet endpoint");
     return server;
   }
   async function available2(coin, funding4, owner) {
@@ -37720,8 +37905,8 @@ zoo`.split("\n"));
   }
   function terms8(raw, s) {
     const a = s.approved, leader = a.get === "XMR", coin = leader ? a.pay : a.get;
-    check34(
-      s.xmrVersion === 1 && !s.historyOnly && !s.imported && s.pending === false && s.local === a.taker && s.network === "main-v1-" + layout(raw) && s.offer === a.offer && s.messages[0].id === a.bid && s.deadline === s.messages[0].sent + 600 && a.kind === 5 && a.unit === 2 && (leader || a.pay === "XMR") && ["BTC", "LTC", "XBT"].includes(coin) && a.minimum === a.receive && a.variable === false && a.flexible === false && atoms4(a.send) && atoms4(a.receive) && Number.isSafeInteger(s.firstHeight) && s.firstHeight > 0,
+    check35(
+      s.xmrVersion === 1 && !s.historyOnly && !s.imported && s.pending === false && s.local === a.taker && s.network === "main-v1-" + layout(raw) && s.offer === a.offer && s.messages[0].id === a.bid && s.deadline === s.messages[0].sent + 600 && a.kind === 5 && a.unit === 2 && (leader || a.pay === "XMR") && ["BTC", "LTC", "XBT"].includes(coin) && a.minimum === a.receive && a.variable === false && a.flexible === false && atoms5(a.send) && atoms5(a.receive) && Number.isSafeInteger(s.firstHeight) && s.firstHeight > 0,
       "wrong journal"
     );
     return { coin, leader, rate: xmrUtxoRate(a, s.offerRow), amount: leader ? a.send : a.receive };
@@ -37729,7 +37914,7 @@ zoo`.split("\n"));
   async function preview(raw, s, input) {
     const { coin, leader, rate, amount: amount6 } = terms8(raw, s), a = s.approved;
     const script = await walletScript(raw, coin), server = await endpoint3(coin);
-    check34(script === "0014" + (leader ? a.refundDestination : a.destination), "wallet destination");
+    check35(script === "0014" + (leader ? a.refundDestination : a.destination), "wallet destination");
     const address7 = segwit(unhex(script.slice(4), 20), coin);
     const fp = await fingerprint(raw);
     const role = leader ? "leader" : "follower";
@@ -37738,21 +37923,21 @@ zoo`.split("\n"));
     if (leader) {
       const expected = coordination(coin, BigInt(amount6));
       const inputs = xmrFundingInputs(input);
-      check34(
-        inputs.every((i) => hash6(i.txid) && Number.isInteger(i.vout) && i.vout >= 0 && i.vout < 65536 && /^0014[0-9a-f]{40}$/.test(i.script) && i.script !== expected.script && atoms4(i.amount)) && atoms4(input.amount) && atoms4(input.fee) && BigInt(input.amount) <= 2100000000000000n && inputs.reduce((sum2, i) => sum2 + BigInt(i.amount), 0n) === BigInt(input.amount) && input.charge === charge && expected.amount === service.amount && input.feeScript === expected.script && segwit(unhex(expected.script.slice(4), 20), coin) === service.address,
+      check35(
+        inputs.every((i) => hash6(i.txid) && Number.isInteger(i.vout) && i.vout >= 0 && i.vout < 65536 && /^0014[0-9a-f]{40}$/.test(i.script) && i.script !== expected.script && atoms5(i.amount)) && atoms5(input.amount) && atoms5(input.fee) && BigInt(input.amount) <= 2100000000000000n && inputs.reduce((sum2, i) => sum2 + BigInt(i.amount), 0n) === BigInt(input.amount) && input.charge === charge && expected.amount === service.amount && input.feeScript === expected.script && segwit(unhex(expected.script.slice(4), 20), coin) === service.address,
         "funding quote"
       );
       const change = BigInt(input.amount) - BigInt(amount6) - BigInt(input.fee) - service.amount;
-      check34((change === 0n || change >= 546n) && BigInt(input.fee) <= 100000n && BigInt(input.fee) === fee3(rate, xmrFundingSize(inputs.length, true, change)), "funding fee");
+      check35((change === 0n || change >= 546n) && BigInt(input.fee) <= 100000n && BigInt(input.fee) === fee3(rate, xmrFundingSize(inputs.length, true, change)), "funding fee");
       if (inputs.every((i) => i.script === inputs[0].script))
         fundingAddress = segwit(unhex(inputs[0].script.slice(4), 20), coin);
-    } else check34(input === null, "unexpected funding input");
+    } else check35(input === null, "unexpected funding input");
     const fundingFee = input?.fee ?? "0";
     const refund = fee3(rate, 150), claim = refund + 12n;
     const refundSpend = fee3(rate, 150), swipe = fee3(rate, 131);
     const timeoutFee = refund + (leader ? refundSpend : swipe);
     const payoutLimit = timeoutFee > claim ? timeoutFee : claim;
-    check34(payoutLimit <= 100000n && payoutLimit + 546n <= BigInt(amount6), "payout fee cap");
+    check35(payoutLimit <= 100000n && payoutLimit + 546n <= BigInt(amount6), "payout fee cap");
     const binding3 = pin2([
       s.offer,
       a.bid,
@@ -37804,11 +37989,11 @@ zoo`.split("\n"));
   }
   async function quoteXmrChain(raw, session8, account7) {
     const s = structuredClone(session8), { coin, leader } = terms8(raw, s);
-    check34(same11(s, await operatorSession(raw, s.offer)), "stale quote");
+    check35(same11(s, await operatorSession(raw, s.offer)), "stale quote");
     const server = await endpoint3(coin);
     const input = leader ? s.funding ?? await selectXmrFunding(raw, s, sources3(server)) : null;
     const q = await preview(raw, s, input);
-    check34(q.server === server && q.fingerprint === account7.fingerprint && same11(s, await operatorSession(raw, s.offer)), "quote changed");
+    check35(q.server === server && q.fingerprint === account7.fingerprint && same11(s, await operatorSession(raw, s.offer)), "quote changed");
     return q;
   }
   function pinnedLock(s) {
@@ -37816,43 +38001,43 @@ zoo`.split("\n"));
     return !!legacyPin && s.resumeApproval === void 0 && a.kind === 5 && a.pay === "XBT" && a.get === "XMR" && s.stage === "contract notice" && s.acceptedAt > 0 && s.settlement?.length === 2 && s.outbox?.length === 0 && s.receipt === "Relay acknowledged" && r?.state === "acknowledged" && hash6(s.lock) && r.txid === s.lock && pin2([a.pay, s.lock, a.send, a.receive]) === legacyPin;
   }
   async function priorLockQuote(raw, s) {
-    check34(pinnedLock(s) && s.funding, "unknown lock");
+    check35(pinnedLock(s) && s.funding, "unknown lock");
     const r = s.chainTx.lock, p = r.plan, q = await preview(raw, s, s.funding);
     const reservations = xmrFundingInputs(q.input).map((i) => sent(q.coin, i));
     const flags = await local4().get(reservations);
-    check34(reservations.every((key2) => flags[key2] === s.lock) && p.kind === "lock" && p.expectedTxid === s.lock && transaction(unhex(r.raw)).id === s.lock && p.receive === q.receive && p.send === q.send && p.lockSeconds === s.approved.lock, "funding record");
+    check35(reservations.every((key2) => flags[key2] === s.lock) && p.kind === "lock" && p.expectedTxid === s.lock && transaction(unhex(r.raw)).id === s.lock && p.receive === q.receive && p.send === q.send && p.lockSeconds === s.approved.lock, "funding record");
     checkPlan(p, q);
     const { verifyContract: verifyContract2 } = await Promise.resolve().then(() => (init_operator_xmr(), operator_xmr_exports));
     const { plan: plan2, payloads } = await verifyContract2(s);
-    check34(payloads.length === 2 && plan2.lock.txid === s.lock && plan2.lock.vout === 0 && String(plan2.lock.amount) === q.amount, "contract lock");
+    check35(payloads.length === 2 && plan2.lock.txid === s.lock && plan2.lock.vout === 0 && String(plan2.lock.amount) === q.amount, "contract lock");
     return q;
   }
   function checkPlan(plan2, q) {
     const { kind } = plan2;
-    check34(plan2.coin === q.coin && plan2.offer === q.offer && plan2.bid === q.bid && plan2.role === q.role && String(plan2.feeRate) === q.feeRate, "wrong chain plan");
+    check35(plan2.coin === q.coin && plan2.offer === q.offer && plan2.bid === q.bid && plan2.role === q.role && String(plan2.feeRate) === q.feeRate, "wrong chain plan");
     if (kind === "contract" || kind === "lock") {
-      check34(q.role === "leader" && same11(plan2.funding, q.input) && plan2.fee === q.fundingFee && plan2.amount === q.amount && plan2.refundDestination === q.script.slice(4), "funding cap");
+      check35(q.role === "leader" && same11(plan2.funding, q.input) && plan2.fee === q.fundingFee && plan2.amount === q.amount && plan2.refundDestination === q.script.slice(4), "funding cap");
     } else {
       const spend2 = kind === "refundReply" ? "refund" : ["xmrLock", "release", "claimNotice"].includes(kind) ? "claim" : kind;
-      check34(
+      check35(
         plan2.fee === q[spend2 + "Fee"] && BigInt(q.amount) - BigInt(plan2.amount) <= BigInt(q.payoutLimit),
         "payout cap"
       );
       if (kind === "claim" || kind === "swipe" || kind === "refundSpend")
-        check34(plan2.destination === q.script, "payout destination");
+        check35(plan2.destination === q.script, "payout destination");
     }
   }
   async function seen(q, script, txid) {
     const r = await native4({ type: "wallet", coin: q.coin, endpoint: q.server, op: "swap-history", script });
-    check34(!r?.error && Array.isArray(r?.rows) && r.rows.length <= 128, "wallet history");
+    check35(!r?.error && Array.isArray(r?.rows) && r.rows.length <= 128, "wallet history");
     return r.rows.some((row2) => row2.txid === txid);
   }
   async function advanceXmrChain(raw, session8, grant, live2) {
     let s = structuredClone(session8);
     const { chain: q, xmrFee } = structuredClone(grant);
     const { leader, coin } = terms8(raw, s);
-    check34(
-      live2() === true && s.route === "nostr-peer" && s.outbox.length === 0 && atoms4(xmrFee) && BigInt(xmrFee) <= 10000000000n && same11(q, await preview(raw, s, q.input)) && (!s.funding || same11(s.funding, q.input)),
+    check35(
+      live2() === true && s.route === "nostr-peer" && s.outbox.length === 0 && atoms5(xmrFee) && BigInt(xmrFee) <= 10000000000n && same11(q, await preview(raw, s, q.input)) && (!s.funding || same11(s.funding, q.input)),
       "changed grant or journal"
     );
     const io2 = sources3(q.server);
@@ -37864,7 +38049,7 @@ zoo`.split("\n"));
       payMonero: payMonero2
     } = await Promise.resolve().then(() => (init_operator_xmr(), operator_xmr_exports));
     async function current7() {
-      check34(live2() === true && same11(s, await operatorSession(raw, s.offer)) && await endpoint3(coin) === q.server && live2() === true, "grant or revision expired");
+      check35(live2() === true && same11(s, await operatorSession(raw, s.offer)) && await endpoint3(coin) === q.server && live2() === true, "grant or revision expired");
       return true;
     }
     async function save2(fields2) {
@@ -37891,14 +38076,14 @@ zoo`.split("\n"));
     }
     async function ready(state2) {
       const lock3 = await observeMonero(raw, state2);
-      check34(lock3?.ready === true && lock3.txid === state2.xmrTxid && lock3.unlocked === true && lock3.confirmations >= 10 && lock3.inclusionVerified === true && lock3.address === state2.joint && lock3.amount === (leader ? state2.approved.receive : state2.approved.send), "Monero payment not ready");
+      check35(lock3?.ready === true && lock3.txid === state2.xmrTxid && lock3.unlocked === true && lock3.confirmations >= 10 && lock3.inclusionVerified === true && lock3.address === state2.joint && lock3.amount === (leader ? state2.approved.receive : state2.approved.send), "Monero payment not ready");
       return lock3;
     }
     async function pay(kind) {
       return payMonero2(raw, s, kind, xmrFee, async (state2, use) => {
         await current7();
         if (kind === "lock") {
-          check34(!leader && !state2.xmrTxid && !await observeMonero(raw, state2), "existing Monero payment");
+          check35(!leader && !state2.xmrTxid && !await observeMonero(raw, state2), "existing Monero payment");
           await plan2("xmrLock");
           await current7();
           return use();
@@ -37918,16 +38103,16 @@ zoo`.split("\n"));
       if (old && await seen(q, old.plan.destination, old.txid)) return s;
       const p = await plan2(kind);
       const guard = async () => {
-        if (funding4) check34(await available2(coin, q.input, p.expectedTxid), "reserved or frozen input");
+        if (funding4) check35(await available2(coin, q.input, p.expectedTxid), "reserved or frozen input");
         return current7();
       };
       await guard();
       const signed2 = await signXmrChain(raw, s, p, io2, guard);
-      check34(
+      check35(
         transaction(unhex(signed2.raw)).id === p.expectedTxid && signed2.txid === p.expectedTxid,
         "signed transaction mismatch"
       );
-      if (old) check34(old.state === "uncertain" && old.raw === signed2.raw && old.txid === signed2.txid && same11({ ...old.plan, revision: p.revision }, p), "different retry transaction");
+      if (old) check35(old.state === "uncertain" && old.raw === signed2.raw && old.txid === signed2.txid && same11({ ...old.plan, revision: p.revision }, p), "different retry transaction");
       const record = { ...signed2, plan: p, state: "uncertain" };
       await save2({
         chainTx: { ...s.chainTx, [kind]: record },
@@ -37941,7 +38126,7 @@ zoo`.split("\n"));
       await guard();
       if (kind === "claim") await ready(s);
       const fresh6 = await plan2(kind);
-      check34(same11({ ...p, revision: s.revision }, fresh6), "changed chain after backup");
+      check35(same11({ ...p, revision: s.revision }, fresh6), "changed chain after backup");
       if (funding4) {
         await guard();
         const reservations = xmrFundingInputs(q.input).map((i) => [sent(coin, i), signed2.txid]);
@@ -37956,7 +38141,7 @@ zoo`.split("\n"));
         txid: signed2.txid,
         raw: signed2.raw
       });
-      check34(!result?.error && result?.txid === signed2.txid, "missing broadcast acknowledgement");
+      check35(!result?.error && result?.txid === signed2.txid, "missing broadcast acknowledgement");
       return save2({
         chainTx: { ...s.chainTx, [kind]: { ...record, state: "acknowledged" } },
         stage: "chain " + kind + " submitted",
@@ -37965,7 +38150,7 @@ zoo`.split("\n"));
     }
     await current7();
     if (s.stage === "needs contract") {
-      check34(leader && !s.acceptedAt && !s.funding && await available2(coin, q.input), "funding unavailable");
+      check35(leader && !s.acceptedAt && !s.funding && await available2(coin, q.input), "funding unavailable");
       const draft = { ...s, funding: q.input };
       const p = await planXmrChain(raw, draft, "contract", io2);
       checkPlan(p, q);
@@ -37977,11 +38162,11 @@ zoo`.split("\n"));
         contract: () => contract
       });
       await verifyContract2(next);
-      check34(await available2(coin, q.input), "input no longer available");
+      check35(await available2(coin, q.input), "input no longer available");
       await current7();
       return save2({ ...next, revision: s.revision, funding: q.input });
     }
-    check34(s.acceptedAt && (!leader || s.funding), "missing contract or input");
+    check35(s.acceptedAt && (!leader || s.funding), "missing contract or input");
     if (["monero sweep submitted", "XMR received", "recovered", coin + " received", "counterparty swipe"].includes(s.stage)) return s;
     if (s.stage === "monero sweep prepared" && s.sweep && await moneroStatus(s.sweep.txid))
       return save2({ stage: "monero sweep submitted", receipt: "Monero sweep observed" });
@@ -37991,18 +38176,18 @@ zoo`.split("\n"));
       if (!leader) return receiveMoneroNotice2(raw, s, 9, live2);
       const record = s.chainTx?.lock;
       if (record?.state === "acknowledged") {
-        check34(record.txid === t2.lock.txid && s.lock === record.txid, "wrong acknowledged lock");
+        check35(record.txid === t2.lock.txid && s.lock === record.txid, "wrong acknowledged lock");
         return message("claimNotice");
       }
       if (record && await seen(q, t2.lock.script, t2.lock.txid)) {
         const proof = await readXmrChain(raw, s, io2);
-        check34(proof.lockTxid === record.txid, "wrong recovered lock");
+        check35(proof.lockTxid === record.txid, "wrong recovered lock");
         if (proof.status === "lock" && proof.available && proof.remaining > 0) return message("claimNotice");
       } else return navigator.locks.request("addresses-" + q.fingerprint, () => submit("lock"));
     }
     if (!await seen(q, t2.lock.script, t2.lock.txid)) return s;
     const state = await readXmrChain(raw, s, io2);
-    check34(state.lockTxid === t2.lock.txid && (!s.lock || s.lock === t2.lock.txid), "changed script lock");
+    check35(state.lockTxid === t2.lock.txid && (!s.lock || s.lock === t2.lock.txid), "changed script lock");
     if (!s.lock || s.lockDepth === void 0) await save2({ lock: t2.lock.txid, lockDepth: state.lockDepth });
     if (state.status === "claim" || state.status === "refundSpend") {
       const sweep = leader === (state.status === "claim");
@@ -38014,7 +38199,7 @@ zoo`.split("\n"));
       if (!leader && !s.payment && !s.xmrTxid) return save2({ stage: "recovered", receipt: "Unfunded swap refunded" });
       const lock3 = await scanMoneroLock2(raw, s, live2);
       if (!lock3?.ready || lock3.txid !== s.xmrTxid) return s;
-      check34(leader || s.payment?.txid === lock3.txid, "recovery payment mismatch");
+      check35(leader || s.payment?.txid === lock3.txid, "recovery payment mismatch");
       return pay("sweep");
     }
     if (state.status === "swipe") {
@@ -38030,7 +38215,7 @@ zoo`.split("\n"));
       if (!state.remaining && s.xmrTxid && s.payment?.txid === s.xmrTxid) return submit("swipe");
       return s;
     }
-    check34(state.status === "lock", "unexpected contract state");
+    check35(state.status === "lock", "unexpected contract state");
     if (!state.remaining) return submit("refund");
     if (leader) {
       if (payloads.length !== 2 || state.remaining <= 3720) return s;
@@ -38039,22 +38224,22 @@ zoo`.split("\n"));
       return message("release");
     }
     if (!s.xmrTxid) {
-      check34(payloads.length === 2, "unexpected release before payment");
+      check35(payloads.length === 2, "unexpected release before payment");
       if (state.remaining <= 7320) return s;
       const lock3 = await scanMoneroLock2(raw, s, live2);
       if (lock3) {
-        check34(s.payment?.txid === lock3.txid, "unexpected Monero lock");
+        check35(s.payment?.txid === lock3.txid, "unexpected Monero lock");
         return s;
       }
       return pay("lock");
     }
-    check34(s.payment?.txid === s.xmrTxid, "unbound Monero payment");
+    check35(s.payment?.txid === s.xmrTxid, "unbound Monero payment");
     if (payloads.length === 2) return receiveMoneroNotice2(raw, s, 10, live2);
     if (state.remaining <= 3720) return s;
     if (!(await scanMoneroLock2(raw, s, live2))?.ready) return s;
     return submit("claim");
   }
-  var check34, hash6, atoms4, pin2, native4, local4, fee3, sent, sources3, legacyPin;
+  var check35, hash6, atoms5, pin2, native4, local4, fee3, sent, sources3, legacyPin;
   var init_operator_xmr_steps = __esm({
     "operator-xmr-steps.mjs"() {
       init_crypto_lib();
@@ -38071,11 +38256,11 @@ zoo`.split("\n"));
       init_operator_xmr_wallet();
       init_operator_xmr_utxo();
       init_operator_xmr_chain();
-      check34 = (ok, reason) => {
+      check35 = (ok, reason) => {
         if (!ok) throw Error("Monero settlement: " + reason);
       };
       hash6 = (s) => typeof s === "string" && /^[a-f0-9]{64}$/.test(s) && !/^0+$/.test(s);
-      atoms4 = (s) => typeof s === "string" && /^[1-9][0-9]{0,18}$/.test(s);
+      atoms5 = (s) => typeof s === "string" && /^[1-9][0-9]{0,18}$/.test(s);
       pin2 = (data) => hex2(sha256(new TextEncoder().encode(JSON.stringify(data))));
       native4 = (req) => globalThis.paperclip.dispatch(req);
       local4 = () => chrome.storage.local;
@@ -38088,76 +38273,76 @@ zoo`.split("\n"));
 
   // operator-xmr-evm.mjs
   function shape2(c, start, deadline2) {
-    const { owner, claimer: claimer2, claim, refund, nonce, duration, arc: arc3, value: value2, contract } = c;
-    check35(positive3(start) && start < 1e11, "start");
+    const { owner, claimer: claimer2, claim, refund, nonce, duration, arc: arc4, value: value2, contract } = c;
+    check36(positive3(start) && start < 1e11, "start");
     const deadlines = [1, 2, 3].map((i) => start + i * duration);
     const limit2 = Math.min(start + 7200 + allowance, deadlines[0] - 2 * margin4);
     deadline2 ??= limit2;
-    check35(positive3(deadline2) && deadline2 > start + 1800 && deadline2 <= limit2, "funding deadline");
-    const tuple = [owner, claimer2, claim, refund, ...deadlines, ...arc3 ? [] : [ZeroAddress], value2, nonce];
+    check36(positive3(deadline2) && deadline2 > start + 1800 && deadline2 <= limit2, "funding deadline");
+    const tuple = [owner, claimer2, claim, refund, ...deadlines, ...arc4 ? [] : [ZeroAddress], value2, nonce];
     const type = contract.getFunction("claim").inputs[0];
     const id5 = keccak256(AbiCoder.defaultAbiCoder().encode([type], [tuple]));
     return { start, deadline: deadline2, deadlines, tuple, id: id5 };
   }
   function readNotice(row2, leader, follower, a) {
     const { bid, lock: duration } = a;
-    check35(
+    check36(
       moneroEnvelope(a, row2) && row2.signer === leader && row2.src === leader && row2.dst === follower,
       "unauthenticated lock notice"
     );
     const [, parent, addr, t1, t2, t3, tx, end] = decode(row2.payload, 19, "bbiiibi");
     const owner = new TextDecoder().decode(addr), lock3 = "0x" + hex2(tx);
-    check35(hex2(parent) === bid && account6(owner) && word7(lock3) && t2 - t1 === BigInt(duration) && t3 - t2 === BigInt(duration), "lock notice mismatch");
+    check36(hex2(parent) === bid && account6(owner) && word7(lock3) && t2 - t1 === BigInt(duration) && t3 - t2 === BigInt(duration), "lock notice mismatch");
     return { owner: owner.toLowerCase(), lock: lock3, start: Number(t1) - duration, deadline: Number(end) };
   }
   function checkShare2(bytes8, pin3, expected) {
-    check35(bytes8 instanceof Uint8Array && bytes8.length === 32, "missing share");
+    check36(bytes8 instanceof Uint8Array && bytes8.length === 32, "missing share");
     const scalar3 = "0x" + hex2(bytes8), n2 = BigInt(scalar3);
-    check35(n2 > 0n && n2 < Wn.Point.Fn.ORDER && commitment(scalar3) === expected && hex2(secp256k1.getPublicKey(bytes8)) === pin3.adaptor && Wn.Point.BASE.multiply(n2).toHex() === pin3.spend, "share mismatch");
+    check36(n2 > 0n && n2 < Wn.Point.Fn.ORDER && commitment(scalar3) === expected && hex2(secp256k1.getPublicKey(bytes8)) === pin3.adaptor && Wn.Point.BASE.multiply(n2).toHex() === pin3.spend, "share mismatch");
   }
   async function arcChecks(req, c, swap, tag2, locking) {
     const { contract, owner, claimer: claimer2 } = c;
     const payout = arcPayout(swap.id);
     for (const address7 of [escrow, owner, claimer2, payout]) {
       const data = "0xfe575a87" + address7.slice(2).padStart(64, "0");
-      check35(await req("eth_call", { to: "0x3600000000000000000000000000000000000000", data }, tag2) === "0x" + "0".repeat(64), "Arc blocklist");
+      check36(await req("eth_call", { to: "0x3600000000000000000000000000000000000000", data }, tag2) === "0x" + "0".repeat(64), "Arc blocklist");
     }
     if (locking) {
       const data = contract.encodeFunctionData("stage", [swap.id]);
-      check35(await req("eth_call", { to: escrow, data }, tag2) === "0x" + "0".repeat(64) && await req("eth_getTransactionCount", payout, tag2) === "0x0", "existing Arc swap");
+      check36(await req("eth_call", { to: escrow, data }, tag2) === "0x" + "0".repeat(64) && await req("eth_getTransactionCount", payout, tag2) === "0x0", "existing Arc swap");
     }
   }
   async function inclusion(req, c, tx, event2, args, from) {
     const r = await req("eth_getTransactionReceipt", tx);
     const expected = c.contract.encodeEventLog(event2, args);
     const logs = r.logs.filter((l2) => l2.address?.toLowerCase() === escrow), l = logs[0];
-    check35(r.status === "0x1" && r.from?.toLowerCase() === from && r.to?.toLowerCase() === escrow && logs.length === 1 && !l.removed && l.transactionHash === tx && l.transactionIndex === r.transactionIndex && l.blockHash === r.blockHash && l.blockNumber === r.blockNumber && l.data === expected.data && JSON.stringify(l.topics) === JSON.stringify(expected.topics), "receipt event");
+    check36(r.status === "0x1" && r.from?.toLowerCase() === from && r.to?.toLowerCase() === escrow && logs.length === 1 && !l.removed && l.transactionHash === tx && l.transactionIndex === r.transactionIndex && l.blockHash === r.blockHash && l.blockNumber === r.blockNumber && l.data === expected.data && JSON.stringify(l.topics) === JSON.stringify(expected.topics), "receipt event");
     await req("eth_getCode", escrow, r.blockNumber);
     return r;
   }
   async function snapshot5(c, readers, locking = false, priorStart) {
-    const { chain: chain2, arc: arc3, lock: lock3, settlement: settlement2, contract, abi: abi2, owner, claimer: claimer2 } = c;
+    const { chain: chain2, arc: arc4, lock: lock3, settlement: settlement2, contract, abi: abi2, owner, claimer: claimer2 } = c;
     return finalizedSnapshot(chain2, readers, async (provider, { head }) => {
       const req = (method, ...params) => provider.request({ method, params });
       const finalized = Number(head.timestamp);
       if (locking) {
-        if (!arc3) return { finalized };
+        if (!arc4) return { finalized };
         const swap2 = shape2(c, priorStart ?? finalized);
-        check35(swap2.start <= finalized && clock5() < swap2.deadline - allowance, "expired Arc draft");
+        check36(swap2.start <= finalized && clock5() < swap2.deadline - allowance, "expired Arc draft");
         await arcChecks(req, c, swap2, head.number, true);
         return { finalized, start: swap2.start };
       }
-      check35(word7(lock3), "missing lock");
+      check36(word7(lock3), "missing lock");
       const receipt = await req("eth_getTransactionReceipt", lock3);
       const block = await req("eth_getBlockByNumber", receipt.blockNumber, false);
       const mined2 = Number(block.timestamp);
       const swap = shape2(c, c.start ?? mined2, c.deadline);
       const { id: id5, start, deadlines, deadline: deadline2 } = swap;
-      check35(start <= mined2 && mined2 <= finalized && block.hash === receipt.blockHash && block.number === receipt.blockNumber, "lock inclusion");
-      await inclusion(req, c, lock3, arc3 ? "Locked" : "New", arc3 ? [id5] : [id5, swap.tuple], owner);
+      check36(start <= mined2 && mined2 <= finalized && block.hash === receipt.blockHash && block.number === receipt.blockNumber, "lock inclusion");
+      await inclusion(req, c, lock3, arc4 ? "Locked" : "New", arc4 ? [id5] : [id5, swap.tuple], owner);
       const e = await observe({ ...c, start, deadline: deadline2 }, abi2, provider, lock3, settlement2);
-      check35(
-        e.now === finalized && e.id === id5 && (!arc3 || e.payout?.toLowerCase() === arcPayout(id5)),
+      check36(
+        e.now === finalized && e.id === id5 && (!arc4 || e.payout?.toLowerCase() === arcPayout(id5)),
         "wrong escrow"
       );
       const state = {
@@ -38173,15 +38358,15 @@ zoo`.split("\n"));
         outcome: e.outcome
       };
       if (!e.outcome) {
-        if (arc3) await arcChecks(req, c, swap, head.number, false);
-        else check35(BigInt(await req("eth_getBalance", escrow, head.number)) >= c.value, "underfunded ETH");
+        if (arc4) await arcChecks(req, c, swap, head.number, false);
+        else check36(BigInt(await req("eth_getBalance", escrow, head.number)) >= c.value, "underfunded ETH");
         return state;
       }
       const claimed = e.outcome === "claimed";
-      check35(e.stage === 3 && (claimed || e.outcome === "refunded") && word7(e.settlement), "outcome");
+      check36(e.stage === 3 && (claimed || e.outcome === "refunded") && word7(e.settlement), "outcome");
       const data = contract.encodeFunctionData("secrets", [id5]);
       const reveal = await req("eth_call", { to: escrow, data }, head.number);
-      check35(word7(reveal) && commitment(reveal) === (claimed ? c.claim : c.refund), "invalid reveal");
+      check36(word7(reveal) && commitment(reveal) === (claimed ? c.claim : c.refund), "invalid reveal");
       const spend2 = await inclusion(
         req,
         c,
@@ -38190,16 +38375,16 @@ zoo`.split("\n"));
         [id5, reveal],
         claimed ? claimer2 : owner
       );
-      check35(Number(spend2.blockNumber) > state.lockHeight, "settlement order");
+      check36(Number(spend2.blockNumber) > state.lockHeight, "settlement order");
       return { ...state, settlement: e.settlement, reveal };
     });
   }
   function verifyXmr(expected, r) {
-    check35(r && !r.error && r.unlocked === true && hash7(r.txid) && (expected.txid === void 0 || r.txid === expected.txid) && r.amount === expected.amount && positive3(r.height) && r.height >= expected.firstHeight && hash7(r.blockHash) && hash7(r.tip) && Number.isSafeInteger(r.confirmations) && r.confirmations >= expected.minConfirmations && positive3(r.observed) && r.observed <= clock5() && clock5() - r.observed < 60, "XMR observation");
+    check36(r && !r.error && r.unlocked === true && hash7(r.txid) && (expected.txid === void 0 || r.txid === expected.txid) && r.amount === expected.amount && positive3(r.height) && r.height >= expected.firstHeight && hash7(r.blockHash) && hash7(r.tip) && Number.isSafeInteger(r.confirmations) && r.confirmations >= expected.minConfirmations && positive3(r.observed) && r.observed <= clock5() && clock5() - r.observed < 60, "XMR observation");
     if (r.source === "local-view-wallet-and-two-daemons") {
-      check35(r.address === expected.address && r.ready === true && r.unambiguous === true && r.inclusionVerified === true && r.spent === void 0, "XMR view observation");
+      check36(r.address === expected.address && r.ready === true && r.unambiguous === true && r.inclusionVerified === true && r.spent === void 0, "XMR view observation");
     } else {
-      check35(r.source === "local-wallet-and-two-daemons" && r.receiptVerified === true && r.spent === false && expected.txid === r.txid && [r.globalIndex, r.outputIndex].every((i) => Number.isSafeInteger(i) && i >= 0), "XMR observation");
+      check36(r.source === "local-wallet-and-two-daemons" && r.receiptVerified === true && r.spent === false && expected.txid === r.txid && [r.globalIndex, r.outputIndex].every((i) => Number.isSafeInteger(i) && i >= 0), "XMR observation");
     }
   }
   async function openXmrEvm(session8, io2) {
@@ -38209,42 +38394,42 @@ zoo`.split("\n"));
     const { bid, leader, follower, claimer: claimer2 } = a;
     const { verifyProof: verifyProof2, current: current7, scalar: scalar3, observeXmr } = io2;
     const readers = [...io2.readers];
-    check35(
+    check36(
       readers.length === 2 && readers[0] !== readers[1] && readers.every((r) => typeof r === "function"),
       "independent readers"
     );
-    const live2 = async () => check35(await current7(revision, bid) === true, "stale journal");
-    check35(
+    const live2 = async () => check36(await current7(revision, bid) === true, "stale journal");
+    check36(
       positive3(revision) && positive3(acceptedAt) && acceptedAt <= clock5() && a.kind === 7 && a.unit === 2 && a.variable === false && a.minimum === a.receive && positive3(a.lock) && a.lock >= minimumLock(a) && a.lock <= 345600 && leader && follower && account6(claimer2) && account6(s.account) && typeof address7 === "string" && /^4[1-9A-HJ-NP-Za-km-z]{94}$/.test(address7) && positive3(firstHeight),
       "journal pins"
     );
     await live2();
     const review3 = await inspectMoneroNegotiation(a, messages, acceptedAt, verifyProof2);
-    check35(review3.proofsChecked === 2 && !review3.next && review3.pins.bid === bid && review3.evm?.escrow === escrow && word7(review3.evm.nonce), "incomplete negotiation");
+    check36(review3.proofsChecked === 2 && !review3.next && review3.pins.bid === bid && review3.evm?.escrow === escrow && word7(review3.evm.nonce), "incomplete negotiation");
     const jointPoint = (key2) => Wn.Point.fromBytes(unhex(leader[key2], 32)).add(Wn.Point.fromBytes(unhex(follower[key2], 32)));
-    check35(sharedMoneroAddress(jointPoint("spend"), jointPoint("view")) === address7, "joint address");
+    check36(sharedMoneroAddress(jointPoint("spend"), jointPoint("view")) === address7, "joint address");
     const paysEvm = a.get === "XMR", evmPeer = paysEvm ? a.taker : a.maker, xmrPeer = paysEvm ? a.maker : a.taker;
     const ownerSide = local6 === evmPeer, role = ownerSide ? "leader" : "follower";
-    check35(ownerSide || local6 === xmrPeer && s.account.toLowerCase() === claimer2.toLowerCase(), "local role");
-    if (s.settlementAccount) check35(s.account === s.settlementAccount.address && review3.evm.chain === s.settlementAccount.chain, "settlement account");
-    const { chain: chain2 } = review3.evm, arc3 = chain2 === 5042, abi2 = arc3 ? abi_default : ethAbi;
+    check36(ownerSide || local6 === xmrPeer && s.account.toLowerCase() === claimer2.toLowerCase(), "local role");
+    if (s.settlementAccount) check36(s.account === s.settlementAccount.address && review3.evm.chain === s.settlementAccount.chain, "settlement account");
+    const { chain: chain2 } = review3.evm, arc4 = chain2 === 5042, abi2 = arc4 ? abi_default : ethAbi;
     if (s.xmrEvm?.outcome === "unused") {
-      check35(clock5() >= review3.deadline + (ownerSide ? 0 : a.lock) && !s.lock && !s.xmrTxid && !s.payment && !s.sweep && !s.readySigned && !s.settlement && Object.keys(s.xmrEvm.history).length === 0, "unused deposit");
+      check36(clock5() >= review3.deadline + (ownerSide ? 0 : a.lock) && !s.lock && !s.xmrTxid && !s.payment && !s.sweep && !s.readySigned && !s.settlement && Object.keys(s.xmrEvm.history).length === 0, "unused deposit");
       await live2();
       return Object.freeze({ role, chain: chain2, unused: true });
     }
     const terms9 = ownerSide ? { owner: s.account.toLowerCase(), lock: s.lock, start: s.start } : readNotice(s.notice, evmPeer, xmrPeer, a);
-    check35(terms9.owner !== claimer2.toLowerCase() && (!s.lock || s.lock === terms9.lock) && (!ownerSide || !s.notice && (arc3 && s.lock ? positive3(s.start) : s.start === void 0)) && (s.settlement === void 0 || word7(s.settlement)), "escrow pins");
-    const atoms5 = Number(paysEvm ? a.send : a.receive), value2 = BigInt(atoms5) * 10000000000n;
+    check36(terms9.owner !== claimer2.toLowerCase() && (!s.lock || s.lock === terms9.lock) && (!ownerSide || !s.notice && (arc4 && s.lock ? positive3(s.start) : s.start === void 0)) && (s.settlement === void 0 || word7(s.settlement)), "escrow pins");
+    const atoms6 = Number(paysEvm ? a.send : a.receive), value2 = BigInt(atoms6) * 10000000000n;
     const c = {
       ...review3.evm,
       ...terms9,
       claimer: claimer2.toLowerCase(),
-      arc: arc3,
+      arc: arc4,
       abi: abi2,
       contract: new Interface(abi2),
       duration: a.lock,
-      atoms: atoms5,
+      atoms: atoms6,
       value: value2,
       settlement: s.settlement
     };
@@ -38285,17 +38470,17 @@ zoo`.split("\n"));
       return state;
     }
     async function funding4() {
-      check35(!ownerSide && s.pending === false && !s.xmrTxid, "funding journal");
+      check36(!ownerSide && s.pending === false && !s.xmrTxid, "funding journal");
       await localShare(() => {
       });
       const state = await read2();
       const until = Math.min(state.deadline - allowance, state.deadlines[0] - 2 * margin4 - allowance);
-      check35(state.stage === 1 && Math.max(clock5(), state.finalized) < until, "funding window");
+      check36(state.stage === 1 && Math.max(clock5(), state.finalized) < until, "funding window");
       return { ...expected, until, lock: lock3, swap: state.id, height: state.height, block: state.block };
     }
     async function withRevealed(consume) {
       const { reveal, ...state } = await read2();
-      check35(state.outcome === (ownerSide ? "claimed" : "refunded"), "no finalized peer reveal");
+      check36(state.outcome === (ownerSide ? "claimed" : "refunded"), "no finalized peer reveal");
       const bytes8 = unhex(reveal.slice(2), 32);
       try {
         checkShare2(bytes8, ownerSide ? follower : leader, ownerSide ? claim : refund);
@@ -38307,17 +38492,17 @@ zoo`.split("\n"));
     async function plan2(action, consume, priorStart) {
       const locking = action === "lock", release = action === "release", claiming = action === "claim";
       const disclose = claiming || action === "refund";
-      check35((locking || release || disclose) && ownerSide !== claiming && s.pending === false && !s.settlement && (!disclose || typeof consume === "function"), "action or journal");
+      check36((locking || release || disclose) && ownerSide !== claiming && s.pending === false && !s.settlement && (!disclose || typeof consume === "function"), "action or journal");
       await live2();
       let state, method, args, until, receipt, request;
       if (locking) {
-        check35(!lock3 && !s.xmrTxid && s.readySigned === false, "already locked");
+        check36(!lock3 && !s.xmrTxid && s.readySigned === false, "already locked");
         await localShare(() => {
         });
         const { height, hash: block, result } = await snapshot5(c, readers, true, priorStart);
         state = { height, block, ...result };
         until = Math.min(a.expires, review3.deadline);
-        if (arc3) {
+        if (arc4) {
           const swap = shape2(c, state.start);
           method = "lock";
           args = [swap.tuple, swap.deadline];
@@ -38327,30 +38512,30 @@ zoo`.split("\n"));
         }
       } else {
         if (release || claiming) {
-          check35(hash7(s.xmrTxid) || release && s.xmrTxid === void 0, "missing XMR transaction");
+          check36(hash7(s.xmrTxid) || release && s.xmrTxid === void 0, "missing XMR transaction");
           request = Object.freeze({ ...expected, ...s.xmrTxid ? { txid: s.xmrTxid } : {} });
           const reply = structuredClone(await observeXmr(request));
           if (reply && Object.hasOwn(reply, "lock")) {
             receipt = reply.lock;
-            check35(!reply.error && positive3(reply.height) && receipt?.source === "local-view-wallet-and-two-daemons" && reply.height - receipt.height === receipt.confirmations, "XMR observation height");
+            check36(!reply.error && positive3(reply.height) && receipt?.source === "local-view-wallet-and-two-daemons" && reply.height - receipt.height === receipt.confirmations, "XMR observation height");
           } else receipt = reply;
           verifyXmr(request, receipt);
         }
         state = await read2();
         const { stage, finalized, start, deadline: deadline2, deadlines: [first2, second, third] } = state;
-        check35(stage === 1 || stage === 2, "already settled");
+        check36(stage === 1 || stage === 2, "already settled");
         args = [shape2(c, start, deadline2).tuple];
         if (release) {
-          check35(stage === 1 && s.readySigned === false, "release stage");
+          check36(stage === 1 && s.readySigned === false, "release stage");
           method = "setReady";
           until = first2 - margin4;
         } else if (claiming) {
-          check35(stage === 2 || finalized >= first2, "claim window");
+          check36(stage === 2 || finalized >= first2, "claim window");
           method = "claim";
           until = finalized >= third ? Infinity : second - margin4;
         } else {
           const early = stage === 1 && s.readySigned === false && !s.xmrTxid && finalized >= first2 - 2 * margin4;
-          check35(finalized >= second || early, "refund window");
+          check36(finalized >= second || early, "refund window");
           method = "refund";
           until = (finalized >= second ? third : first2) - margin4;
         }
@@ -38362,7 +38547,7 @@ zoo`.split("\n"));
           verifyXmr(request, receipt);
           until = Math.min(until, receipt.observed + 60);
         }
-        check35(now5 < until, "expired window");
+        check36(now5 < until, "expired window");
         const tx = {
           from: claiming ? c.claimer : owner,
           to: escrow,
@@ -38389,7 +38574,7 @@ zoo`.split("\n"));
     await live2();
     return Object.freeze({ role, chain: chain2, inspect: inspect5, funding: funding4, plan: plan2, withRevealed });
   }
-  var margin4, confirmations, allowance, clock5, positive3, hash7, word7, account6, check35, text5;
+  var margin4, confirmations, allowance, clock5, positive3, hash7, word7, account6, check36, text5;
   var init_operator_xmr_evm = __esm({
     "operator-xmr-evm.mjs"() {
       init_lock_policy();
@@ -38412,7 +38597,7 @@ zoo`.split("\n"));
       hash7 = (h) => typeof h === "string" && /^[a-f0-9]{64}$/.test(h) && BigInt("0x" + h) > 0n;
       word7 = (h) => typeof h === "string" && h.startsWith("0x") && hash7(h.slice(2));
       account6 = (a) => typeof a === "string" && /^0x[0-9a-fA-F]{40}$/.test(a) && BigInt(a) > 0n;
-      check35 = (ok, msg) => {
+      check36 = (ok, msg) => {
         if (!ok) throw Error("XMR escrow: " + msg);
       };
       text5 = (s) => new TextEncoder().encode(s);
@@ -38420,12 +38605,12 @@ zoo`.split("\n"));
   });
 
   // operator-xmr-evm-sign.mjs
-  function quantity2(x) {
-    check36(typeof x === "string" && /^0x(?:0|[1-9a-f][0-9a-f]{0,63})$/.test(x));
+  function quantity3(x) {
+    check37(typeof x === "string" && /^0x(?:0|[1-9a-f][0-9a-f]{0,63})$/.test(x));
     return BigInt(x);
   }
   function limit(x) {
-    check36(typeof x === "string" && /^[1-9][0-9]{0,77}$/.test(x));
+    check37(typeof x === "string" && /^[1-9][0-9]{0,77}$/.test(x));
     return BigInt(x);
   }
   async function sign3(raw, { chain: chain2, index, address: address7 }, tx, active) {
@@ -38438,15 +38623,15 @@ zoo`.split("\n"));
         const child = node.deriveChild(i);
         node.wipePrivateData();
         node = child;
-        check36(node.index === i);
+        check37(node.index === i);
       }
       active();
       key2 = node.privateKey;
       const sig = secp256k1.sign(unhex(tx.unsignedHash.slice(2), 32), key2, { prehash: false, format: "recovered", lowS: true });
-      check36(sig[0] < 2);
+      check37(sig[0] < 2);
       tx.signature = Signature.from({ yParity: sig[0], r: "0x" + hex2(sig.slice(1, 33)), s: "0x" + hex2(sig.slice(33)) });
       const signed2 = Transaction.from(tx.serialized);
-      check36(signed2.from.toLowerCase() === address7 && signed2.unsignedSerialized === tx.unsignedSerialized);
+      check37(signed2.from.toLowerCase() === address7 && signed2.unsignedSerialized === tx.unsignedSerialized);
       return signed2;
     } finally {
       key2?.fill(0);
@@ -38464,10 +38649,10 @@ zoo`.split("\n"));
   } = {}) {
     const { chain: chain2, address: address7 } = d;
     const { height, hash: hash8, result } = await finalizedSnapshot(chain2, readers, async (provider, { head }) => {
-      if (unusedAfter !== void 0) check36(quantity2(head.timestamp) >= BigInt(unusedAfter));
+      if (unusedAfter !== void 0) check37(quantity3(head.timestamp) >= BigInt(unusedAfter));
       if (anchor3) {
         const block = await provider.request({ method: "eth_getBlockByNumber", params: [toQuantity(anchor3.height), false] });
-        check36(block.number === toQuantity(anchor3.height) && block.hash === anchor3.block);
+        check37(block.number === toQuantity(anchor3.height) && block.hash === anchor3.block);
       }
       const read2 = (method) => provider.request({ method, params: [address7, head.number] });
       return {
@@ -38477,75 +38662,73 @@ zoo`.split("\n"));
         gas: head.gasLimit
       };
     });
-    const nonce = Number(quantity2(result.nonce));
-    check36(Number.isSafeInteger(nonce));
-    if (unusedAfter !== void 0) check36(nonce === 0 && !reviewPending);
-    const balance = quantity2(result.balance);
-    const prices = await Promise.all(readers.map(async (read2) => {
+    const nonce = Number(quantity3(result.nonce));
+    check37(Number.isSafeInteger(nonce));
+    if (unusedAfter !== void 0) check37(nonce === 0 && !reviewPending);
+    const balance = quantity3(result.balance);
+    await Promise.all(readers.map(async (read2) => {
       for (const to of destinations2) {
-        check36(await read2("eth_getCode", to, toQuantity(height)) === "0x" && await read2("eth_getCode", to, "latest") === "0x");
+        check37(await read2("eth_getCode", to, toQuantity(height)) === "0x" && await read2("eth_getCode", to, "latest") === "0x");
         if (chain2 === 5042) {
           const data = "0xfe575a87" + to.slice(2).padStart(64, "0");
-          check36(await read2(
+          check37(await read2(
             "eth_call",
             { to: "0x3600000000000000000000000000000000000000", data },
             toQuantity(height)
           ) === "0x" + "0".repeat(64));
         }
       }
-      const [price2, code2, current7, pending2, available3] = await Promise.all([
-        read2("eth_gasPrice"),
+      const [code2, current7, pending2, available3] = await Promise.all([
         read2("eth_getCode", address7, "latest"),
         read2("eth_getTransactionCount", address7, "latest"),
         read2("eth_getTransactionCount", address7, "pending"),
         read2("eth_getBalance", address7, "pending")
       ]);
-      check36(code2 === "0x" && (reviewPending || current7 === result.nonce && pending2 === current7 && quantity2(available3) >= balance));
-      if (unusedAfter !== void 0) check36(quantity2(available3) === balance);
-      return quantity2(price2);
+      check37(code2 === "0x" && (reviewPending || current7 === result.nonce && pending2 === current7 && quantity3(available3) >= balance));
+      if (unusedAfter !== void 0) check37(quantity3(available3) === balance);
     }));
-    const [a, b2] = prices;
-    check36(a > 0n && b2 > 0n && a <= 4n * b2 && b2 <= 4n * a);
-    const price = a > b2 ? a : b2, gas2 = transfer2 ? 21000n : chain2 === 1 ? 145000n : 180000n;
-    const max = prior ? limit(prior.maxFeePerGas) : price * 2n;
-    const tip = prior ? limit(prior.maxPriorityFeePerGas) : price / 10n + 1n, total = max * gas2;
-    check36(gas2 <= quantity2(result.gas) && max >= quantity2(result.base) + tip && max >= price && max <= (chain2 === 1 ? 5000000000n : 1000000000000n));
+    const market = await gasMarket(chain2, readers), gas2 = transfer2 ? 21000n : market.gas;
+    const max2 = prior ? limit(prior.maxFeePerGas) : market.ceiling;
+    const tip = prior ? priority(prior.maxPriorityFeePerGas) : market.tip, total = max2 * gas2;
+    check37(gas2 <= quantity3(result.gas) && max2 >= quantity3(result.base) + tip);
     const fees2 = {
       gasLimit: String(gas2),
-      maxFeePerGas: String(max),
+      maxFeePerGas: String(max2),
       maxPriorityFeePerGas: String(tip),
       maxTotalFee: String(total)
     };
-    return { height, block: hash8, nonce, fees: fees2, balanceWei: String(balance) };
+    checkReviewedGas(market, fees2);
+    return { height, block: hash8, nonce, fees: fees2, balanceWei: String(balance), market };
   }
   async function budget(plan2, d, caps, readers, prior) {
-    check36(limit(caps.gasLimit) * limit(caps.maxFeePerGas) === limit(caps.maxTotalFee));
+    check37(limit(caps.gasLimit) * limit(caps.maxFeePerGas) === limit(caps.maxTotalFee));
     const view2 = plan2.funds ?? await xmrEvmFunds(d, readers, { anchor: prior ?? plan2, prior: prior?.fees ?? caps });
     const { fees: fees2, balanceWei, nonce } = view2;
-    const total = limit(fees2.maxTotalFee), max = limit(fees2.maxFeePerGas);
-    check36(nonce === caps.nonce && limit(fees2.gasLimit) <= limit(caps.gasLimit) && max <= limit(caps.maxFeePerGas) && limit(fees2.maxPriorityFeePerGas) <= limit(caps.maxPriorityFeePerGas) && total <= limit(caps.maxTotalFee));
+    const total = limit(fees2.maxTotalFee), max2 = limit(fees2.maxFeePerGas);
+    check37(nonce === caps.nonce && limit(fees2.gasLimit) <= limit(caps.gasLimit) && max2 <= limit(caps.maxFeePerGas) && priority(fees2.maxPriorityFeePerGas) <= priority(caps.maxPriorityFeePerGas) && total <= limit(caps.maxTotalFee));
     const value2 = BigInt(plan2.tx.value);
     if (plan2.action === "lock") {
       const net = String(value2 / 10000000000n);
       const charge = feePreview(d.chain === 1 ? "ETH" : "USDC", net).amount * 10000000000n;
-      check36(BigInt(balanceWei) >= value2 + charge + 3n * total + 42000n * max);
+      const refund = prior ? total : fundingHold(view2.market, true, max2);
+      check37(BigInt(balanceWei) >= value2 + charge + 2n * total + refund + 42000n * max2);
     }
     return { fees: fees2, balanceWei };
   }
   async function verifyExpiredXmrEvmBid(raw, s, verifyProof2) {
     const { approved: a, settlementAccount: d, messages, deadline: deadline2, xmrEvm: e } = s;
     const owner = a.get === "XMR", role = owner ? "leader" : "follower", bid = messages[0];
-    check36(s.xmrVersion === 1 && s.network === "main-v1-" + layout(raw) && !s.historyOnly && !s.imported && a.kind === 7 && a.offer === s.offer && s.local === a.taker && a.bid === bid.id && messages.length === 5 && Number.isSafeInteger(deadline2) && deadline2 === bid.sent + 600 && now3() >= deadline2 && s.acceptedAt === void 0 && s.joint === void 0 && s.readySigned === false && !s.lock && !s.notice && !s.start && !s.payment && !s.xmrTxid && !s.sweep && !s.settlement && !s.pendingTx && !s.transferPending && !s.ownerPending && !s.disclosed && !s.funding && !s.transferHistory && a[role]?.parent === a.bid && !a[owner ? "follower" : "leader"] && (owner ? a.claimer === void 0 : a.claimer === s.account) && s.account === d.address && d.chain === ((owner ? a.pay : a.get) === "ETH" ? 1 : 5042) && d.address === await settlementAddress(raw, d.chain, d.index));
+    check37(s.xmrVersion === 1 && s.network === "main-v1-" + layout(raw) && !s.historyOnly && !s.imported && a.kind === 7 && a.offer === s.offer && s.local === a.taker && a.bid === bid.id && messages.length === 5 && Number.isSafeInteger(deadline2) && deadline2 === bid.sent + 600 && now3() >= deadline2 && s.acceptedAt === void 0 && s.joint === void 0 && s.readySigned === false && !s.lock && !s.notice && !s.start && !s.payment && !s.xmrTxid && !s.sweep && !s.settlement && !s.pendingTx && !s.transferPending && !s.ownerPending && !s.disclosed && !s.funding && !s.transferHistory && a[role]?.parent === a.bid && !a[owner ? "follower" : "leader"] && (owner ? a.claimer === void 0 : a.claimer === s.account) && s.account === d.address && d.chain === ((owner ? a.pay : a.get) === "ETH" ? 1 : 5042) && d.address === await settlementAddress(raw, d.chain, d.index));
     if (e) {
-      check36(e.expiredBid === true && e.outcome === "unused" && e.terminal === "draft cancelled" && Object.keys(e.history).length === 0 && !s.outbox.length && s.route === "nostr-peer" && (e.attempt ? e.attempt.action === "withdraw" && e.attempt.nonce === 0 && ["evm withdraw pending", "evm withdraw submitted"].includes(s.stage) : s.stage === "evm unused deposit" && s.pending === false));
-    } else check36(s.pending === false && [0, 5].includes(s.outbox.length) && (s.stage === "awaiting maker" && s.route === "nostr-peer" || s.stage === "draft" && !s.route));
+      check37(e.expiredBid === true && e.outcome === "unused" && e.terminal === "draft cancelled" && Object.keys(e.history).length === 0 && !s.outbox.length && s.route === "nostr-peer" && (e.attempt ? e.attempt.action === "withdraw" && e.attempt.nonce === 0 && ["evm withdraw pending", "evm withdraw submitted"].includes(s.stage) : s.stage === "evm unused deposit" && s.pending === false));
+    } else check37(s.pending === false && [0, 5].includes(s.outbox.length) && (s.stage === "awaiting maker" && s.route === "nostr-peer" || s.stage === "draft" && !s.route));
     const signed2 = await reviewMoneroOffer({ ...a, id: s.offer }, s.offerEvent, a.maker, s.local, bid.sent);
-    check36(Object.entries(signed2).every(([k, v]) => a[k] === v));
+    check37(Object.entries(signed2).every(([k, v]) => a[k] === v));
     const review3 = await inspectMoneroNegotiation(a, messages, bid.sent, verifyProof2);
-    check36(review3.deadline === deadline2 && review3.next?.type === 18 && !review3.next.fromTaker && review3.proofsChecked === 1 && review3.pins.bid === a.bid);
+    check37(review3.deadline === deadline2 && review3.next?.type === 18 && !review3.next.fromTaker && review3.proofsChecked === 1 && review3.pins.bid === a.bid);
     await withMoneroBidKeys(raw, s.nonce, s.offer, (keys) => {
       const point4 = (k) => Wn.Point.BASE.multiply(BigInt("0x" + hex2(k))).toHex();
-      check36(hex2(secp256k1.getPublicKey(keys.identity)) === s.local && hex2(secp256k1.getPublicKey(keys.share)) === a[role].adaptor && point4(keys.share) === a[role].spend && point4(keys.view) === a[role].view);
+      check37(hex2(secp256k1.getPublicKey(keys.identity)) === s.local && hex2(secp256k1.getPublicKey(keys.share)) === a[role].adaptor && point4(keys.share) === a[role].spend && point4(keys.view) === a[role].view);
     });
     return { unused: true, expiredBid: true, chain: d.chain, role };
   }
@@ -38554,15 +38737,15 @@ zoo`.split("\n"));
     const { chain: chain2, address: address7, external } = d;
     const history2 = s.xmrEvm.history;
     const state = api.unused ? { outcome: "unused" } : await api.inspect();
-    if (api.unused) check36(action === "withdraw" && Object.keys(history2).length === 0);
-    else check36(state.stage === 3 && state.settlement === s.settlement && state.outcome === s.xmrEvm.outcome && !history2[action] && ["claimed", "refunded"].includes(state.outcome));
+    if (api.unused) check37(action === "withdraw" && Object.keys(history2).length === 0);
+    else check37(state.stage === 3 && state.settlement === s.settlement && state.outcome === s.xmrEvm.outcome && !history2[action] && ["claimed", "refunded"].includes(state.outcome));
     const success = state.outcome === "claimed";
     if (owner === success && (owner || s.xmrTxid || s.payment))
-      check36(s.sweep?.txid && s.sweepDepth >= 10);
+      check37(s.sweep?.txid && s.sweepDepth >= 10);
     const charge = feePreview(chain2 === 1 ? "ETH" : "USDC", owner ? a.send : a.receive);
     const fee4 = charge.amount * 10000000000n, destination3 = charge.address.toLowerCase();
     const payingFee = owner && success && !history2.fee;
-    check36(action === (payingFee ? "fee" : "withdraw") && /^0x[0-9a-f]{40}$/.test(external) && BigInt(external) > 65535n && ![address7, destination3, escrow, "0x3600000000000000000000000000000000000000"].includes(external));
+    check37(action === (payingFee ? "fee" : "withdraw") && /^0x[0-9a-f]{40}$/.test(external) && BigInt(external) > 65535n && ![address7, destination3, escrow, "0x3600000000000000000000000000000000000000"].includes(external));
     const to = payingFee ? destination3 : external;
     const funds = await xmrEvmFunds(d, readers, {
       transfer: true,
@@ -38572,7 +38755,7 @@ zoo`.split("\n"));
       unusedAfter: api.expiredBid ? s.deadline : void 0
     });
     const value2 = payingFee ? fee4 : BigInt(funds.balanceWei) - BigInt(funds.fees.maxTotalFee);
-    check36(value2 > 0n && funds.nonce === Object.keys(history2).length);
+    check37(value2 > 0n && funds.nonce === Object.keys(history2).length);
     return {
       chain: chain2,
       action,
@@ -38595,32 +38778,32 @@ zoo`.split("\n"));
       const { live: live2, current: current7, verifyProof: verifyProof2, observeXmr } = io2, readers = [...io2.readers];
       const { chain: chain2, index, address: address7 } = d, { nonce } = caps;
       let until = caps.until;
-      const active = () => check36(live2() === true && Number.isSafeInteger(until) && now3() < until);
+      const active = () => check37(live2() === true && Number.isSafeInteger(until) && now3() < until);
       active();
       if (prior) {
-        check36(s.pending === true && JSON.stringify(prior) === JSON.stringify(s.xmrEvm.attempt) && prior.action === action && prior.bid === a.bid && prior.nonce === nonce && prior.address === address7 && prior.chain === chain2 && prior.revision < s.revision);
+        check37(s.pending === true && JSON.stringify(prior) === JSON.stringify(s.xmrEvm.attempt) && prior.action === action && prior.bid === a.bid && prior.nonce === nonce && prior.address === address7 && prior.chain === chain2 && prior.revision < s.revision);
         s.pending = false;
-      } else check36(!s.xmrEvm?.attempt && s.pending === false);
-      check36(raw instanceof Uint8Array && raw.length === 32 && raw.buffer instanceof ArrayBuffer && s.network === "main-v1-" + layout(raw) && s.offer === a.offer && !s.historyOnly && !s.pendingTx && !s.transferPending && !s.ownerPending && !s.disclosed && caps.bid === a.bid && caps.revision === s.revision && caps.action === action && caps.chain === chain2 && caps.address === address7 && Number.isSafeInteger(nonce) && nonce >= 0);
+      } else check37(!s.xmrEvm?.attempt && s.pending === false);
+      check37(raw instanceof Uint8Array && raw.length === 32 && raw.buffer instanceof ArrayBuffer && s.network === "main-v1-" + layout(raw) && s.offer === a.offer && !s.historyOnly && !s.pendingTx && !s.transferPending && !s.ownerPending && !s.disclosed && caps.bid === a.bid && caps.revision === s.revision && caps.action === action && caps.chain === chain2 && caps.address === address7 && Number.isSafeInteger(nonce) && nonce >= 0);
       copy2 = Uint8Array.from(raw);
-      check36(address7 === await settlementAddress(copy2, chain2, index));
+      check37(address7 === await settlementAddress(copy2, chain2, index));
       const role = s.local === (a.get === "XMR" ? a.taker : a.maker) ? "leader" : "follower";
       async function derive2(keys) {
-        check36(hex2(secp256k1.getPublicKey(keys.identity)) === s.local && hex2(secp256k1.getPublicKey(keys.share)) === a[role].adaptor && Wn.Point.BASE.multiply(BigInt("0x" + hex2(keys.view))).toHex() === a[role].view);
+        check37(hex2(secp256k1.getPublicKey(keys.identity)) === s.local && hex2(secp256k1.getPublicKey(keys.share)) === a[role].adaptor && Wn.Point.BASE.multiply(BigInt("0x" + hex2(keys.view))).toHex() === a[role].view);
         return keys.share.slice();
       }
       const scalar3 = () => withMoneroBidKeys(copy2, s.nonce, s.offer, derive2);
       if (["release", "fee", "withdraw"].includes(action)) (await scalar3()).fill(0);
       const expired = s.xmrEvm?.expiredBid === true;
-      if (expired) check36(action === "withdraw" && caps.offer === s.offer && caps.external === d.external && nonce === 0);
+      if (expired) check37(action === "withdraw" && caps.offer === s.offer && caps.external === d.external && nonce === 0);
       const api = expired ? await verifyExpiredXmrEvmBid(raw, s, verifyProof2) : await openXmrEvm(s, { current: current7, readers, verifyProof: verifyProof2, observeXmr, scalar: scalar3 });
-      check36(!api.unused || action === "withdraw");
-      check36(api.chain === chain2 && api.role === role);
+      check37(!api.unused || action === "withdraw");
+      check37(api.chain === chain2 && api.role === role);
       active();
       async function draft(plan2) {
         until = Math.min(until, plan2.until);
         active();
-        check36(plan2.tx.from === address7 && plan2.chain === chain2 && plan2.bid === caps.bid && plan2.action === action && plan2.revision === caps.revision);
+        check37(plan2.tx.from === address7 && plan2.chain === chain2 && plan2.bid === caps.bid && plan2.action === action && plan2.revision === caps.revision);
         const { fees: fees2, balanceWei } = await budget(plan2, d, caps, readers, prior);
         const { gasLimit, maxFeePerGas, maxPriorityFeePerGas } = fees2;
         const tx = Transaction.from({
@@ -38644,15 +38827,15 @@ zoo`.split("\n"));
           balanceWei,
           maxTotalFee: caps.maxTotalFee
         });
-        check36(await current7(s.revision, a.bid) === true);
+        check37(await current7(s.revision, a.bid) === true);
         if (prior) {
           const signed3 = Transaction.from(prior.signed);
-          check36(signed3.from.toLowerCase() === address7 && signed3.unsignedSerialized === request.unsigned && signed3.hash === prior.hash && signed3.serialized === prior.signed && plan2.xmrTxid === prior.xmrTxid);
+          check37(signed3.from.toLowerCase() === address7 && signed3.unsignedSerialized === request.unsigned && signed3.hash === prior.hash && signed3.serialized === prior.signed && plan2.xmrTxid === prior.xmrTxid);
           active();
           return { ...prior, until };
         }
         const signed2 = await sign3(copy2, d, tx, active);
-        check36(await current7(s.revision, a.bid) === true);
+        check37(await current7(s.revision, a.bid) === true);
         active();
         const { tx: call2, funds, ...metadata } = plan2;
         return { ...metadata, address: address7, nonce, until, fees: fees2, signed: signed2.serialized, hash: signed2.hash };
@@ -38665,7 +38848,7 @@ zoo`.split("\n"));
       copy2?.fill(0);
     }
   }
-  var check36, now3;
+  var check37, now3, priority;
   var init_operator_xmr_evm_sign = __esm({
     "operator-xmr-evm-sign.mjs"() {
       init_crypto_lib();
@@ -38679,32 +38862,34 @@ zoo`.split("\n"));
       init_engine2();
       init_operator_evm_account();
       init_operator_fees();
+      init_operator_evm_gas();
       init_operator_xmr_evm();
-      check36 = (ok) => {
+      check37 = (ok) => {
         if (!ok) throw Error("Invalid XMR settlement draft");
       };
       now3 = () => Math.floor(Date.now() / 1e3);
+      priority = (x) => x === "0" ? 0n : limit(x);
     }
   });
 
   // operator-xmr-evm-steps.mjs
   function amount5(x) {
-    check37(typeof x === "string" && /^(0|[1-9][0-9]{0,77})$/.test(x), "amount");
+    check38(typeof x === "string" && /^(0|[1-9][0-9]{0,77})$/.test(x), "amount");
     return BigInt(x);
   }
-  function quantity3(x) {
-    check37(typeof x === "string" && /^0x(?:0|[1-9a-f][0-9a-f]{0,63})$/.test(x), "quantity");
+  function quantity4(x) {
+    check38(typeof x === "string" && /^0x(?:0|[1-9a-f][0-9a-f]{0,63})$/.test(x), "quantity");
     return BigInt(x);
   }
   async function xmrEvmReaders(chain2) {
     const { reader: reader3 } = await Promise.resolve().then(() => (init_operator_peer(), operator_peer_exports));
     const readers = [reader3(0, chain2), reader3(1, chain2)];
-    check37(readers[0] !== readers[1] && readers.every((r) => typeof r === "function"), "independent readers");
+    check38(readers[0] !== readers[1] && readers.every((r) => typeof r === "function"), "independent readers");
     return readers.map((read2) => async (method, ...args) => {
       const result = await read2(method, ...args);
       if (method !== "eth_getTransactionByBlockHashAndIndex" || result?.type !== "0x2") return result;
       const v = result.yParity ?? result.v;
-      check37(["0x0", "0x1"].includes(v) && (result.v == null || result.v === v), "signature");
+      check38(["0x0", "0x1"].includes(v) && (result.v == null || result.v === v), "signature");
       return { ...result, v };
     });
   }
@@ -38713,11 +38898,11 @@ zoo`.split("\n"));
     const { address: from, index, chain: chain2, external } = d, asset = chain2 === 1 ? "ETH" : "USDC";
     const owner = a.get === "XMR", net = owner ? a.send : a.receive;
     const fee4 = feePreview(asset, net), feeAddress = fee4.address.toLowerCase();
-    check37(s.xmrVersion === 1 && !s.historyOnly && !s.imported && s.offer === a.offer && s.local === a.taker && a.bid === s.messages[0].id && a.kind === 7 && a.unit === 2 && a.variable === false && a.flexible === false && a.minimum === a.receive && fee4.chain === chain2 && (owner ? a.pay === asset : a.pay === "XMR" && a.get === asset) && address6(from) && from === s.account && from === await settlementAddress(raw, chain2, index) && address6(external) && ![from, escrow, stable2, feeAddress].includes(external), "account binding");
+    check38(s.xmrVersion === 1 && !s.historyOnly && !s.imported && s.offer === a.offer && s.local === a.taker && a.bid === s.messages[0].id && a.kind === 7 && a.unit === 2 && a.variable === false && a.flexible === false && a.minimum === a.receive && fee4.chain === chain2 && (owner ? a.pay === asset : a.pay === "XMR" && a.get === asset) && address6(from) && from === s.account && from === await settlementAddress(raw, chain2, index) && address6(external) && ![from, escrow, stable2, feeAddress].includes(external), "account binding");
     for (const id5 of await operatorOffers(raw)) {
       if (id5 === s.offer) continue;
       const other = (await operatorSession(raw, id5)).settlementAccount;
-      check37(!other || other.chain !== chain2 || other.index !== index && other.address !== from, "duplicate account");
+      check38(!other || other.chain !== chain2 || other.index !== index && other.address !== from, "duplicate account");
     }
     return {
       offer: s.offer,
@@ -38734,15 +38919,17 @@ zoo`.split("\n"));
       receive: a.receive,
       duration: a.lock,
       feeAddress,
-      principal: String(owner ? amount5(net) * scale2 : 0n),
-      charge: String(owner ? fee4.amount * scale2 : 0n)
+      principal: String(owner ? amount5(net) * scale3 : 0n),
+      charge: String(owner ? fee4.amount * scale3 : 0n)
     };
   }
   function costs(b2, fees2) {
     const gas2 = b2.chain === 1 ? 145000n : 180000n, price = amount5(fees2.maxFeePerGas);
-    check37(price > 0n && price <= (b2.chain === 1 ? 5000000000n : 1000000000000n) && amount5(fees2.maxPriorityFeePerGas) <= price && amount5(fees2.gasLimit) === gas2 && amount5(fees2.maxTotalFee) === gas2 * price, "budget");
+    check38(price > 0n && price <= (b2.chain === 1 ? 5000000000n : 1000000000000n) && amount5(fees2.maxPriorityFeePerGas) <= price && amount5(fees2.gasLimit) === gas2 && amount5(fees2.maxTotalFee) === gas2 * price, "budget");
     const networkFee = price * (b2.owner ? 3n * gas2 + 42000n : gas2 + 21000n);
-    const required = b2.owner ? amount5(b2.principal) + amount5(b2.charge) + networkFee : gas2 * price;
+    const hold = fees2.fundingReserve === void 0 ? gas2 * price : amount5(fees2.fundingReserve);
+    check38(hold >= gas2 * price, "funding reserve");
+    const required = b2.owner ? amount5(b2.principal) + amount5(b2.charge) + networkFee - gas2 * price + hold : hold;
     return { networkFee: String(networkFee), required: String(required), total: String(required) };
   }
   function unused(s, b2) {
@@ -38766,7 +38953,7 @@ zoo`.split("\n"));
         unusedAfter: e?.attempt ? void 0 : s.deadline
       });
       const remaining = amount5(available4) - amount5(fees3.maxTotalFee);
-      check37(same12(s, await operatorSession(raw, s.offer)), "stale return quote");
+      check38(same12(s, await operatorSession(raw, s.offer)), "stale return quote");
       return {
         ...b2,
         ...fees3,
@@ -38782,47 +38969,50 @@ zoo`.split("\n"));
         returnAmount: String(remaining > 0n ? remaining : 0n)
       };
     }
-    const { balanceWei: available3, fees: fees2, nonce } = await xmrEvmFunds(
+    const { balanceWei: available3, fees: fees2, nonce, market } = await xmrEvmFunds(
       s.settlementAccount,
       readers,
       { prior: reviewedFees, reviewPending: !!e?.attempt, destinations: [b2.address, b2.external, ...b2.owner ? [b2.feeAddress] : []] }
     );
-    const cost = costs(b2, fees2);
+    const minimum = fundingHold(market, b2.owner, amount5(fees2.maxFeePerGas));
+    const hold = reviewedFees?.fundingReserve === void 0 ? minimum : amount5(reviewedFees.fundingReserve);
+    check38(hold >= minimum, "reserve changed");
+    const fundingReserve = String(hold), cost = costs(b2, { ...fees2, fundingReserve });
     let required = amount5(cost.required);
     if (e?.attempt || s.evmComplete || s.settlement || unused(s, b2)) required = 0n;
     else if (b2.owner && s.lock) {
-      const calls = s.readySigned ? 1n : 2n;
-      required = amount5(b2.charge) + calls * amount5(fees2.maxTotalFee) + 42000n * amount5(fees2.maxFeePerGas);
+      const ready = s.readySigned ? 0n : amount5(fees2.maxTotalFee);
+      required = amount5(b2.charge) + ready + hold + 42000n * amount5(fees2.maxFeePerGas);
     }
     const delta = required - amount5(available3);
-    check37(same12(s, await operatorSession(raw, s.offer)), "stale quote");
-    return { ...b2, ...fees2, ...cost, required: String(required), available: available3, nonce, shortfall: String(delta > 0n ? delta : 0n) };
+    check38(same12(s, await operatorSession(raw, s.offer)), "stale quote");
+    return { ...b2, ...fees2, fundingReserve, ...cost, required: String(required), available: available3, nonce, shortfall: String(delta > 0n ? delta : 0n) };
   }
   function authorize2(b2, c, expired) {
     if (c?.returnOnly === true) {
       const price = amount5(c.maxFeePerGas);
-      check37(expired && Object.entries({ ...b2, principal: "0", charge: "0" }).every(([k, v]) => c[k] === v) && c.shortfall === "0" && c.required === "0" && c.gasLimit === "21000" && price > 0n && price <= (b2.chain === 1 ? 5000000000n : 1000000000000n) && amount5(c.maxPriorityFeePerGas) <= price && amount5(c.maxTotalFee) === 21000n * price && c.total === c.maxTotalFee && c.networkFee === c.total, "return approval");
+      check38(expired && Object.entries({ ...b2, principal: "0", charge: "0" }).every(([k, v]) => c[k] === v) && c.shortfall === "0" && c.required === "0" && c.gasLimit === "21000" && price > 0n && price <= (b2.chain === 1 ? 5000000000n : 1000000000000n) && amount5(c.maxPriorityFeePerGas) <= price && amount5(c.maxTotalFee) === 21000n * price && c.total === c.maxTotalFee && c.networkFee === c.total, "return approval");
       return;
     }
-    check37(c && Object.entries(b2).every(([k, v]) => c[k] === v) && c.shortfall === "0" && amount5(c.available) >= amount5(c.required) && c.networkFee === costs(b2, c).networkFee && c.total === costs(b2, c).total, "approval mismatch");
+    check38(c && Object.entries(b2).every(([k, v]) => c[k] === v) && c.shortfall === "0" && amount5(c.available) >= amount5(c.required) && c.networkFee === costs(b2, c).networkFee && c.total === costs(b2, c).total, "approval mismatch");
   }
   async function mined(d, readers) {
     const hints = await Promise.all(readers.map((read2) => read2("eth_getTransactionReceipt", d.hash)));
     if (hints.every((r) => r === null)) return null;
     if (hints.some((r) => !r)) return false;
     const signed2 = Transaction.from(d.signed);
-    check37(signed2.hash === d.hash && signed2.serialized === d.signed && signed2.chainId === BigInt(d.chain) && signed2.from.toLowerCase() === d.address && signed2.type === 2 && signed2.nonce === d.nonce, "draft");
+    check38(signed2.hash === d.hash && signed2.serialized === d.signed && signed2.chainId === BigInt(d.chain) && signed2.from.toLowerCase() === d.address && signed2.type === 2 && signed2.nonce === d.nonce, "draft");
     const { result } = await finalizedSnapshot(d.chain, readers, async (provider, { head }) => {
-      if (hints.some((r2) => quantity3(r2.blockNumber) > quantity3(head.number))) return false;
+      if (hints.some((r2) => quantity4(r2.blockNumber) > quantity4(head.number))) return false;
       const req = (method, ...params) => provider.request({ method, params });
       const r = await req("eth_getTransactionReceipt", d.hash);
       const block = await req("eth_getBlockByNumber", r.blockNumber, false);
-      check37(r.status === "0x1" && block.hash === r.blockHash && block.number === r.blockNumber && quantity3(block.number) > BigInt(d.height) && quantity3(block.timestamp) <= quantity3(head.timestamp) && r.from?.toLowerCase() === d.address && r.to?.toLowerCase() === signed2.to.toLowerCase(), "receipt");
+      check38(r.status === "0x1" && block.hash === r.blockHash && block.number === r.blockNumber && quantity4(block.number) > BigInt(d.height) && quantity4(block.timestamp) <= quantity4(head.timestamp) && r.from?.toLowerCase() === d.address && r.to?.toLowerCase() === signed2.to.toLowerCase(), "receipt");
       const tx = await req("eth_getTransactionByBlockHashAndIndex", block.hash, r.transactionIndex);
-      check37(tx.hash === d.hash && tx.blockHash === block.hash && tx.blockNumber === block.number && tx.transactionIndex === r.transactionIndex && tx.from?.toLowerCase() === d.address && tx.to?.toLowerCase() === signed2.to.toLowerCase() && tx.input === signed2.data && tx.type === "0x2" && (tx.chainId == null || tx.chainId === toQuantity(d.chain)) && tx.nonce === toQuantity(d.nonce) && tx.gas === toQuantity(signed2.gasLimit) && tx.value === toQuantity(signed2.value) && tx.maxFeePerGas === toQuantity(signed2.maxFeePerGas) && tx.maxPriorityFeePerGas === toQuantity(signed2.maxPriorityFeePerGas) && (!tx.accessList || Array.isArray(tx.accessList) && !tx.accessList.length) && /^0x[0-9a-f]{1,64}$/.test(tx.r) && /^0x[0-9a-f]{1,64}$/.test(tx.s) && BigInt(tx.r) === BigInt(signed2.signature.r) && BigInt(tx.s) === BigInt(signed2.signature.s) && tx.v === toQuantity(signed2.signature.yParity), "mined call");
-      const used = quantity3(r.gasUsed), price = quantity3(r.effectiveGasPrice), base2 = quantity3(block.baseFeePerGas);
+      check38(tx.hash === d.hash && tx.blockHash === block.hash && tx.blockNumber === block.number && tx.transactionIndex === r.transactionIndex && tx.from?.toLowerCase() === d.address && tx.to?.toLowerCase() === signed2.to.toLowerCase() && tx.input === signed2.data && tx.type === "0x2" && (tx.chainId == null || tx.chainId === toQuantity(d.chain)) && tx.nonce === toQuantity(d.nonce) && tx.gas === toQuantity(signed2.gasLimit) && tx.value === toQuantity(signed2.value) && tx.maxFeePerGas === toQuantity(signed2.maxFeePerGas) && tx.maxPriorityFeePerGas === toQuantity(signed2.maxPriorityFeePerGas) && (!tx.accessList || Array.isArray(tx.accessList) && !tx.accessList.length) && /^0x[0-9a-f]{1,64}$/.test(tx.r) && /^0x[0-9a-f]{1,64}$/.test(tx.s) && BigInt(tx.r) === BigInt(signed2.signature.r) && BigInt(tx.s) === BigInt(signed2.signature.s) && tx.v === toQuantity(signed2.signature.yParity), "mined call");
+      const used = quantity4(r.gasUsed), price = quantity4(r.effectiveGasPrice), base2 = quantity4(block.baseFeePerGas);
       const offered = base2 + signed2.maxPriorityFeePerGas;
-      check37(used >= 21000n && used <= signed2.gasLimit && price > 0n && base2 <= signed2.maxFeePerGas && price === (offered < signed2.maxFeePerGas ? offered : signed2.maxFeePerGas) && await req("eth_getTransactionCount", d.address, head.number) === toQuantity(d.nonce + 1), "receipt cost");
+      check38(used >= 21000n && used <= signed2.gasLimit && price > 0n && base2 <= signed2.maxFeePerGas && price === (offered < signed2.maxFeePerGas ? offered : signed2.maxFeePerGas) && await req("eth_getTransactionCount", d.address, head.number) === toQuantity(d.nonce + 1), "receipt cost");
       return {
         hash: d.hash,
         nonce: d.nonce,
@@ -38837,11 +39027,11 @@ zoo`.split("\n"));
   }
   async function run2(raw, input, grant, live2) {
     const s = await operatorSession(raw, input.offer);
-    check37(s && same12(s, input) && live2() === true, "stale session");
+    check38(s && same12(s, input) && live2() === true, "stale session");
     const b2 = await binding2(raw, s), c = grant.chain;
     const expired = expiredXmrEvmBid(s) || s.xmrEvm?.expiredBid === true;
     authorize2(b2, c, expired);
-    check37(
+    check38(
       (expired || s.route === "nostr-peer" && s.acceptedAt && s.outbox.length === 0) && s.deadline === s.messages[0].sent + 600 && amount5(grant.xmrFee) > 0n && amount5(grant.xmrFee) <= 10000000000n && amount5(grant.xmrFee) <= amount5(b2.owner ? b2.receive : b2.send) / 20n,
       "negotiation"
     );
@@ -38858,25 +39048,25 @@ zoo`.split("\n"));
     };
     const open = (row2 = s) => openXmrEvm(row2, io2);
     const save2 = async (stage) => {
-      check37(live2() === true, "expired authorization");
+      check38(live2() === true, "expired authorization");
       s.stage = stage;
       await operatorSession(raw, s.offer, s);
-      check37(await current7(), "journal changed");
+      check38(await current7(), "journal changed");
       return s;
     };
-    check37(await current7(), "stale session");
+    check38(await current7(), "stale session");
     if (s.evmComplete || s.stage === "monero sweep submitted") return s;
     const e = s.xmrEvm ?? { history: {} }, history2 = e.history;
     if (expired) {
       await verifyExpiredXmrEvmBid(raw, s, verifyLocalProof);
-      check37(await current7(), "expired bid changed");
+      check38(await current7(), "expired bid changed");
       if (!e.expiredBid) {
         const view2 = await xmrEvmFunds(s.settlementAccount, readers, {
           transfer: true,
           destinations: [b2.address, b2.external],
           unusedAfter: s.deadline
         });
-        check37(view2.nonce === 0 && await current7(), "unused deposit");
+        check38(view2.nonce === 0 && await current7(), "unused deposit");
         s.xmrEvm = { ...e, expiredBid: true, expiredFrom: s.stage, outcome: "unused", terminal: "draft cancelled" };
         s.route = "nostr-peer";
         s.outbox = [];
@@ -38887,13 +39077,13 @@ zoo`.split("\n"));
     const reserved = Object.values(history2).reduce((n2, x) => n2 + amount5(x.gasCost), 0n);
     async function relay() {
       const d = e.attempt;
-      check37(s.pending === true && d && d.nonce === Object.keys(history2).length && !history2[d.action] && d.address === b2.address && d.chain === b2.chain && d.bid === b2.bid, "attempt");
+      check38(s.pending === true && d && d.nonce === Object.keys(history2).length && !history2[d.action] && d.address === b2.address && d.chain === b2.chain && d.bid === b2.bid, "attempt");
       const { backup: backup2 } = await Promise.resolve().then(() => (init_operator_auto(), operator_auto_exports));
       const archive = await backup2(raw);
       await verifyOperatorBackup(raw, archive, s);
-      check37(await current7(), "stale backup");
+      check38(await current7(), "stale backup");
       const verified = await signXmrEvmDraft(raw, s, d.action, caps(d.action), io2, d);
-      check37(reserved + amount5(verified.fees.maxTotalFee) <= amount5(c.networkFee) && await current7() && now4() < verified.until, "submission expired");
+      check38(reserved + amount5(verified.fees.maxTotalFee) <= amount5(c.networkFee) && await current7() && now4() < verified.until, "submission expired");
       const reply = await globalThis.paperclip.dispatch({
         type: "evm-submit",
         chain: d.chain,
@@ -38901,14 +39091,14 @@ zoo`.split("\n"));
         hash: d.hash,
         approval: hex2(sha256(unhex(d.signed.slice(2))))
       });
-      check37(reply?.hash === d.hash && await current7(), "submission uncertain");
+      check38(reply?.hash === d.hash && await current7(), "submission uncertain");
       s.receipt = "EVM submission acknowledged";
       return save2("evm " + d.action + " submitted");
     }
     async function submit(action) {
-      check37(!e.attempt && !history2[action] && s.pending === false && await current7(), "already pending");
+      check38(!e.attempt && !history2[action] && s.pending === false && await current7(), "already pending");
       const draft = await signXmrEvmDraft(raw, s, action, caps(action), io2);
-      check37(reserved + amount5(draft.fees.maxTotalFee) <= amount5(c.networkFee) && await current7(), "fee reserve");
+      check38(reserved + amount5(draft.fees.maxTotalFee) <= amount5(c.networkFee) && await current7(), "fee reserve");
       s.xmrEvm = e;
       e.attempt = draft;
       s.pending = true;
@@ -38918,11 +39108,11 @@ zoo`.split("\n"));
     }
     if (e.attempt) {
       const d = e.attempt, action = d.action;
-      check37(s.pending === true && d.address === b2.address && d.chain === b2.chain && d.bid === b2.bid && !history2[action] && d.nonce === Object.keys(history2).length, "pending binding");
+      check38(s.pending === true && d.address === b2.address && d.chain === b2.chain && d.bid === b2.bid && !history2[action] && d.nonce === Object.keys(history2).length, "pending binding");
       const evidence3 = await mined(d, readers);
       if (evidence3 === null) {
         const counts = await Promise.all(readers.map((read2) => read2("eth_getTransactionCount", b2.address, "pending")));
-        if (counts.some((n2) => quantity3(n2) > BigInt(d.nonce))) return s;
+        if (counts.some((n2) => quantity4(n2) > BigInt(d.nonce))) return s;
         return relay();
       }
       if (!evidence3) return s;
@@ -38933,12 +39123,12 @@ zoo`.split("\n"));
       } else if (action === "claim" || action === "refund") row2.settlement = d.hash;
       const api2 = expired ? await verifyExpiredXmrEvmBid(raw, row2, verifyLocalProof) : await open(row2);
       const state2 = api2.unused ? null : await api2.inspect();
-      if (api2.unused) check37(action === "withdraw", "unused deposit");
-      if (expired) check37(evidence3.destination === b2.external && evidence3.nonce === 0, "return destination");
-      if (action === "release") check37(state2.stage >= 2 && state2.id === d.swap, "release");
+      if (api2.unused) check38(action === "withdraw", "unused deposit");
+      if (expired) check38(evidence3.destination === b2.external && evidence3.nonce === 0, "return destination");
+      if (action === "release") check38(state2.stage >= 2 && state2.id === d.swap, "release");
       if (action === "claim" || action === "refund")
-        check37(state2.settlement === d.hash && state2.outcome === (action === "claim" ? "claimed" : "refunded"), "settlement");
-      check37(await current7(), "stale confirmation");
+        check38(state2.settlement === d.hash && state2.outcome === (action === "claim" ? "claimed" : "refunded"), "settlement");
+      check38(await current7(), "stale confirmation");
       Object.assign(s, row2);
       history2[action] = evidence3;
       if (action === "release") {
@@ -38954,7 +39144,7 @@ zoo`.split("\n"));
       }
       return save2("evm " + action + " confirmed");
     }
-    check37(s.pending === false, "unrecognized pending action");
+    check38(s.pending === false, "unrecognized pending action");
     async function withdraw() {
       const view2 = await xmrEvmFunds(s.settlementAccount, readers, {
         transfer: true,
@@ -38962,9 +39152,9 @@ zoo`.split("\n"));
         destinations: [b2.address, b2.external],
         unusedAfter: expired ? s.deadline : void 0
       });
-      check37(view2.nonce === Object.keys(history2).length && await current7(), "withdrawal nonce");
+      check38(view2.nonce === Object.keys(history2).length && await current7(), "withdrawal nonce");
       if (amount5(view2.balanceWei) <= amount5(view2.fees.maxTotalFee)) {
-        check37(amount5(view2.fees.maxFeePerGas) <= amount5(c.maxFeePerGas), "withdrawal cap");
+        check38(amount5(view2.fees.maxFeePerGas) <= amount5(c.maxFeePerGas), "withdrawal cap");
         e.remainder = view2.balanceWei;
         s.evmComplete = true;
         return save2(e.terminal);
@@ -38973,7 +39163,7 @@ zoo`.split("\n"));
     }
     if (expired) return withdraw();
     if (unused(s, b2)) {
-      check37(!Object.keys(history2).length, "unused account");
+      check38(!Object.keys(history2).length, "unused account");
       if (e.outcome === "unused") return withdraw();
       s.xmrEvm = e;
       e.outcome = "unused";
@@ -38981,12 +39171,12 @@ zoo`.split("\n"));
       return save2("evm unused deposit");
     }
     if (b2.owner && !s.lock) {
-      check37(s.stage === "negotiated" && !history2.lock, "lock stage");
+      check38(s.stage === "negotiated" && !history2.lock, "lock stage");
       return submit("lock");
     }
     if (!b2.owner && !s.notice) return receiveMoneroNotice2(raw, s, 19, live2);
     const api = await open(), state = await api.inspect();
-    check37(await current7() && (!b2.owner || history2.lock?.hash === state.lock), "lock history");
+    check38(await current7() && (!b2.owner || history2.lock?.hash === state.lock), "lock history");
     if (state.outcome) {
       const claimed = state.outcome === "claimed";
       if (!e.outcome) {
@@ -38996,12 +39186,12 @@ zoo`.split("\n"));
         s.lock = state.lock;
         return save2("evm " + state.outcome);
       }
-      check37(e.outcome === state.outcome && s.settlement === state.settlement, "changed settlement");
+      check38(e.outcome === state.outcome && s.settlement === state.settlement, "changed settlement");
       const sweep = b2.owner === claimed && (b2.owner || s.payment || s.xmrTxid);
       if (sweep && !(s.sweep && s.sweepDepth >= 10)) {
         if (!s.xmrTxid) {
           const lock3 = await scanMoneroLock2(raw, s, live2);
-          check37(lock3 && (!s.payment || lock3.txid === s.payment.txid), "missing joint payment");
+          check38(lock3 && (!s.payment || lock3.txid === s.payment.txid), "missing joint payment");
           return s;
         }
         return payMonero2(raw, s, "sweep", grant.xmrFee, async (row2, consume) => (await open(row2)).withRevealed((bytes8) => consume(bytes8)), live2);
@@ -39030,14 +39220,14 @@ zoo`.split("\n"));
     }
     if (!s.xmrTxid) {
       if (await scanMoneroLock2(raw, s, live2)) {
-        check37(!s.payment || s.xmrTxid === s.payment.txid, "recovered payment");
+        check38(!s.payment || s.xmrTxid === s.payment.txid, "recovered payment");
         return s;
       }
       return payMonero2(raw, s, "lock", grant.xmrFee, async (row2, consume) => {
         const plan2 = await (await open(row2)).funding();
         const view2 = await xmrEvmFunds(row2.settlementAccount, readers, { anchor: plan2, prior: c, destinations: [b2.address, b2.external] });
-        check37(view2.nonce === 0 && amount5(view2.balanceWei) >= amount5(c.maxTotalFee) && amount5(view2.fees.maxFeePerGas) <= amount5(c.maxFeePerGas) && amount5(view2.fees.maxPriorityFeePerGas) <= amount5(c.maxPriorityFeePerGas), "claim reserve");
-        check37(plan2.swap === state.id && plan2.until > now4() && await current7(), "funding deadline");
+        check38(view2.nonce === 0 && amount5(view2.balanceWei) >= fundingHold(view2.market, false, amount5(c.maxFeePerGas)) && amount5(view2.fees.maxFeePerGas) <= amount5(c.maxFeePerGas) && amount5(view2.fees.maxPriorityFeePerGas) <= amount5(c.maxPriorityFeePerGas), "claim reserve");
+        check38(plan2.swap === state.id && plan2.until > now4() && await current7(), "funding deadline");
         return consume();
       }, live2, state.lock);
     }
@@ -39051,7 +39241,7 @@ zoo`.split("\n"));
     const input = structuredClone(s), approval = structuredClone(grant);
     return navigator.locks.request("paperclip-evm-owner-v1", () => run2(raw, input, approval, live2));
   }
-  var check37, same12, now4, scale2, stable2, address6;
+  var check38, same12, now4, scale3, stable2, address6;
   var init_operator_xmr_evm_steps = __esm({
     "operator-xmr-evm-steps.mjs"() {
       init_recovery();
@@ -39062,16 +39252,17 @@ zoo`.split("\n"));
       init_engine2();
       init_finalized();
       init_operator_fees();
+      init_operator_evm_gas();
       init_operator_evm_account();
       init_operator_xmr_evm();
       init_operator_xmr_evm_sign();
       init_operator_xmr_wallet();
-      check37 = (ok, reason = "journal") => {
+      check38 = (ok, reason = "journal") => {
         if (!ok) throw Error("Monero EVM " + reason);
       };
       same12 = (a, b2) => JSON.stringify(a) === JSON.stringify(b2);
       now4 = () => Math.floor(Date.now() / 1e3);
-      scale2 = 10000000000n;
+      scale3 = 10000000000n;
       stable2 = "0x3600000000000000000000000000000000000000";
       address6 = (x) => typeof x === "string" && /^0x[0-9a-f]{40}$/.test(x) && BigInt(x) > 65535n;
     }
@@ -39119,7 +39310,7 @@ zoo`.split("\n"));
     return hex2(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(fields2)))));
   }
   function matches2(raw, s, r) {
-    check38(eligible2(s) && s.network === "main-v1-" + layout(raw) && s.offer === r.offer && s.revision === r.revision && s.stage === r.stage && s.approved.bid === r.bid && s.approved.pay === r.pay && s.approved.get === r.asset && s.approved.send === r.send && s.approved.receive === r.receive && !r.historyOnly);
+    check39(eligible2(s) && s.network === "main-v1-" + layout(raw) && s.offer === r.offer && s.revision === r.revision && s.stage === r.stage && s.approved.bid === r.bid && s.approved.pay === r.pay && s.approved.get === r.asset && s.approved.send === r.send && s.approved.receive === r.receive && !r.historyOnly);
   }
   async function moneroRow(s) {
     const row2 = moneroSummary(s);
@@ -39139,7 +39330,7 @@ zoo`.split("\n"));
   }
   function feeLimit(row2) {
     const cap2 = BigInt(row2.pay === "XMR" ? row2.send : row2.receive) / 20n;
-    check38(cap2 > 0n);
+    check39(cap2 > 0n);
     return String(cap2 > 10000000000n ? 10000000000n : cap2);
   }
   async function resumeMonero(raw, row2, login, live2) {
@@ -39152,7 +39343,7 @@ zoo`.split("\n"));
     let grant = s.resumeApproval;
     const migrate = grant === void 0 && pinnedLock(s);
     if (migrate) grant = { id: id5, until, mode: "completion", chain: await priorLockQuote(raw, s), xmrFee: feeLimit(current7) };
-    check38(grant?.id === id5 && grant.mode === "completion" && grant.until === until && Number.isSafeInteger(until) && grant.chain.offer === s.offer && grant.chain.bid === current7.bid && !grant.chain.returnOnly && grant.xmrFee === feeLimit(current7) && same13(s, await operatorSession(raw, s.offer)));
+    check39(grant?.id === id5 && grant.mode === "completion" && grant.until === until && Number.isSafeInteger(until) && grant.chain.offer === s.offer && grant.chain.bid === current7.bid && !grant.chain.returnOnly && grant.xmrFee === feeLimit(current7) && same13(s, await operatorSession(raw, s.offer)));
     return navigator.locks.request("paperclip-wallet-view", async () => {
       const { lockGrants = {}, swapUnlock: v, viewUntil } = await session6().get(["lockGrants", "swapUnlock", "viewUntil"]);
       const valid = () => live2() && v && v.id === login.id && String(v.iv) === String(login.iv) && viewUntil > Date.now() && until > Date.now();
@@ -39170,45 +39361,45 @@ zoo`.split("\n"));
   async function quoteMonero(raw, row2, account7, reviewedFees) {
     const s = await operatorSession(raw, row2.offer);
     matches2(raw, s, row2);
-    check38(!(await moneroRow(s)).autoId);
+    check39(!(await moneroRow(s)).autoId);
     const xmrFee = feeLimit(row2);
     const chain2 = await (s.approved.kind === 5 ? quoteXmrChain : quoteXmrEvm)(raw, s, account7, reviewedFees);
-    check38(chain2.returnOnly === true === returnOnly(s) && chain2.offer === row2.offer && chain2.bid === row2.bid);
+    check39(chain2.returnOnly === true === returnOnly(s) && chain2.offer === row2.offer && chain2.bid === row2.bid);
     let balance;
     if (s.stage === "draft" && s.approved.pay === "XMR" && chain2.returnOnly !== true) {
       const expires = Math.min(s.approved.expires, s.deadline) * 1e3;
-      check38(Date.now() < expires);
+      check39(Date.now() < expires);
       balance = await xmrFunding(raw, account7, s.approved.send, xmrFee);
-      check38(Date.now() < expires);
+      check39(Date.now() < expires);
     }
     return { id: await identity2(s), xmrFee, ...balance, chain: chain2, until: Date.now() + 6e4 };
   }
   async function approveMonero(raw, row2, account7, quote2, live2) {
     const { swapUnlock: before } = await session6().get("swapUnlock");
     const valid = () => live2() && Date.now() < quote2.until;
-    check38(before && valid());
+    check39(before && valid());
     const next = await quoteMonero(raw, row2, account7, quote2.chain);
-    check38(next.id === quote2.id && next.xmrFee === quote2.xmrFee && same13(next.chain, quote2.chain) && (next.chain.shortfall ?? "0") === "0" && valid());
+    check39(next.id === quote2.id && next.xmrFee === quote2.xmrFee && same13(next.chain, quote2.chain) && (next.chain.shortfall ?? "0") === "0" && valid());
     const s = await operatorSession(raw, row2.offer);
     matches2(raw, s, row2);
     if (s.stage === "draft" && s.approved.pay === "XMR" && next.chain.returnOnly !== true)
-      check38(next.xmrRequired === quote2.xmrRequired && next.xmrShortfall === "0" && quote2.xmrShortfall === "0");
+      check39(next.xmrRequired === quote2.xmrRequired && next.xmrShortfall === "0" && quote2.xmrShortfall === "0");
     let { monitorUntil } = moneroSummary(s);
     if (next.chain.returnOnly && monitorUntil <= Date.now()) monitorUntil = Date.now() + 12e5;
-    check38(Number.isSafeInteger(monitorUntil) && monitorUntil > Date.now());
+    check39(Number.isSafeInteger(monitorUntil) && monitorUntil > Date.now());
     const grant = { id: next.id, xmrFee: next.xmrFee, chain: next.chain, mode: "completion", until: monitorUntil };
     const authorize3 = () => navigator.locks.request("paperclip-wallet-view", async () => {
       const { swapUnlock: v, viewUntil, lockGrants = {} } = await session6().get(["swapUnlock", "viewUntil", "lockGrants"]);
-      check38(valid() && v && v.id === before.id && String(v.iv) === String(before.iv) && viewUntil > Date.now() && (!lockGrants[next.id] || next.chain.returnOnly && lockGrants[next.id].until <= Date.now()));
+      check39(valid() && v && v.id === before.id && String(v.iv) === String(before.iv) && viewUntil > Date.now() && (!lockGrants[next.id] || next.chain.returnOnly && lockGrants[next.id].until <= Date.now()));
       if (!next.chain.returnOnly && !same13(s.resumeApproval, grant)) {
         s.resumeApproval = grant;
         await operatorSession(raw, s.offer, s);
-        check38(valid());
+        check39(valid());
       }
       lockGrants[next.id] = grant;
       await session6().set({ lockGrants });
     });
-    check38(next.chain.returnOnly === true === returnOnly(s));
+    check39(next.chain.returnOnly === true === returnOnly(s));
     if (s.stage === "draft" && !next.chain.returnOnly)
       await publishMonero(raw, s, valid, () => authorized(next.id, monitorUntil, before), authorize3, grant);
     else await authorize3();
@@ -39217,10 +39408,10 @@ zoo`.split("\n"));
     const s = await operatorSession(raw, row2.offer);
     matches2(raw, s, row2);
     const id5 = await identity2(s);
-    check38(id5 === row2.autoId);
+    check39(id5 === row2.autoId);
     return navigator.locks.request("paperclip-wallet-view", async () => {
       const { lockGrants = {} } = await session6().get("lockGrants");
-      check38(lockGrants[id5]?.until === row2.autoUntil);
+      check39(lockGrants[id5]?.until === row2.autoUntil);
       s.resumeApproval = false;
       await operatorSession(raw, s.offer, s);
       delete lockGrants[id5];
@@ -39235,15 +39426,15 @@ zoo`.split("\n"));
     const { swapUnlock, lockGrants } = await session6().get(["swapUnlock", "lockGrants"]);
     const grant = lockGrants?.[autoId];
     const valid = () => live2() === true && Date.now() < autoUntil;
-    check38(valid() && grant?.id === autoId && grant.until === autoUntil && grant.mode === "completion");
+    check39(valid() && grant?.id === autoId && grant.until === autoUntil && grant.mode === "completion");
     const permitted = () => authorized(autoId, autoUntil, swapUnlock);
     if (!await permitted() || !valid()) return;
     if (returnOnly(s)) return advanceXmrEvm(raw, s, grant, valid);
-    check38(!grant.chain.returnOnly);
+    check39(!grant.chain.returnOnly);
     if (s.outbox.length) {
       const event2 = s.outbox[0];
       if (s.stage === "contract notice" && s.acceptedAt && s.outbox.length === 1 && Number.isSafeInteger(event2.created_at) && Date.now() >= (event2.created_at + 3600) * 1e3) {
-        check38(await permitted() && same13(s, await operatorSession(raw, s.offer)) && valid());
+        check39(await permitted() && same13(s, await operatorSession(raw, s.offer)) && valid());
         s.expiredNotice = event2.id;
         s.outbox = [];
         s.receipt = "Notice expired \xB7 Checking settlement";
@@ -39257,7 +39448,7 @@ zoo`.split("\n"));
     const advance2 = s.approved.kind === 5 ? advanceXmrChain : advanceXmrEvm;
     return advance2(raw, s, grant, valid);
   }
-  var check38, same13, session6, finished, returnOnly;
+  var check39, same13, session6, finished, returnOnly;
   var init_operator_xmr_auto = __esm({
     "operator-xmr-auto.mjs"() {
       init_recovery();
@@ -39268,7 +39459,7 @@ zoo`.split("\n"));
       init_operator_xmr_wallet();
       init_operator_xmr_steps();
       init_operator_xmr_evm_steps();
-      check38 = (ok) => {
+      check39 = (ok) => {
         if (!ok) throw Error("Monero settlement unavailable");
       };
       same13 = (a, b2) => JSON.stringify(a) === JSON.stringify(b2);
@@ -39315,7 +39506,7 @@ zoo`.split("\n"));
   }
   function matchesReply(s, m) {
     const type = expectedType(s);
-    return !!type && m.signer === s.approved.maker && m.payload.startsWith(type + "0a1c" + s.messages[1].id) && (m.bound || fundedUtxo && s.route === "nostr-peer" && s.verifiedOffer && stockSession(s)) && !s.messages.some((old) => old.id === m.id || old.payload === m.payload);
+    return !!type && negotiated(s.approved, m) && m.signer === s.approved.maker && m.payload.startsWith(type + "0a1c" + s.messages[1].id) && (m.bound || fundedUtxo && s.route === "nostr-peer" && s.verifiedOffer && stockSession(s)) && !s.messages.some((old) => old.id === m.id || old.payload === m.payload);
   }
   function sendDeadline(s) {
     if (s.stage === "draft") return Math.min(s.approved.expires, s.deadline);
@@ -39324,7 +39515,7 @@ zoo`.split("\n"));
   }
   function evmPayer(a) {
     const paying = ["ETH", "USDC"].includes(a.pay);
-    check39(a.kind === 7 && isUtxoChain(paying ? a.get : a.pay) && (paying || ["ETH", "USDC"].includes(a.get)));
+    check40(a.kind === 7 && isUtxoChain(paying ? a.get : a.pay) && (paying || ["ETH", "USDC"].includes(a.get)));
     return paying;
   }
   function fundingCutoff(deadline2, firstTimeout, coin = "XBT") {
@@ -39332,9 +39523,9 @@ zoo`.split("\n"));
     return Math.min(deadline2, firstTimeout - 2 * margin5) - confirmation - 120;
   }
   function sendBy(s) {
-    const arc3 = s.arc;
-    if (isUtxoChain(s.approved.pay) && ["ETH", "USDC"].includes(s.approved.get) && Number.isSafeInteger(arc3?.deadline) && Number.isSafeInteger(arc3.start) && Number.isSafeInteger(arc3.duration))
-      return fundingCutoff(arc3.deadline, arc3.start + arc3.duration, s.approved.pay);
+    const arc4 = s.arc;
+    if (isUtxoChain(s.approved.pay) && ["ETH", "USDC"].includes(s.approved.get) && Number.isSafeInteger(arc4?.deadline) && Number.isSafeInteger(arc4.start) && Number.isSafeInteger(arc4.duration))
+      return fundingCutoff(arc4.deadline, arc4.start + arc4.duration, s.approved.pay);
   }
   async function usingKeys(raw, s, fn2) {
     const keys = await deriveOperatorKeys(raw, s.nonce, s.offer);
@@ -39347,8 +39538,8 @@ zoo`.split("\n"));
   async function outgoing(s, k, payload) {
     const { maker, taker } = s.approved;
     const seal3 = payload.startsWith("11") ? sealArcBid : sealMessage;
-    const { mid, event: event2 } = await seal3(k.identity, unhex(maker, 33), payload, seconds());
-    s.messages.push({ id: mid, src: taker, dst: maker, payload, bound: true });
+    const { mid, event: event2 } = await seal3(k.identity, unhex(maker, 33), payload, seconds(), needsHeader(s.approved));
+    s.messages.push({ id: mid, src: taker, dst: maker, payload, bound: true, headerSigned: needsHeader(s.approved) });
     s.outbox = event2;
   }
   function evmBid(a, k) {
@@ -39359,10 +39550,10 @@ zoo`.split("\n"));
       k.share,
       { prehash: false, lowS: true, format: "compact" }
     );
-    if (a.gasRequest !== void 0) check39(!paying && isUtxoChain(a.pay) && a.gasRequest === claimGasRequest(a.get));
+    if (a.gasRequest !== void 0) check40(!paying && isUtxoChain(a.pay) && a.gasRequest === claimGasRequest(a.get));
     return encode3(
       17,
-      1,
+      bidVersion(a),
       unhex(a.offer, 28),
       600,
       a.receive,
@@ -39385,9 +39576,9 @@ zoo`.split("\n"));
     event2 = structuredClone(event2);
     const { fill, maker, recipient, depth } = await reviewMarket(pending2, event2);
     const now5 = seconds();
-    check39(hasOfferTime(fill.expires, now5));
+    check40(hasOfferTime(fill.expires, now5));
     const msg = await openEvent(event2, unhex(channel, 32), now5);
-    check39(msg.signer === maker && msg.id === fill.id);
+    check40(msg.signer === maker && msg.id === fill.id);
     const s = {
       network: "main-v1-" + layout(raw),
       revision: 0,
@@ -39398,9 +39589,9 @@ zoo`.split("\n"));
     };
     if (replaceRevision !== void 0) {
       const old = await operatorSession(raw, fill.id);
-      check39(fundedUtxo && (direct(fill) || privateEvm && settlementPair(fill)) && old?.revision === replaceRevision && old.stage === "draft" && !old.historyOnly && !old.route && !old.receipt && !old.pendingTx && !old.funding && old.outbox && old.messages.length === 2 && old.approved.maker === maker && (old.deadline <= now5 || !old.verifiedOffer || old.approved.receive !== fill.receive || old.settlementAccount && isUtxoChain(old.approved.pay) && !old.approved.gasRequest));
+      check40(fundedUtxo && (direct(fill) || privateEvm && settlementPair(fill)) && old?.revision === replaceRevision && old.stage === "draft" && !old.historyOnly && !old.route && !old.receipt && !old.pendingTx && !old.funding && old.outbox && old.messages.length === 2 && old.approved.maker === maker && (old.deadline <= now5 || !old.verifiedOffer || old.approved.receive !== fill.receive || old.settlementAccount && isUtxoChain(old.approved.pay) && !old.approved.gasRequest));
       if (old.settlementAccount) {
-        check39(old.settlementAccount.external === recipient && !old.transferPending);
+        check40(old.settlementAccount.external === recipient && !old.transferPending);
         s.settlementAccount = old.settlementAccount;
       }
       s.revision = old.revision;
@@ -39411,7 +39602,7 @@ zoo`.split("\n"));
       if (fundedUtxo && (utxo2 || evm2)) {
         const { compatible: compatible2 } = await Promise.resolve().then(() => (init_operator_capability(), operator_capability_exports));
         s.verifiedOffer = await compatible2(pending2.offer, event2, maker, now5, evm2, fill.receive);
-        if (replaceRevision !== void 0) check39(s.verifiedOffer);
+        if (replaceRevision !== void 0) check40(s.verifiedOffer);
       }
       if (evm2 && s.verifiedOffer) {
         const { settlementAddress: settlementAddress2 } = await Promise.resolve().then(() => (init_operator_evm_account(), operator_evm_account_exports));
@@ -39425,7 +39616,7 @@ zoo`.split("\n"));
           }
         }
         const address7 = await settlementAddress2(raw, chain2, index);
-        check39(!s.settlementAccount || s.settlementAccount.address === address7);
+        check40(!s.settlementAccount || s.settlementAccount.address === address7);
         s.settlementAccount = { chain: chain2, index, address: address7, external: recipient };
       }
       const a = s.approved = {
@@ -39439,11 +39630,12 @@ zoo`.split("\n"));
         stockBid: null,
         destination: utxo2 ? (await walletScript(raw, fill.get)).slice(4) : s.settlementAccount?.address ?? recipient
       };
+      a.bidProtocol = await negotiate(a, msg);
       if (s.settlementAccount && isUtxoChain(a.pay)) a.gasRequest = claimGasRequest(a.get);
       await outgoing(s, keys, utxo2 ? operatorBid(a, s.messages[0], keys, now5) : evmBid(a, keys));
       if (s.verifiedOffer && !msg.bound) a.stockBid = s.messages[1].id;
       s.deadline = s.outbox.created_at + 600;
-      check39(Date.now() < pending2.expires && hasOfferTime(fill.expires, s.outbox.created_at));
+      check40(Date.now() < pending2.expires && hasOfferTime(fill.expires, s.outbox.created_at));
       await operatorSession(raw, s.offer, s);
       return summary2(s);
     });
@@ -39464,14 +39656,14 @@ zoo`.split("\n"));
       }
       await usingKeys(raw, s, async (k) => {
         const a = s.approved;
-        check39(hex2(pub3(k.identity)) === a.taker && a.network === "main" && a.offer === id5);
-        if (direct(a)) check39(await walletScript(raw, a.get) === "0014" + a.destination);
+        check40(hex2(pub3(k.identity)) === a.taker && a.network === "main" && a.offer === id5);
+        if (direct(a)) check40(await walletScript(raw, a.get) === "0014" + a.destination);
         const payload = direct(a) ? operatorBid(a, s.messages[0], k, s.deadline - 600) : evmBid(a, k);
-        check39(payload === s.messages[1].payload);
+        check40(payload === s.messages[1].payload);
       });
       if (direct(s.approved) && s.messages.length >= 3) {
         const { lock: lock3 } = await inspectOperator(s.approved, s.messages);
-        check39(!s.btcLock || s.btcLock.txid === lock3.txid && s.btcLock.vout === lock3.vout);
+        check40(!s.btcLock || s.btcLock.txid === lock3.txid && s.btcLock.vout === lock3.vout);
         s.btcLock = { txid: lock3.txid, vout: lock3.vout };
       }
       const row2 = summary2(s);
@@ -39492,18 +39684,18 @@ zoo`.split("\n"));
   }
   async function receivePeer(raw, id5, event2) {
     const s = await operatorSession(raw, id5), now5 = seconds();
-    check39(["awaiting maker", "awaiting claim", "awaiting escrow", "awaiting release"].includes(s?.stage));
+    check40(["awaiting maker", "awaiting claim", "awaiting escrow", "awaiting release"].includes(s?.stage));
     return usingKeys(raw, s, async (k) => {
       const a = s.approved, bid = s.messages[1].id;
-      check39(s.stage !== "refund reply");
+      check40(s.stage !== "refund reply");
       const msg = await openEvent(event2, k.identity, now5);
-      check39(matchesReply(s, msg) && msg.sent >= s.deadline - 660 && hex2(pub3(k.identity)) === a.taker);
-      if (s.messages.length === 2) check39(now5 < s.deadline);
+      check40(matchesReply(s, msg) && msg.sent >= s.deadline - 660 && hex2(pub3(k.identity)) === a.taker);
+      if (s.messages.length === 2) check40(now5 < s.deadline);
       s.messages.push({ ...msg, src: a.maker, dst: a.taker, received: now5 });
       delete s.outbox;
       s.receipt = "Authenticated maker reply";
       if (direct(a)) {
-        check39(await walletScript(raw, a.get) === "0014" + a.destination);
+        check40(await walletScript(raw, a.get) === "0014" + a.destination);
         const t2 = await inspectOperator(a, s.messages);
         s.btcLock = { txid: t2.lock.txid, vout: t2.lock.vout };
         if (s.messages.length === 3) {
@@ -39511,20 +39703,20 @@ zoo`.split("\n"));
           await inspectOperator(a, s.messages);
           s.stage = "refund reply";
         } else {
-          check39(t2.claim);
+          check40(t2.claim);
           s.stage = t2.release ? "released" : "lock evidence";
         }
       } else if (s.messages.length === 3) {
         const paying = evmPayer(a), asset = paying ? a.pay : a.get;
         const f2 = decode(msg.payload, 18, paying ? "bbbbbi" : "b-bbb", false);
-        check39(hex2(f2[1]) === bid && string(f2[5]).toLowerCase() === escrow2 && secp256k1.utils.isValidSecretKey(f2[3]) && hex2(f2[3]) !== hex2(k.view));
+        check40(hex2(f2[1]) === bid && string(f2[5]).toLowerCase() === escrow2 && secp256k1.utils.isValidSecretKey(f2[3]) && hex2(f2[3]) !== hex2(k.view));
         const other = proven(f2[4], paying ? "kbsf" : "kbsl", id5), own = pub3(k.share);
-        check39(hex2(other) !== hex2(own));
+        check40(hex2(other) !== hex2(own));
         const joint2 = secp256k1.Point.fromBytes(other).add(secp256k1.Point.fromBytes(own));
-        check39(!joint2.is0());
+        check40(!joint2.is0());
         s.joint = hex2(joint2.toBytes(true));
         const claimer2 = paying ? string(f2[2]).toLowerCase() : a.destination;
-        check39(/^0x[0-9a-f]{40}$/.test(claimer2) && BigInt(claimer2) > 0n && !f2[6] && (!paying || claimer2 !== a.destination));
+        check40(/^0x[0-9a-f]{40}$/.test(claimer2) && BigInt(claimer2) > 0n && !f2[6] && (!paying || claimer2 !== a.destination));
         s.arc = {
           chain: asset === "ETH" ? 1 : 5042,
           claimer: claimer2,
@@ -39537,10 +39729,10 @@ zoo`.split("\n"));
         if (paying) s.arc.owner = a.destination;
         s.stage = paying ? "escrow review" : "awaiting escrow";
       } else {
-        check39(!evmPayer(a) && s.stage === "awaiting escrow" && s.messages.length === 4);
+        check40(!evmPayer(a) && s.stage === "awaiting escrow" && s.messages.length === 4);
         const f2 = decode(msg.payload, 19, "bbiiibi");
         const owner = string(f2[2]).toLowerCase(), start = Number(f2[3]) - a.lock, deadline2 = Number(f2[7]);
-        check39(hex2(f2[1]) === bid && /^0x[0-9a-f]{40}$/.test(owner) && BigInt(owner) > 0n && owner !== a.destination && f2[6].length === 32 && Number.isSafeInteger(start) && start >= s.deadline - 660 && start <= now5 + 60 && f2[4] - f2[3] === BigInt(a.lock) && f2[5] - f2[4] === BigInt(a.lock) && deadline2 > start + 1800 && deadline2 <= start + a.lock - 7200);
+        check40(hex2(f2[1]) === bid && /^0x[0-9a-f]{40}$/.test(owner) && BigInt(owner) > 0n && owner !== a.destination && f2[6].length === 32 && Number.isSafeInteger(start) && start >= s.deadline - 660 && start <= now5 + 60 && f2[4] - f2[3] === BigInt(a.lock) && f2[5] - f2[4] === BigInt(a.lock) && deadline2 > start + 1800 && deadline2 <= start + a.lock - 7200);
         Object.assign(s.arc, { owner, start, deadline: deadline2 });
         s.lock = "0x" + hex2(f2[6]);
         s.stage = "lock evidence";
@@ -39551,46 +39743,52 @@ zoo`.split("\n"));
   }
   async function deliver(raw, id5, approval, live2) {
     const s = await operatorSession(raw, id5);
-    check39(!s?.historyOnly && s?.outbox && ["draft", "refund reply"].includes(s.stage));
+    check40(!s?.historyOnly && s?.outbox && ["draft", "refund reply"].includes(s.stage));
     const deadline2 = sendDeadline(s);
-    check39(seconds() < deadline2);
+    check40(seconds() < deadline2);
     const route2 = approval?.route ?? "private-peer";
     if (route2 === "private-peer") live2 = () => true;
-    check39(["private-peer", "nostr-peer"].includes(route2) && (!s.route || s.route === route2));
-    if (route2 === "nostr-peer") check39(canApprove(s) && typeof live2 === "function" && approval.event === s.outbox.id && approval.revision === s.revision && approval.offer === id5 && approval.expires > Date.now() && approval.expires <= Date.now() + 6e4 && live2());
+    check40(["private-peer", "nostr-peer"].includes(route2) && (!s.route || s.route === route2));
+    if (route2 === "nostr-peer") check40(canApprove(s) && typeof live2 === "function" && approval.event === s.outbox.id && approval.revision === s.revision && approval.offer === id5 && approval.expires > Date.now() && approval.expires <= Date.now() + 6e4 && live2());
     if (approval?.xbtAnchor) {
-      check39(route2 === "nostr-peer" && s.stage === "draft" && !s.xbtAnchor && s.approved.get === "XBT" && settlementSession(s) && evmPayer(s.approved));
+      check40(route2 === "nostr-peer" && s.stage === "draft" && !s.xbtAnchor && s.approved.get === "XBT" && settlementSession(s) && evmPayer(s.approved));
       s.xbtAnchor = approval.xbtAnchor;
+    }
+    if (route2 === "nostr-peer" && s.stage === "draft") {
+      await checkListing(s, native5);
+      check40(live2() && seconds() < deadline2 && approval.expires > Date.now());
     }
     s.route = route2;
     s.receipt = "Delivery uncertain";
     s.stage = s.stage === "draft" ? "awaiting maker" : "awaiting claim";
     await operatorSession(raw, id5, s);
     if (approval?.onQueued) await approval.onQueued(s);
-    check39(live2() && seconds() < deadline2 && (route2 === "private-peer" || approval.expires > Date.now()));
+    check40(live2() && seconds() < deadline2 && (route2 === "private-peer" || approval.expires > Date.now()));
     const { ack } = await native5({ type: route2, event: s.outbox, ...route2 === "nostr-peer" ? { approval: s.outbox.id } : {} });
-    check39(ack === s.outbox.id);
+    check40(ack === s.outbox.id);
     s.receipt = "Relay acknowledged";
     await operatorSession(raw, id5, s);
     return summary2(s);
   }
   async function retryEnvelope(raw, s, event2, live2) {
     const expiry3 = s.stage === "awaiting maker" ? s.deadline : s.stage === "awaiting claim" ? Math.min(s.deadline + 600, s.outbox.created_at + 600) : 0;
-    check39(canApprove(s) && s.route === "nostr-peer" && s.receipt === "Delivery uncertain" && event2 === s.outbox.id && seconds() < expiry3 && live2());
+    check40(canApprove(s) && s.route === "nostr-peer" && s.receipt === "Delivery uncertain" && event2 === s.outbox.id && seconds() < expiry3 && live2());
+    if (s.stage === "awaiting maker") await checkListing(s, native5);
+    check40(live2() && seconds() < expiry3);
     const { ack } = await native5({ type: s.route, event: s.outbox, approval: event2 });
-    check39(ack === event2 && live2());
+    check40(ack === event2 && live2());
     s.receipt = "Relay acknowledged";
     await operatorSession(raw, s.offer, s);
   }
   async function refreshPeer(raw, id5, route2 = "private-peer") {
     const s = await operatorSession(raw, id5);
-    check39(["awaiting maker", "awaiting claim", "awaiting escrow", "awaiting release"].includes(s?.stage));
-    check39(["nostr-peer", "private-peer"].includes(route2) && (s.route ?? "private-peer") === route2);
+    check40(["awaiting maker", "awaiting claim", "awaiting escrow", "awaiting release"].includes(s?.stage));
+    check40(["nostr-peer", "private-peer"].includes(route2) && (s.route ?? "private-peer") === route2);
     const since = Math.max(seconds() - (route2 === "nostr-peer" ? 172800 : 3590), s.deadline - 660);
     const { events, complete } = await native5({ type: route2, since });
-    check39(Array.isArray(events) && events.length <= (route2 === "nostr-peer" ? 256 : 96));
+    check40(Array.isArray(events) && events.length <= (route2 === "nostr-peer" ? 256 : 96));
     const expected = expectedType(s);
-    check39(expected);
+    check40(expected);
     const found = await usingKeys(raw, s, async (k) => {
       for (const event2 of events) {
         try {
@@ -39601,15 +39799,15 @@ zoo`.split("\n"));
       }
     });
     if (found) return receivePeer(raw, id5, found);
-    check39(route2 !== "nostr-peer" || complete === true);
+    check40(route2 !== "nostr-peer" || complete === true);
     return summary2(s);
   }
   function reader2(source, chain2 = 5042) {
-    check39(chain2 === 1 || chain2 === 5042);
+    check40(chain2 === 1 || chain2 === 5042);
     return async (method, ...params) => {
       const msg = { type: chain2 === 1 ? "eth-read" : "arc-read", source, method, params };
       const reply = await native5(msg);
-      check39(reply && Object.hasOwn(reply, "result"));
+      check40(reply && Object.hasOwn(reply, "result"));
       return reply.result;
     };
   }
@@ -39620,18 +39818,18 @@ zoo`.split("\n"));
   async function checkPayerBalance(raw, id5, revision, live2) {
     const s = await operatorSession(raw, id5), a = s.approved;
     const chain2 = a.pay === "ETH" ? 1 : 5042;
-    check39(s.revision === revision && s.stage === "escrow review" && a.network === "main" && evmPayer(a) && (a.pay === "USDC" || a.pay === "ETH") && s.arc.chain === chain2 && s.arc.owner === a.destination && /^0x[a-f0-9]{40}$/.test(a.destination) && Number.isSafeInteger(s.arc.atoms) && s.arc.atoms > 0 && BigInt(s.arc.atoms) === BigInt(a.send));
+    check40(s.revision === revision && s.stage === "escrow review" && a.network === "main" && evmPayer(a) && (a.pay === "USDC" || a.pay === "ETH") && s.arc.chain === chain2 && s.arc.owner === a.destination && /^0x[a-f0-9]{40}$/.test(a.destination) && Number.isSafeInteger(s.arc.atoms) && s.arc.atoms > 0 && BigInt(s.arc.atoms) === BigInt(a.send));
     const { finalizedSnapshot: finalizedSnapshot2 } = await Promise.resolve().then(() => (init_finalized(), finalized_exports));
-    check39(live2());
+    check40(live2());
     const snapshot6 = await finalizedSnapshot2(chain2, [reader2(0, chain2), reader2(1, chain2)], (provider) => {
-      check39(live2());
+      check40(live2());
       return provider.request({ method: "eth_getBalance", params: [a.destination, "latest"] });
     });
-    check39(live2() && /^0x(?:0|[1-9a-f][0-9a-f]{0,63})$/.test(snapshot6.result));
+    check40(live2() && /^0x(?:0|[1-9a-f][0-9a-f]{0,63})$/.test(snapshot6.result));
     return { height: snapshot6.height, coversPrincipal: BigInt(snapshot6.result) >= BigInt(a.send) * 10000000000n };
   }
   async function checkArcGas(address7, chain2 = 5042) {
-    check39(/^0x[a-f0-9]{40}$/.test(address7));
+    check40(/^0x[a-f0-9]{40}$/.test(address7));
     const read2 = [reader2(0, chain2), reader2(1, chain2)];
     const { finalizedSnapshot: finalizedSnapshot2 } = await Promise.resolve().then(() => (init_finalized(), finalized_exports));
     const [balance, ...prices] = await Promise.all([
@@ -39639,20 +39837,20 @@ zoo`.split("\n"));
       ...read2.map((r) => r("eth_gasPrice"))
     ]);
     const values = [balance.result, ...prices];
-    check39(values.every((x) => /^0x(?:0|[1-9a-f][0-9a-f]{0,63})$/.test(x)));
+    check40(values.every((x) => /^0x(?:0|[1-9a-f][0-9a-f]{0,63})$/.test(x)));
     const price = prices.map(BigInt).reduce((a, b2) => a > b2 ? a : b2);
-    check39(price > 0n && BigInt(balance.result) >= 2n * 180000n * price);
+    check40(price > 0n && BigInt(balance.result) >= 2n * 180000n * price);
   }
   async function checkMakerLock(raw, id5, spend2) {
     const s = await operatorSession(raw, id5);
-    check39(["lock evidence", "funding signed", "funding submitted", "awaiting release", "released", "claim signed", "claim submitted", "awaiting escrow release", "recoverable", "recovery signed", "recovery submitted"].includes(s?.stage));
+    check40(["lock evidence", "funding signed", "funding submitted", "awaiting release", "released", "claim signed", "claim submitted", "awaiting escrow release", "recoverable", "recovery signed", "recovery submitted"].includes(s?.stage));
     if (s.approved.get === "USDC" || s.approved.get === "ETH") {
       const { finalizedSwap: finalizedSwap2 } = await Promise.resolve().then(() => (init_finalized(), finalized_exports));
       const { default: arcAbi, ethAbi: ethAbi2 } = await Promise.resolve().then(() => (init_abi(), abi_exports));
       const chain3 = s.approved.get === "ETH" ? 1 : 5042;
-      check39(!evmPayer(s.approved) && s.arc.chain === chain3 && s.arc.claimer === s.approved.destination);
+      check40(!evmPayer(s.approved) && s.arc.chain === chain3 && s.arc.claimer === s.approved.destination);
       const snapshot6 = await finalizedSwap2(s.arc, chain3 === 1 ? ethAbi2 : arcAbi, [reader2(0, chain3), reader2(1, chain3)], s.lock, spend2, s.disclosed?.hash);
-      check39(snapshot6.result.deadlines.every((v, i) => v === s.arc.start + (i + 1) * s.arc.duration));
+      check40(snapshot6.result.deadlines.every((v, i) => v === s.arc.start + (i + 1) * s.arc.duration));
       return {
         asset: s.approved.get,
         coin: s.approved.pay,
@@ -39674,7 +39872,7 @@ zoo`.split("\n"));
     const n2 = { ...snap[chain2], observed: snap.observed };
     const header2 = unhex(n2.origin, chain2 === "XBT" ? 164 : 80);
     unhex(n2.block, 32);
-    check39(chain2 === "XBT" ? n2.headerVerified === true : n2.block === hex2(sha256(sha256(header2)).reverse()));
+    check40(chain2 === "XBT" ? n2.headerVerified === true : n2.block === hex2(sha256(sha256(header2)).reverse()));
     const proof = {
       coin: chain2,
       raw: n2.raw,
@@ -39693,9 +39891,11 @@ zoo`.split("\n"));
       n2.tipMtp
     ), unit: s.approved.unit };
   }
-  var check39, armed, fundedUtxo, privateEvm, evmAsset, stockSession, expectedType, text6, string, pub3, commitment3, escrow2, direct, summary2, native5;
+  var check40, armed, fundedUtxo, privateEvm, evmAsset, stockSession, expectedType, text6, string, pub3, commitment3, escrow2, direct, summary2, native5;
   var init_operator_peer = __esm({
     "operator-peer.mjs"() {
+      init_listing();
+      init_negotiated();
       init_lock_policy();
       init_operator_fees();
       init_crypto_lib();
@@ -39710,7 +39910,7 @@ zoo`.split("\n"));
       init_relay();
       init_peer();
       init_preflight();
-      check39 = (ok) => {
+      check40 = (ok) => {
         if (!ok) throw Error("Invalid private swap state");
       };
       armed = false;
@@ -39994,6 +40194,19 @@ zoo`.split("\n"));
     currency: "USD",
     maximumFractionDigits: 2
   });
+  async function availableBalance(coin, result, store) {
+    if (!result?.rows?.length || !store) return result;
+    const key2 = (r) => "sent-" + coin + "-" + r.txid + ":" + r.vout;
+    const held2 = await store.get(result.rows.map(key2));
+    let reserved = 0n;
+    for (const r of result.rows) {
+      if (r.height > 0 && !(r.matures > result.height) && held2[key2(r)]) reserved += BigInt(r.amount);
+    }
+    if (!reserved) return result;
+    const amount6 = BigInt(result.amount) - reserved;
+    if (amount6 < 0n) throw Error("Inconsistent wallet balance");
+    return { ...result, amount: String(amount6), reserved: String(reserved) };
+  }
   async function readBalances(scripts, servers, monero, accounts2, cachedQuote, progress) {
     const native6 = async (request) => {
       try {
@@ -40018,7 +40231,7 @@ zoo`.split("\n"));
               scripts: accounts2[coin].flat().map((x) => x.script)
             });
             if (result?.retryAfter > 0) paused.push({ coin, until: Date.now() + result.retryAfter * 1e3 });
-            balances[coin] = result?.amount ? result : null;
+            balances[coin] = result?.amount ? await availableBalance(coin, result, globalThis.chrome?.storage?.local) : null;
           } catch {
             balances[coin] = null;
           }

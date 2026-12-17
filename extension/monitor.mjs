@@ -69,7 +69,7 @@ export function remainingLock(sequence, depth, parentMtp, tipMtp) {
 export class Monitor {
   constructor(chain, rpc, start, depth, submitRegtest) {
     check(
-      ["BTC", "XBT"].includes(chain) &&
+      ["BTC", "XBT", "LTC"].includes(chain) &&
         Number.isSafeInteger(start) &&
         start > 0 &&
         Number.isSafeInteger(depth) &&
@@ -97,11 +97,13 @@ export class Monitor {
     check(
       info.chain === "regtest" &&
         !info.initialblockdownload &&
-        info.headers === info.blocks &&
+        Number.isSafeInteger(info.headers) &&
         Number.isSafeInteger(info.blocks) &&
         info.blocks >= this.start &&
         (filter?.size || info.blocks - this.start < 512),
     );
+    // A header can arrive before the block is connected. Retry from a fresh tip.
+    current(info.headers === info.blocks);
     const previous = this.blocks.at(-1);
     const reuse =
       previous &&

@@ -351,7 +351,9 @@ export async function advanceSwap(raw,row,live){
   if(permit.envelope){
     if(Date.now()<grant.relay.next)return;
     const {event}=grant.relay;
-    await rememberAttempt(id,grant,"relay",{event},valid);
+    const updated=await rememberAttempt(id,grant,"relay",{event},valid);
+    // Persist the backoff with the original approved bytes across restarts.
+    if(s.resumeApproval)await saveApproval(raw,s,id,updated);
     return retryEnvelope(raw,s,event,valid);
   }
   const {walletView}=await session().get("walletView"),account=walletView?.account;

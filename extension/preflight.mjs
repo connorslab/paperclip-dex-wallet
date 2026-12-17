@@ -29,6 +29,8 @@ export function coordination(chain, net) {
   const script = coordinationScript(chain);
   check(typeof net === "bigint" && net > 0n);
   const amount = ((net*200n+9799n)/9800n);
+  // Litecoin's default dust relay fee makes a small P2WPKH fee output non-standard.
+  if (chain === "LTC" && amount < 3000n) throw Error("LTC amount is below the network relay minimum");
   check(amount >= 546n && net + amount <= 2100000000000000n);
   return { amount, script };
 }
@@ -146,7 +148,7 @@ export function verifyDeposit(chain, expected, response, tip, minDepth, walletIn
   const reward=walletInput===true && response.pos===0;
   if(reward) check(tip.coinbase===true && tip.headerVerified===true &&
     tip.height>=rewardHeight(chain,response.at,tip.parentMtp));
-  depositOutput(unhex(response.raw), expected, reward);
+  depositOutput(unhex(response.raw), expected, reward, chain);
   return verifyProof(chain, response, tip, minDepth, reward);
 }
 
@@ -180,7 +182,7 @@ function verifyProof(chain, response, tip, minDepth, reward=false) {
       tip.height - response.at + 1 >= minDepth,
   );
   unhex(tip.hash, 32);
-  const tx = transaction(unhex(response.raw),reward);
+  const tx = transaction(unhex(response.raw),reward,chain);
   check(tx.strippedSize !== 64);
   let hash = unhex(tx.id, 32).reverse(),
     pos = response.pos;

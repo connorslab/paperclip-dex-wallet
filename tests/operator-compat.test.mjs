@@ -42,7 +42,8 @@ async function negotiate(pay,get,protocol,now=seconds()){
   const firstHeight=await xmrAnchor();
   return withMoneroBidKeys(raw,nonce,offer,async k=>{
     const kind=protocol<8?7:5;
-    const terms={pay,get,offer,kind,protocol,flexible:false,send:amounts[pay],receive:amounts[get],
+    const bidProtocol=kind===5?Math.min(9,protocol):Math.min(2,protocol);
+    const terms={pay,get,offer,kind,protocol,bidProtocol,flexible:false,send:amounts[pay],receive:amounts[get],
       maker:pub(maker),taker:pub(k.identity),offered:now,expires:now+3600,lock:28800};
     let history=[],review;
     for(const {fromTaker:mine,role,type} of moneroRounds(terms)){
@@ -53,7 +54,7 @@ async function negotiate(pay,get,protocol,now=seconds()){
         {destination:"ab".repeat(20)}):type===7?{contract:{lockTx:"0201",lockScript:"52",
         refundTx:"0202",refundScript:"53",refundSpendTx:"0203",refundSignature:"3004"}}:{})};
       const sent=await prepareMoneroRound(local,history,{sender:pub(from),now,verifyProof,share,
-        seal:(payload,dst,time)=>sealMoneroMessage(from,dst,payload,time)});
+        seal:(payload,dst,time)=>sealMoneroMessage(from,dst,payload,time,bidProtocol===(kind===5?9:2))});
       ({history,review}=await receiveMoneroRound(terms,history,sent.outbox.toReversed(),{recipient,now,verifyProof}));
     }
     assert.equal(review.proofsChecked,2);
@@ -174,7 +175,15 @@ for(const [coin,version] of [["ETH",1],["USDC",2],["BTC",8],["LTC",9],["XBT",9]]
     assert(observed.ready&&observed.txid===LOCK&&observed.amount===amounts.XMR);
     s.xmrTxid=LOCK;
     assert.equal((await observeMonero(raw,clone(s))).txid,observed.txid);
+    // After a restart even an expired bid must retain its exact lock.
+    const archived=await negotiate(s.approved.pay,s.approved.get,version,seconds()-86400);
+    assert.equal(archived.joint,s.joint);
+    archived.xmrTxid="75".repeat(32);
+    await assert.rejects(observeMonero(raw,clone(archived)));
+    archived.xmrTxid=LOCK;
+    assert.equal((await observeMonero(raw,clone(archived))).txid,LOCK);
     const sweep=await run("sweep");
+    await assert.rejects(xmrOperation(raw,clone(archived),"sweep",peer.slice(),"5000000",()=>false,clone(sweep)));
     assert.equal(sweep.to,state.owner);
     assert.equal(BigInt(sweep.amount)+BigInt(sweep.fee),BigInt(amounts.XMR));
     state.lost=true;

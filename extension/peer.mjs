@@ -1,3 +1,4 @@
+import {bidVersion,negotiated} from "./negotiated.mjs";
 // Direct UTXO fixed-rate taker bids. The transport must first authenticate the
 // encrypted envelope. No web page or native messaging entry point can sign.
 import { secp256k1 as ec, sha256 } from "./crypto-lib.js";
@@ -25,8 +26,7 @@ import { checkpoint, withCheckpoint } from "./recovery.mjs";
 
 const utf8 = (s) => new TextEncoder().encode(s);
 const bytes = (...xs) => Uint8Array.of(...xs);
-const coins = { 2: "BTC", 22: "XBT" };
-const directCoins = { ...coins, 3: "LTC" };
+const directCoins = { 2: "BTC", 22: "XBT", 3: "LTC" };
 const reviewCoins = { ...directCoins, 6: "XMR", 19: "ETH", 21: "USDC" };
 // The fork's participant-reporting version applies only to XBT with a
 // market.QUOTES coin. LTC pairs retain the adaptor offer version.
@@ -216,7 +216,7 @@ export function fillAmount(full, payment, min, variable, requested) {
 }
 function terms(approved, offer, network="regtest") {
   const o = decode(offer.payload, 1);
-  const ids = network === "main" ? directCoins : coins;
+  const ids = directCoins;
   const a = ids[o[2]], b = ids[o[3]];
   const protocol = utxoProtocol(a, b);
   requireThat(
@@ -239,7 +239,8 @@ function terms(approved, offer, network="regtest") {
       a === approved.get &&
       b === approved.pay &&
       (network==="main" ? matchesProtocol(a,b,Number(o[1])) &&
-        (approved.protocol??protocol)===Number(o[1]) : o[1]===BigInt(protocol)) &&
+        (approved.protocol??protocol)===Number(o[1]) : matchesProtocol(a,b,Number(o[1])) &&
+        (approved.protocol ?? protocol) === Number(o[1])) &&
       o[10] === 5n &&
       !o[18] &&
       (!o[17] || o[17] === 1n) &&
@@ -338,7 +339,7 @@ function bidPayload(approved, offer, keys, validFor, now) {
   );
   return encode(
     5,
-    8,
+    approved.kind===5 ? bidVersion(approved) : 8,
     unhex(offer.id, 28),
     validFor,
     approved.receive,
@@ -417,6 +418,7 @@ function stockReply(approved,offer,bid,m) {
 }
 function checkTimeline(approved, messages) {
   const [offer, bid] = messages;
+  if (approved.kind===5) requireThat(messages.slice(1).every(m=>negotiated(approved,m)), "Wrong SMSG version");
   const start = messageTime(bid.id);
   requireThat(start >= offer.sent - 60 && hasOfferTime(approved.expires, start),
     "Bid outside offer lifetime");
@@ -466,7 +468,7 @@ async function inspectTranscript(approved,messages,network) {
     return m;
   });
   requireThat(
-    f[1] === 8n &&
+    f[1] === BigInt(approved.kind===5 ? bidVersion(approved) : 8) &&
       hex(f[2]) === offer.id &&
       f[3] >= 600n &&
       f[3] <= (authenticated ? 600n : 3600n) &&

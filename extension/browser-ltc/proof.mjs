@@ -3,7 +3,7 @@ import {parseTransaction} from "../browser-net/transaction.mjs";
 import {mapLimit} from "../browser-net/transport.mjs";
 
 export async function transaction(raw,txid){
-  const tx=await parseTransaction(raw,txid);
+  const tx=await parseTransaction(raw,txid,"LTC");
   check(!tx.coinbase&&[1,2].includes(tx.version)&&tx.inputs.length<=512&&tx.outputs.length<=512);
   check(tx.inputs.every(input=>!input.witness||input.witness.length<=128));
   return tx;

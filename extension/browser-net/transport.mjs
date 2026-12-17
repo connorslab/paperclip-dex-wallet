@@ -218,11 +218,23 @@ export async function walletServer(coin,endpoint,operation) {
 
 // One socket for the lifetime of a request. No reconnects, provider switching
 // or automatic retries, especially after an uncertain broadcast.
+const feeCache=new Map();
+export function validStatus(value) {
+  return value===null || typeof value==="string" && /^[0-9a-f]{64}$/.test(value);
+}
+export function boundedRate(estimate,relay) {
+  check(Number.isFinite(estimate)&&estimate>=0&&Number.isFinite(relay)&&relay>=0);
+  const rate=Math.max(1000,Math.round(Math.max(estimate,relay)*1e8));
+  check(integer(rate,1000,100000));
+  return rate;
+}
+class EstimateUnavailable extends Error {}
 async function electrum(coin,endpoint,publicServer=false) {
   const ws=new WebSocket(wsURL(endpoint));
   ws.binaryType="arraybuffer";
   let serial=0, stopped=false, stage="socket";
   const pending=new Map();
+  let currentTip;
   const timer=setTimeout(close,45000);
   function close() {
     if (stopped) return;
@@ -240,7 +252,24 @@ async function electrum(coin,endpoint,publicServer=false) {
       const text=typeof data==="string" ? data : new TextDecoder("utf-8",{fatal:true}).decode(data);
       for (const line of text.trim().split("\n")) {
         const msg=JSON.parse(line);
-        if (msg.id==null && typeof msg.method==="string") continue;
+        if (msg.id==null && typeof msg.method==="string") {
+          const p=msg.params;
+          check(Array.isArray(p));
+          if(msg.method==="blockchain.headers.subscribe"){
+            check(p.length===1 && integer(p[0]?.height,1,0x7fffffff));
+            // Restart reads against a coherent tip on the next pass.
+            check(p[0].height===currentTip?.height && p[0].hex===currentTip.hex);
+          }else if(msg.method==="blockchain.scripthash.subscribe"){
+            check(p.length===2 && hash(p[0]) && validStatus(p[1]));
+          }
+          continue;
+        }
+        if(msg.error && pending.get(msg.id)?.method==="blockchain.estimatefee"){
+          check(integer(msg.id,1,serial)&&msg.result==null&&Number.isInteger(msg.error.code));
+          pending.get(msg.id).reject(new EstimateUnavailable());
+          pending.delete(msg.id);
+          continue;
+        }
         check(integer(msg.id,1,serial) && pending.has(msg.id) && !msg.error && "result" in msg);
         pending.get(msg.id).resolve(msg.result);
         pending.delete(msg.id);
@@ -250,7 +279,7 @@ async function electrum(coin,endpoint,publicServer=false) {
   const ask=(method,...params)=>new Promise((resolve,reject)=>{
     check(!stopped && ws.readyState===1);
     const id=++serial;
-    pending.set(id,{resolve,reject});
+    pending.set(id,{resolve,reject,method});
     ws.send(JSON.stringify({id,jsonrpc:"2.0",method,params})+"\n");
   });
   try {
@@ -277,6 +306,7 @@ async function electrum(coin,endpoint,publicServer=false) {
       if (coin==="XBT") check(b.digest===fork);
     }
     check(integer(height,1,0x7fffffff));
+    currentTip={height,hex};
     const head=await decode(coin,height,hex);
     if (coin==="LTC") check(Math.abs(Date.now()/1000-head.time)<7200);
     const tip=head.digest;
@@ -295,7 +325,17 @@ async function electrum(coin,endpoint,publicServer=false) {
         bytes(hex,count*width/2);
         return Array.from({length:count},(_,i)=>hex.slice(i*width,(i+1)*width));
       },
-      async confirmed(key) { return (await ask("blockchain.scripthash.get_balance",key)).confirmed; },
+      async status(key) {
+        if(publicServer)return; // The public bridge supports only one-shot script reads.
+        const status=await ask("blockchain.scripthash.subscribe",key);
+        check(validStatus(status));
+        return status;
+      },
+      async confirmed(key) {
+        const {confirmed,unconfirmed}=await ask("blockchain.scripthash.get_balance",key);
+        check(Number.isSafeInteger(confirmed)&&confirmed>=0&&Number.isSafeInteger(unconfirmed));
+        return confirmed;
+      },
       async used(key) {
         const rows=await history(key);
         check(Array.isArray(rows));
@@ -306,9 +346,22 @@ async function electrum(coin,endpoint,publicServer=false) {
       raw:id=>ask("blockchain.transaction.get",id,false),
       broadcast:raw=>ask("blockchain.transaction.broadcast",raw),
       async rate() {
-        const [estimate,relay]=await Promise.all([ask("blockchain.estimatefee",6),ask("blockchain.relayfee")]);
-        check(Number.isFinite(estimate) && Number.isFinite(relay));
-        return Math.round(Math.max(estimate,relay)*1e8);
+        const k=coin+"|"+endpoint;
+        const [estimate,relay]=await Promise.all([
+          ask("blockchain.estimatefee",6).catch(error=>{
+            const cached=feeCache.get(k),age=Date.now()-cached?.time;
+            if(!(error instanceof EstimateUnavailable&&age>=0&&age<60000&&cached.tip===tip))throw error;
+            return cached;
+          }),ask("blockchain.relayfee")]);
+        if(estimate && estimate===feeCache.get(k)){
+          const cached=feeCache.get(k);
+          check(cached?.tip===tip&&Date.now()-cached.time<60000);
+          return boundedRate(cached.estimate,relay);
+        }
+        const rate=boundedRate(estimate,relay);
+        if(feeCache.size>=16)feeCache.delete(feeCache.keys().next().value);
+        feeCache.set(k,{time:Date.now(),tip,estimate});
+        return rate;
       }
     };
   } catch (e) {

@@ -34,6 +34,8 @@ chrome.runtime.onConnect.addListener(port=>{
   }));
 });
 chrome.storage.onChanged.addListener((changes,area)=>{
+  if(area==="local"&&Object.keys(changes).some(k=>/^sent-(BTC|XBT|LTC)-/.test(k)))
+    navigator.locks.request("paperclip-portfolio",()=>chrome.storage.session.remove("walletPortfolio")).catch(()=>{});
   if(area==="session"&&(changes.pending||changes.swapIndicator))refreshBadge().catch(()=>{});
 });
 chrome.windows.onRemoved.addListener(async id=>{

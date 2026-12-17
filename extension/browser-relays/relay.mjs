@@ -1,3 +1,4 @@
+import {activeListing} from "../listing.mjs";
 export const relays=['relay.primal.net','nos.lol','relay.damus.io'];
 const utf8=s=>new TextEncoder().encode(s);
 const packed=x=>utf8(JSON.stringify(x));
@@ -69,6 +70,18 @@ function relay(host,now,req,found){
     }
     start();
   });
+}
+// Read only the shared broadcast feed. No maker, offer ID or wallet
+// identifiers are sent to the relays. Never use a truncated replay.
+export async function listing({id,maker}){
+  const now=Math.floor(Date.now()/1000);
+  if(!/^[a-f0-9]{56}$/.test(id)||!/^(02|03)[a-f0-9]{64}$/.test(maker))throw Error("Invalid listing");
+  const sent=Number.parseInt(id.slice(0,16),16);
+  if(sent<now-172800||sent>now+60)throw Error("Expired listing");
+  const since=Math.floor((sent-60)/3600)*3600,found=new Map();
+  const ready=await Promise.all(relays.map(h=>relay(h,now,{since},found)));
+  const active=ready.some(Boolean)&&await activeListing(found.values(),id,maker,Math.floor(Date.now()/1000));
+  return {id,maker,active};
 }
 export async function nostr(req){
   const now=Math.floor(Date.now()/1000),{event,since}=req,found=new Map();

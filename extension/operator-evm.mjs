@@ -8,6 +8,7 @@ import {operatorSession,verifyEscrowBackup} from "./recovery.mjs";
 import {privateEvm,reader,canApprove} from "./operator-peer.mjs";
 import {decode} from "./peer.mjs";
 import {feePreview,claimGasRequest} from "./operator-fees.mjs";
+import {gasMarket,gasFees,checkReviewedGas,feeEstimate,payerFunding,claimFunding,fundingHold} from "./operator-evm-gas.mjs";
 import {settlementAddress,signSettlement} from "./operator-evm-account.mjs";
 import {planReceiverClaim,handoffReceiverClaim,verifyReceiverTransfer} from "./operator-receiver.mjs";
 import {reviewPayer,sendPayer,checkPayer,noticePayer,relayPayer,findPayerOutput} from "./operator-evm-flow.mjs";
@@ -27,31 +28,19 @@ async function account(raw,s){
   return d;
 }
 
-async function feesFor(chain,readers){
-  const [a,b]=(await Promise.all(readers.map(r=>r("eth_gasPrice")))).map(units);
-  const price=a>b?a:b,gas=chain===1?145000n:180000n;
-  check(a>0n&&b>0n&&a<=4n*b&&b<=4n*a);
-  const cap=price*2n,tip=price/10n+1n;
-  check(cap<=(chain===1?5000000000n:1000000000000n));
-  return {gasLimit:String(gas),maxFeePerGas:String(cap),maxPriorityFeePerGas:String(tip),
-    maxTotalFee:String(gas*cap)};
-}
-
-// Allow the original gas reserve to absorb price movement. A new estimate
-// normally doubles the observed price. Never raise an approved ceiling or
-// plan below the current quote plus its priority fee.
-export function fitPayerGas(fees,budget){
+// Pinned funding and live rates must both cover the next transaction.
+export function fitPayerGas(fees,budget,minimum){
   const cap=BigInt(fees.maxFeePerGas),units=BigInt(fees.gasLimit);
   if(budget>=cap)return fees;
-  check(budget>=cap/2n+BigInt(fees.maxPriorityFeePerGas));
+  check(budget>=(minimum??cap/2n+BigInt(fees.maxPriorityFeePerGas)));
   return {...fees,maxFeePerGas:String(budget),maxTotalFee:String(budget*units)};
 }
 
 export async function fundingQuote(raw,s,approvedTotal){
   const {address,chain,external}=await account(raw,s);
   const readers=readersFor(chain),paying=["ETH","USDC"].includes(s.approved.pay);
-  const [fees,balance,checks]=await Promise.all([
-    feesFor(chain,readers),
+  const [market,balance,checks]=await Promise.all([
+    gasMarket(chain,readers),
     finalizedSnapshot(chain,readers,async(p,{head})=>{
       const call=(method,...params)=>p.request({method,params});
       if(chain===5042)for(const target of [address,external]){
@@ -80,23 +69,28 @@ export async function fundingQuote(raw,s,approvedTotal){
     check(["BTC","XBT","LTC"].includes(s.approved.pay)&&s.approved.gasRequest===claimGasRequest(s.approved.get)&&
       String(bid[10])===s.approved.gasRequest&&new TextDecoder().decode(bid[6])===address);
   }
-  // Allow for a lock, release and possible late refund, plus both transfers.
-  let gas=paying?BigInt(fees.maxTotalFee)*3n+BigInt(fees.maxFeePerGas)*42000n:
-    requested?0n:BigInt(fees.maxTotalFee);
-  // Extra credits cannot silently enlarge a previously approved gas budget.
   const budget=approvedTotal!==undefined&&approvedTotal<available?approvedTotal:available;
-  const reserve=budget-principal-fee;
-  if(paying&&reserve>0n&&reserve<gas){
-    const units=3n*BigInt(fees.gasLimit)+42000n;
-    const perGas=reserve/units;
-    if(perGas>=BigInt(fees.maxFeePerGas)/2n+BigInt(fees.maxPriorityFeePerGas))
-      gas=units*perGas;
+  const {rate,gas:held}=payerFunding(market,budget-principal-fee);
+  const preview=feeEstimate(chain,market.price);
+  const drip=claimFunding(chain,market.base,market.tip);
+  let assistance=0n;
+  if(requested){
+    // Field 10 remains the signed ceiling. A future drip is never a balance
+    // or permission to sign. Reject bids whose claim cannot fit the grant.
+    const limit=BigInt(s.approved.gasRequest),minimum=market.minimum*market.gas;
+    if(available<drip)assistance=drip-available<limit?drip-available:limit;
+    check(minimum<=limit&&minimum<=available+assistance);
   }
+  const gas=paying?held:requested?0n:fundingHold(market,false);
   const required=principal+fee+gas;
-  return {address,chain,principal,fee,gas,required,available,unsettled,shortfall:available<required?required-available:0n};
+  return {address,chain,principal,fee,gas,required,available,unsettled,shortfall:available<required?required-available:0n,
+    preview,market,gasPrice:market.price,rate,claimFunding:drip,assistance};
 }
 export async function checkSettlementFunds(raw,s){
-  check(!s.transferPending&&!(await fundingQuote(raw,s)).shortfall);
+  check(!s.transferPending);
+  const quote=await fundingQuote(raw,s);
+  check(!quote.shortfall);
+  return quote;
 }
 export async function verifyCredit(raw,s,hash){
   await account(raw,s);
@@ -110,9 +104,10 @@ async function row(raw,offer,revision){
 }
 async function capabilities(raw,s,live,quote=false){
   const {chain,address}=await account(raw,s),readers=readersFor(chain);
-  const fees=quote?await feesFor(chain,readers):undefined;
+  const market=quote?await gasMarket(chain,readers):undefined;
+  const fees=market?gasFees(market):undefined;
   check(live());
-  return {live,readers,native,fees,
+  return {live,readers,native,fees,market,
     sign:request=>signSettlement(raw,s,request,live),
     async commit({offer,revision,hash,disclosed}){
       const state=await row(raw,offer,revision);
@@ -148,22 +143,34 @@ export async function planAction(raw,r,live,action,xbtTxid,backup,payerGasLimit)
   const s=await row(raw,r.offer,r.revision);
   check(s.route==="nostr-peer"||action==="withdraw"&&s.stage==="draft cancelled");
   if(action==="lock")await verifyEscrowBackup(raw,backup,s);
-  const io=await capabilities(raw,s,live,!["notice","payout"].includes(action));
+  const replay=s.transferPending&&["withdraw","fee"].includes(action);
+  const io=await capabilities(raw,s,live,!replay&&!["notice","payout","lock"].includes(action));
+  if(action==="lock"){
+    const q=await checkSettlementFunds(raw,s);
+    io.market=q.market;
+    io.fees=gasFees(q.market,q.rate);
+    check(live());
+  }
   if(payerGasLimit!==undefined&&io.fees&&["ETH","USDC"].includes(s.approved.pay)&&!s.transferPending)
-    io.fees=fitPayerGas(io.fees,BigInt(payerGasLimit)/BigInt(io.fees.gasLimit));
+    io.fees=fitPayerGas(io.fees,BigInt(payerGasLimit)/BigInt(io.fees.gasLimit),io.market.minimum);
   if(action==="notice")return noticePayer(raw,s,io);
   if(action==="payout")return planOwnerPayout(raw,s,io);
   if(action==="withdraw"||action==="fee"){
-    io.fees.gasLimit="21000";
-    io.fees.maxTotalFee=String(21000n*BigInt(io.fees.maxFeePerGas));
+    if(!replay){
+      io.fees.gasLimit="21000";
+      io.fees.maxTotalFee=String(21000n*BigInt(io.fees.maxFeePerGas));
+    }
     return planTransfer(raw,s,action,io);
   }
   if(action==="claim"){
+    if(s.approved.gasRequest!==undefined)
+      io.fees=gasFees(io.market,BigInt(s.approved.gasRequest)/io.market.gas);
     const {maxFeePerGas,maxPriorityFeePerGas,maxTotalFee:limit}=io.fees;
-    return planReceiverClaim(raw,s,{maxFeePerGas,maxPriorityFeePerGas,limit},io);
+    const plan=await planReceiverClaim(raw,s,{maxFeePerGas,maxPriorityFeePerGas,limit},io);
+    checkReviewedGas(io.market,plan);
+    return plan;
   }
   if(action==="release")xbtTxid=await findPayerOutput(s,io,xbtTxid);
-  if(action==="lock")await checkSettlementFunds(raw,s);
   return reviewPayer(raw,s,action,io,xbtTxid);
 }
 export async function executeAction(raw,r,live,action,review){
@@ -174,6 +181,15 @@ export async function executeAction(raw,r,live,action,review){
   if(action==="notice")return relayPayer(raw,s,io,review.eventId);
   if(action==="payout"){
     return review.action==="sign"?signOwnerPayout(raw,s,review,io):broadcastOwnerPayout(raw,s,review,io);
+  }
+  if(!s.transferPending&&!s.ownerPending){
+    if(action==="lock"){
+      const q=await checkSettlementFunds(raw,s);
+      checkReviewedGas(q.market,review.fees);
+      const price=BigInt(review.fees.maxFeePerGas);
+      check(q.available>=q.principal+q.fee+(2n*q.market.gas+42000n)*price+fundingHold(q.market,true,price));
+    }else checkReviewedGas(await gasMarket(s.settlementAccount.chain,io.readers),action==="claim"?review:review.fees);
+    check(live());
   }
   if(action==="withdraw"||action==="fee"){
     check(action===review.action);

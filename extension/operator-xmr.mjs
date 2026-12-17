@@ -1,3 +1,5 @@
+import {checkListing} from "./listing.mjs";
+import {needsHeader} from "./negotiated.mjs";
 // Private operator. The site supplies an advertisement, never wallet keys,
 // a peer transport, contract builder, transaction or permission to publish.
 import {layout} from "./vault.mjs";
@@ -85,7 +87,9 @@ export async function draftMonero(raw,terms,event,maker,external,live){
 export async function publishMonero(raw,s,live,permitted,onQueued,consent){
   check(s.outbox.length>0&&s.outbox.length<=5&&await alive(raw,s,live));
   if(s.stage==="draft"){
-    check(!s.route&&seconds()<s.approved.expires);
+    await checkListing(s,native);
+    s.initialEvent=s.outbox[0].id;
+    check(!s.route&&live()&&seconds()<s.approved.expires);
     if(consent)s.resumeApproval=consent;
     s.stage="awaiting maker";
     s.route="nostr-peer";
@@ -94,19 +98,30 @@ export async function publishMonero(raw,s,live,permitted,onQueued,consent){
   if(s.stage==="awaiting maker"||s.stage==="negotiated")check(seconds()<s.deadline);
   // The exact signed outbox survives a missing acknowledgement. A restart
   // may only retry the same id, never generate a fresh bid or release.
-  if(s.receipt!=="Delivery uncertain"){
-    s.receipt="Delivery uncertain";
-    await save(raw,s,live);
-  }
+  // Keep the exact unacknowledged suffix in the encrypted journal. A crash
+  // after publish can replay at most the in-flight event, with the same ID.
+  if(s.relayRetry?.event===s.outbox[0].id&&Date.now()<s.relayRetry.next)return s;
+  s.receipt="Delivery uncertain";
+  await save(raw,s,live);
   if(onQueued)await onQueued();
   await savedCopy(raw,s,live);
-  for(const event of s.outbox){
+  while(s.outbox.length){
+    const event=s.outbox[0];
+    const attempts=s.relayRetry?.event===event.id?s.relayRetry.attempts+1:1;
+    check(Number.isSafeInteger(attempts)&&attempts>0);
+    if(attempts>1&&s.stage==="awaiting maker"&&event.id===s.initialEvent)
+      await checkListing(s,native);
     check(await permitted()&&live()&&seconds()<event.created_at+3600);
     if(s.stage==="awaiting maker"||s.stage==="negotiated")check(seconds()<s.deadline);
+    s.relayRetry={event:event.id,attempts,next:Date.now()+Math.min(300000,10000*2**(attempts-1))};
+    await save(raw,s,live);
+    check(await permitted()&&live());
     const reply=await native({type:"nostr-peer",approval:event.id,event});
     check(reply.ack===event.id&&live(),"Missing Monero peer acknowledgement");
+    s.outbox.shift();
+    delete s.relayRetry;
+    if(s.outbox.length)await save(raw,s,live);
   }
-  s.outbox=[];
   s.receipt="Relay acknowledged";
   return save(raw,s,live);
 }
@@ -137,10 +152,10 @@ export async function queueMoneroMessage(raw,s,payload,live){
   const now=seconds(),type=parseInt(payload.slice(0,2),16);
   check(payload.slice(2).startsWith("0a1c"+bid));
   const {mid,event}=await withMoneroBidKeys(raw,s.nonce,s.offer,
-    keys=>sealMoneroMessage(keys.identity,maker,payload,now));
+    keys=>sealMoneroMessage(keys.identity,maker,payload,now,needsHeader(s.approved)));
   if(kind===5){
     check([8,9,10].includes(type));
-    (s.settlement??=[]).push({bound:true,src:taker,dst:maker,signer:taker,id:mid,sent:now,payload});
+    (s.settlement??=[]).push({bound:true,headerSigned:needsHeader(s.approved),src:taker,dst:maker,signer:taker,id:mid,sent:now,payload});
     await verifyContract(s);
   }else check(type===19&&s.approved.get==="XMR"&&s.lock);
   s.outbox=[event];

@@ -9,6 +9,7 @@ import {Transaction,toQuantity as q} from "./evidence/ethers.js";
 import {escrow} from "./evidence/engine.mjs";
 import {finalizedSnapshot} from "./evidence/finalized.mjs";
 import {feePreview} from "./operator-fees.mjs";
+import {fundingHold} from "./operator-evm-gas.mjs";
 import {settlementAddress} from "./operator-evm-account.mjs";
 import {openXmrEvm} from "./operator-xmr-evm.mjs";
 import {xmrEvmFunds,signXmrEvmDraft,verifyExpiredXmrEvmBid} from "./operator-xmr-evm-sign.mjs";
@@ -67,8 +68,11 @@ function costs(b,fees){
     amount(fees.maxPriorityFeePerGas)<=price&&amount(fees.gasLimit)===gas&&
     amount(fees.maxTotalFee)===gas*price,"budget");
   const networkFee=price*(b.owner?3n*gas+42000n:gas+21000n);
-  // A follower needs claim gas up front. Its withdrawal uses the proceeds.
-  const required=b.owner?amount(b.principal)+amount(b.charge)+networkFee:gas*price;
+  // A reserve increases the deposit only. Keep the existing aggregate
+  // and per-action spending caps, including grants saved before 0.19.6.
+  const hold=fees.fundingReserve===undefined?gas*price:amount(fees.fundingReserve);
+  check(hold>=gas*price,"funding reserve");
+  const required=b.owner?amount(b.principal)+amount(b.charge)+networkFee-gas*price+hold:hold;
   return {networkFee:String(networkFee),required:String(required),total:String(required)};
 }
 
@@ -103,20 +107,23 @@ export async function quoteXmrEvm(raw,s,account,reviewedFees){
       available,nonce,networkFee:fees.maxTotalFee,total:fees.maxTotalFee,
       returnAmount:String(remaining>0n?remaining:0n)};
   }
-  const {balanceWei:available,fees,nonce}=await xmrEvmFunds(s.settlementAccount,readers,
+  const {balanceWei:available,fees,nonce,market}=await xmrEvmFunds(s.settlementAccount,readers,
     {prior:reviewedFees,reviewPending:!!e?.attempt,destinations:[b.address,b.external,...(b.owner?[b.feeAddress]:[])]});
-  const cost=costs(b,fees);
+  const minimum=fundingHold(market,b.owner,amount(fees.maxFeePerGas));
+  const hold=reviewedFees?.fundingReserve===undefined?minimum:amount(reviewedFees.fundingReserve);
+  check(hold>=minimum,"reserve changed");
+  const fundingReserve=String(hold),cost=costs(b,{...fees,fundingReserve});
   // A restart must not ask the user to deposit a locked principal again.
   // Never depend on fresh deposits to reconcile an already signed action.
   let required=amount(cost.required);
   if(e?.attempt||s.evmComplete||s.settlement||unused(s,b))required=0n;
   else if(b.owner&&s.lock){
-    const calls=s.readySigned?1n:2n;
-    required=amount(b.charge)+calls*amount(fees.maxTotalFee)+42000n*amount(fees.maxFeePerGas);
+    const ready=s.readySigned?0n:amount(fees.maxTotalFee);
+    required=amount(b.charge)+ready+hold+42000n*amount(fees.maxFeePerGas);
   }
   const delta=required-amount(available);
   check(same(s,await operatorSession(raw,s.offer)),"stale quote");
-  return {...b,...fees,...cost,required:String(required),available,nonce,shortfall:String(delta>0n?delta:0n)};
+  return {...b,...fees,fundingReserve,...cost,required:String(required),available,nonce,shortfall:String(delta>0n?delta:0n)};
 }
 
 function authorize(b,c,expired){
@@ -362,7 +369,7 @@ async function run(raw,input,grant,live){
     return payMonero(raw,s,"lock",grant.xmrFee,async(row,consume)=>{
       const plan=await (await open(row)).funding();
       const view=await xmrEvmFunds(row.settlementAccount,readers,{anchor:plan,prior:c,destinations:[b.address,b.external]});
-      check(view.nonce===0&&amount(view.balanceWei)>=amount(c.maxTotalFee)&&
+      check(view.nonce===0&&amount(view.balanceWei)>=fundingHold(view.market,false,amount(c.maxFeePerGas))&&
         amount(view.fees.maxFeePerGas)<=amount(c.maxFeePerGas)&&
         amount(view.fees.maxPriorityFeePerGas)<=amount(c.maxPriorityFeePerGas),"claim reserve");
       check(plan.swap===state.id&&plan.until>now()&&await current(),"funding deadline");

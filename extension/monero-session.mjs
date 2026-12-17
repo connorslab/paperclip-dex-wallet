@@ -1,3 +1,4 @@
+import {negotiate,needsHeader} from "./negotiated.mjs";
 // Taker journal only. Persist the returned snapshot before requesting relay
 // consent. Retry its exact outbox. No publishing, storage or native defaults.
 import {secp256k1 as ec} from "./crypto-lib.js";
@@ -68,7 +69,7 @@ async function prepare(a,history,keys,{now,prover,verifyProof},intent=false) {
   const share=intent?undefined:await moneroProposal(keys,a.kind,prover);
   try {
     return await prepareMoneroRound(a,history,{now,verifyProof,sender:a.taker,share,
-      seal:(payload,dst,time)=>sealMoneroMessage(keys.identity,dst,payload,time)});
+      seal:(payload,dst,time)=>sealMoneroMessage(keys.identity,dst,payload,time,needsHeader(a))});
   } finally {
     share?.viewShare.fill(0);
   }
@@ -105,7 +106,7 @@ export async function createMoneroSession(raw,input,io) {
     s.local=pub(keys.identity);
     const a=await reviewMoneroOffer(terms,event,maker,s.local,io.now);
     const leader=a.get==="XMR", intent=a.kind===5 && leader;
-    s.approved={...a};
+    s.approved={...a,bidProtocol:await negotiate(a,{bound:!a.stockOffer})};
     if (a.kind===7) {
       s.account=account;
       if (!leader) s.approved.claimer=account;

@@ -1,6 +1,7 @@
 import {handle} from '../browser-net/index.mjs';
 import {evm} from '../browser-relays/evm.mjs';
-import {nostr} from '../browser-relays/relay.mjs';
+import {gasMarket} from '../operator-evm-gas.mjs';
+import {nostr,listing} from '../browser-relays/relay.mjs';
 import {witness} from './witness.mjs';
 import {checkStorage,saveSnapshot} from './backup.mjs';
 import {dleag} from '../xmr-dleag.mjs';
@@ -87,11 +88,9 @@ async function readiness({pay,get}){
       check(head?.verified===true&&head.height-head.firstHeight===10);
     }
     reason='nodes';
-    for(const [asset,type,chain] of [['ETH','eth-read','0x1'],['USDC','arc-read','0x13b2']]){
-      if(coins.has(asset))await Promise.all([0,1].map(async source=>{
-        const reply=await evm({type,source,method:'eth_chainId',params:[]});
-        check(reply.result===chain);
-      }));
+    for(const [asset,type,chain] of [['ETH','eth-read',1],['USDC','arc-read',5042]]){
+      if(coins.has(asset))await gasMarket(chain,[0,1].map(source=>async(method,...params)=>
+        (await evm({type,source,method,params})).result));
     }
     if(coins.has('XBT')||coins.has('BTC'))await witness({type:'tips'});
     if(coins.has('LTC'))check(await witness({type:'ltc-ready'})===true);
@@ -104,6 +103,7 @@ async function dispatch(m){
     case 'monero':case 'monero-settlement':return monero(m);
     case 'verify-dleag':case 'prove-dleag':return dleag(m);
     case 'arc-read':case 'eth-read':case 'evm-submit':return evm(m);
+    case 'nostr-offer':return listing(m);
     case 'nostr-peer':return nostr(m);
     case 'prices':case 'wallet':case undefined:return handle(m);
     default:return witness(m);

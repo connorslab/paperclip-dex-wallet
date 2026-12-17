@@ -1,3 +1,5 @@
+import {checkListing} from "./listing.mjs";
+import {negotiate,bidVersion,needsHeader,negotiated} from "./negotiated.mjs";
 import {minimumLock} from "./lock-policy.mjs";
 import {claimGasRequest} from "./operator-fees.mjs";
 // Private taker. The site supplies a signed advertisement only. All exchange
@@ -52,7 +54,7 @@ const stockSession=s=>s.messages[0].bound===false&&s.approved.stockBid===s.messa
 const expectedType=s=>(direct(s.approved)?{2:"07",4:"09",5:"0a"}:{2:"12",3:"13"})[s.messages.length];
 function matchesReply(s,m){
   const type=expectedType(s);
-  return !!type&&m.signer===s.approved.maker&&m.payload.startsWith(type+"0a1c"+s.messages[1].id)&&
+  return !!type&&negotiated(s.approved,m)&&m.signer===s.approved.maker&&m.payload.startsWith(type+"0a1c"+s.messages[1].id)&&
     (m.bound||fundedUtxo&&s.route==="nostr-peer"&&s.verifiedOffer&&stockSession(s))&&
     !s.messages.some(old=>old.id===m.id||old.payload===m.payload);
 }
@@ -112,8 +114,8 @@ export async function usingKeys(raw,s,fn){
 async function outgoing(s,k,payload){
   const {maker,taker}=s.approved;
   const seal=payload.startsWith("11")?sealArcBid:sealMessage;
-  const {mid,event}=await seal(k.identity,unhex(maker,33),payload,seconds());
-  s.messages.push({id:mid,src:taker,dst:maker,payload,bound:true});
+  const {mid,event}=await seal(k.identity,unhex(maker,33),payload,seconds(),needsHeader(s.approved));
+  s.messages.push({id:mid,src:taker,dst:maker,payload,bound:true,headerSigned:needsHeader(s.approved)});
   s.outbox=event;
 }
 function evmBid(a,k){
@@ -122,7 +124,7 @@ function evmBid(a,k){
   const proof=ec.sign(proofHash(paying?"kbsl":"kbsf",pk,a.offer),k.share,
     {prehash:false,lowS:true,format:"compact"});
   if(a.gasRequest!==undefined)check(!paying&&isUtxoChain(a.pay)&&a.gasRequest===claimGasRequest(a.get));
-  return encode(17,1,unhex(a.offer,28),600,a.receive,a.send,paying?null:text(a.destination),
+  return encode(17,bidVersion(a),unhex(a.offer,28),600,a.receive,a.send,paying?null:text(a.destination),
     k.view,concat(pk,proof),text("nostr"),a.gasRequest??null);
 }
 export async function draftBid(raw,pending,event,replaceRevision){
@@ -179,6 +181,7 @@ async function saveDraft(raw,pending,event,replaceRevision){
     const a=s.approved={...fill,network:"main",offer:fill.id,maker,depth,
       taker:hex(pub(keys.identity)),maxRate:100000,stockBid:null,
       destination:utxo?(await walletScript(raw,fill.get)).slice(4):s.settlementAccount?.address??recipient};
+    a.bidProtocol=await negotiate(a,msg);
     if(s.settlementAccount&&isUtxoChain(a.pay))a.gasRequest=claimGasRequest(a.get);
     await outgoing(s,keys,utxo?operatorBid(a,s.messages[0],keys,now):evmBid(a,keys));
     if(s.verifiedOffer&&!msg.bound)a.stockBid=s.messages[1].id;
@@ -310,6 +313,10 @@ export async function deliver(raw,id,approval,live){
     check(route==="nostr-peer"&&s.stage==="draft"&&!s.xbtAnchor&&s.approved.get==="XBT"&&settlementSession(s)&&evmPayer(s.approved));
     s.xbtAnchor=approval.xbtAnchor;
   }
+  if(route==="nostr-peer"&&s.stage==="draft"){
+    await checkListing(s,native);
+    check(live()&&seconds()<deadline&&approval.expires>Date.now());
+  }
   s.route=route;
   s.receipt="Delivery uncertain";
   s.stage=s.stage==="draft"?"awaiting maker":"awaiting claim";
@@ -329,6 +336,8 @@ export async function retryEnvelope(raw,s,event,live){
     s.stage==="awaiting claim"?Math.min(s.deadline+600,s.outbox.created_at+600):0;
   check(canApprove(s)&&s.route==="nostr-peer"&&s.receipt==="Delivery uncertain"&&
     event===s.outbox.id&&seconds()<expiry&&live());
+  if(s.stage==="awaiting maker")await checkListing(s,native);
+  check(live()&&seconds()<expiry);
   const {ack}=await native({type:s.route,event:s.outbox,approval:event});
   check(ack===event&&live());
   s.receipt="Relay acknowledged";

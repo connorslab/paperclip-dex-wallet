@@ -1,26 +1,26 @@
 // Private regtest transport. Only the disposable test build allows a loopback socket.
 import { sha256, ripemd160, secp256k1 as ec, schnorr } from "./crypto-lib.js";
 import { concat, hex, unhex } from "./transaction.mjs";
-import { openEvent } from "./envelope.mjs";
+import { openEvent, signedHash } from "./envelope.mjs";
 
 const le = (n) => Uint8Array.of(n, n >>> 8, n >>> 16, n >>> 24);
-const version = Uint8Array.of(2, 2);
+
 const digest = (b) => sha256(sha256(b));
 export const seconds = () => Math.floor(Date.now() / 1000);
 
 // BasicSwap bound SMSG authenticates the recipient, send time and payload.
 // Use unrelated one-time transport keys for the outer Nostr signatures.
-export async function sealMessage(from, to, payload, now = seconds()) {
+export async function sealMessage(from, to, payload, now = seconds(), headerSigned = false) {
   const data = unhex(payload);
   if (![5, 8].includes(data[0])) throw Error("Unexpected outgoing message");
-  return seal(from,to,data,now);
+  return seal(from,to,data,now,4096,headerSigned);
 }
 
 // The largest split is 11,000 proof bytes plus protobuf fields. With an
 // 11 KiB payload, SMSG padding and base64 fit the 16,000-byte event budget.
 const moneroProofTypes = [5, 6, 7, 13, 17, 18];
 const moneroProofLimit = 11 * 1024;
-export async function sealMoneroMessage(from, to, payloadHex, now = seconds()) {
+export async function sealMoneroMessage(from, to, payloadHex, now = seconds(), headerSigned = false) {
   if (typeof payloadHex !== "string" || payloadHex.length > 2 * moneroProofLimit)
     throw Error("Unexpected outgoing Monero message");
   const data = unhex(payloadHex);
@@ -31,13 +31,13 @@ export async function sealMoneroMessage(from, to, payloadHex, now = seconds()) {
   const recipient = typeof to === "string" ? unhex(to, 33) : to;
   if (!(recipient instanceof Uint8Array) || recipient.length !== 33)
     throw Error("Expected compressed Monero peer key");
-  return seal(from, recipient, data, now, proof ? moneroProofLimit : 4096);
+  return seal(from, recipient, data, now, proof ? moneroProofLimit : 4096,headerSigned);
 }
 
-export function sealArcBid(from,to,payload,now) {
+export function sealArcBid(from,to,payload,now,headerSigned=false) {
   const data=unhex(payload);
   if(data[0]!==17)throw Error("Expected EVM bid");
-  return seal(from,to,data,now);
+  return seal(from,to,data,now,4096,headerSigned);
 }
 export function sealEscrowTest(from, to, payload, network) {
   const data = unhex(payload);
@@ -46,12 +46,18 @@ export function sealEscrowTest(from, to, payload, network) {
   return seal(from,to,data,seconds());
 }
 
-async function seal(from,to,data,now,limit = 4096) {
+async function seal(from,to,data,now,limit = 4096,headerSigned=false) {
   if (data.length > limit || now !== now >>> 0)
     throw Error("Unexpected outgoing message");
   const stamp = concat(le(now), le(0)),
     ttl = 3600;
-  const signature = ec.sign(digest(concat(version, stamp, to, data)), from, {
+  const r = ec.utils.randomSecretKey(),
+    outer = ec.utils.randomSecretKey();
+  const iv = crypto.getRandomValues(new Uint8Array(16));
+  const version = Uint8Array.of(2, headerSigned ? 3 : 2);
+  const header = concat(version, Uint8Array.of(0), stamp, le(ttl), iv, ec.getPublicKey(r));
+  const hashToSign = headerSigned ? signedHash(header,to,data) : digest(concat(version,stamp,to,data));
+  const signature = ec.sign(hashToSign, from, {
     prehash: false,
     format: "recovered",
     lowS: true,
@@ -64,9 +70,6 @@ async function seal(from,to,data,now,limit = 4096) {
     le(data.length),
     data,
   );
-  const r = ec.utils.randomSecretKey(),
-    outer = ec.utils.randomSecretKey();
-  const iv = crypto.getRandomValues(new Uint8Array(16));
   const point = ec.getSharedSecret(r, to);
   let material;
   try {
@@ -89,14 +92,6 @@ async function seal(from,to,data,now,limit = 4096) {
     );
     const cipher = new Uint8Array(
       await crypto.subtle.encrypt({ name: "AES-CBC", iv }, aes, plain),
-    );
-    const header = concat(
-      version,
-      Uint8Array.of(0),
-      stamp,
-      le(ttl),
-      iv,
-      ec.getPublicKey(r),
     );
     const body = concat(le(cipher.length), cipher);
     const auth = new Uint8Array(

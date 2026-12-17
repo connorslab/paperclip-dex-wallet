@@ -1,7 +1,9 @@
+import {sealMoneroMessage} from "./relay.mjs";
+import {bidVersion,needsHeader,negotiated} from "./negotiated.mjs";
 // Local, message-only operation. No transaction signer, provider handoff,
 // page messaging, delivery, or permission to spend. Readers are trusted
 // extension capabilities, never data from the peer.
-import {secp256k1 as ec,sha256,ripemd160,schnorr} from "./crypto-lib.js";
+import {secp256k1 as ec,sha256} from "./crypto-lib.js";
 import {concat,hex,unhex} from "./transaction.mjs";
 import {encode,decode,proven,hasOfferTime} from "./peer.mjs";
 import {deriveOperatorKeys,walletScript} from "./engine.mjs";
@@ -70,7 +72,7 @@ function transcript(s,k,preLock=false){
   // encrypted SMSG wire, not from the offer, the Nostr ID or the payload.
   const b=decode(bid.payload,17,"ibiii-bbb",false);
   const reply=decode(accept.payload,18,"bbbbbi",false);
-  check(b[1]===1n&&hex(b[2])===s.offer&&b[3]===600n&&b[4]===BigInt(a.receive)&&
+  check(m.slice(1).every(x=>negotiated(a,x))&&b[1]===BigInt(bidVersion(a))&&hex(b[2])===s.offer&&b[3]===600n&&b[4]===BigInt(a.receive)&&
     b[5]===BigInt(a.send)&&hex(b[7])===hex(k.view)&&hex(b[9])===hex(text("nostr"))&&
     hex(reply[1])===bid.id&&address(reply[2])===t.claimer&&address(reply[5])===escrow&&
     !reply[6]&&ec.utils.isValidSecretKey(reply[3])&&hex(reply[3])!==hex(k.view));
@@ -105,33 +107,8 @@ export async function verifyPayerTranscript(raw,s,action){
 // SMSG 2.2, payload format 2, Nostr only. This private function has no
 // arbitrary-message entry point. The only input text is the verified type 19.
 async function seal(s,k,payload,now){
-  const le=n=>Uint8Array.of(n,n>>>8,n>>>16,n>>>24);
-  const stamp=concat(le(now),le(0)),version=Uint8Array.of(2,2);
-  const to=unhex(s.approved.maker,33),data=unhex(payload);
-  check(data[0]===19&&now===(now>>>0));
-  const sig=ec.sign(sha256(sha256(concat(version,stamp,to,data))),k.identity,
-    {prehash:false,format:"recovered",lowS:true});
-  sig[0]+=31;
-  const plain=concat(Uint8Array.of(249,0),ripemd160(sha256(ec.getPublicKey(k.identity))),sig,le(data.length),data);
-  const r=ec.utils.randomSecretKey(),outer=ec.utils.randomSecretKey(),iv=crypto.getRandomValues(new Uint8Array(16));
-  let point,material;
-  try{
-    point=ec.getSharedSecret(r,to);
-    material=new Uint8Array(await crypto.subtle.digest("SHA-512",sha256(point)));
-    const aes=await crypto.subtle.importKey("raw",material.subarray(0,32),"AES-CBC",false,["encrypt"]);
-    const mac=await crypto.subtle.importKey("raw",material.subarray(32),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
-    const cipher=new Uint8Array(await crypto.subtle.encrypt({name:"AES-CBC",iv},aes,plain));
-    const header=concat(version,Uint8Array.of(0),stamp,le(3600),iv,ec.getPublicKey(r));
-    const body=concat(le(cipher.length),cipher);
-    const auth=new Uint8Array(await crypto.subtle.sign("HMAC",mac,concat(header,body)));
-    const wire=concat(header,auth,body),mid=hex(concat(stamp.reverse(),ripemd160(wire)));
-    const content=btoa(String.fromCharCode(...new Uint8Array(8),...wire));
-    const tags=[["t","bsx"],["expiration",String(now+3600)]],pubkey=hex(schnorr.getPublicKey(outer));
-    const hash=sha256(text(JSON.stringify([0,pubkey,now,4859,tags,content])));
-    return {mid,event:{kind:4859,pubkey,created_at:now,tags,content,id:hex(hash),sig:hex(schnorr.sign(hash,outer))}};
-  }finally{
-    r.fill(0);outer.fill(0);plain.fill(0);point?.fill(0);material?.fill(0);
-  }
+  check(unhex(payload)[0]===19);
+  return sealMoneroMessage(k.identity,s.approved.maker,payload,now,needsHeader(s.approved));
 }
 
 async function evidence(s,ctx,readers,notice,hash){
@@ -198,7 +175,7 @@ export function prepareOwnerNotice(raw,offer,revision,readers){
     if(!s.ownerNotice){
       const notice=await seal(s,k,ctx.payload,clock());
       check(clock()<s.arc.deadline);
-      s.messages.push({id:notice.mid,src:s.approved.taker,dst:s.approved.maker,bound:true,payload:ctx.payload});
+      s.messages.push({id:notice.mid,src:s.approved.taker,dst:s.approved.maker,bound:true,headerSigned:needsHeader(s.approved),payload:ctx.payload});
       s.ownerNotice={...notice,block:proof.hash,height:proof.height};
       await operatorSession(raw,offer,s);
     }

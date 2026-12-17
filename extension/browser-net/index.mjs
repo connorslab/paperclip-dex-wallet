@@ -100,7 +100,7 @@ async function previous(net,chain,coin,txid,at,rewards,legacy) {
   if (legacy) check(integer(pos,1,999999) && integer(branch.length,1,20));
   const raw=await net.raw(txid);
   check(typeof raw==="string" && raw.length<800000);
-  const tx=await parseTransaction(raw,txid);
+  const tx=await parseTransaction(raw,txid,coin);
   check(tx.coinbase===(pos===0));
   const result={height,raw,root,pos,branch};
   if (legacy) return {ok:true,coin,tip,mtp,at,parentMtp,...result};
@@ -128,6 +128,7 @@ async function wallet(msg) {
       // Exercise read methods with a throwaway script, never a wallet address.
       const key=hex(crypto.getRandomValues(new Uint8Array(32)));
       try {
+        if(net.status)await net.status(key);
         const [utxos,,rate]=await Promise.all([net.unspent(key),history(net,key,128),net.rate()]);
         check(Array.isArray(utxos) && !utxos.length && integer(rate,1,1000000));
       } catch {return {error:"Wallet request unavailable",stage:"methods"}}

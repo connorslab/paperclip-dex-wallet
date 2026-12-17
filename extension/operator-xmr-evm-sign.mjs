@@ -17,6 +17,7 @@ import {finalizedSnapshot} from "./evidence/finalized.mjs";
 import {escrow} from "./evidence/engine.mjs";
 import {settlementAddress,validateSettlementFunds} from "./operator-evm-account.mjs";
 import {feePreview} from "./operator-fees.mjs";
+import {gasMarket,checkReviewedGas,fundingHold} from "./operator-evm-gas.mjs";
 import {openXmrEvm} from "./operator-xmr-evm.mjs";
 
 const check=ok=>{if(!ok)throw Error("Invalid XMR settlement draft")};
@@ -25,6 +26,7 @@ function quantity(x){
   check(typeof x==="string"&&/^0x(?:0|[1-9a-f][0-9a-f]{0,63})$/.test(x));
   return BigInt(x);
 }
+const priority=x=>x==="0"?0n:limit(x);
 function limit(x){
   check(typeof x==="string"&&/^[1-9][0-9]{0,77}$/.test(x));
   return BigInt(x);
@@ -77,7 +79,7 @@ export async function xmrEvmFunds(d,readers,{anchor,destinations=[],transfer=fal
   const balance=quantity(result.balance);
   // Pending/latest veto a stale finalized view. They never choose a nonce
   // or provide additional spendable balance. Never simulate secret calldata.
-  const prices=await Promise.all(readers.map(async read=>{
+  await Promise.all(readers.map(async read=>{
     for(const to of destinations){
       check(await read("eth_getCode",to,toQuantity(height))==="0x"&&await read("eth_getCode",to,"latest")==="0x");
       if(chain===5042){
@@ -86,26 +88,23 @@ export async function xmrEvmFunds(d,readers,{anchor,destinations=[],transfer=fal
           toQuantity(height))==="0x"+"0".repeat(64));
       }
     }
-    const [price,code,current,pending,available]=await Promise.all([
-      read("eth_gasPrice"),read("eth_getCode",address,"latest"),
+    const [code,current,pending,available]=await Promise.all([
+      read("eth_getCode",address,"latest"),
       read("eth_getTransactionCount",address,"latest"),read("eth_getTransactionCount",address,"pending"),
       read("eth_getBalance",address,"pending")]);
     check(code==="0x"&&(reviewPending||current===result.nonce&&pending===current&&quantity(available)>=balance));
     if(unusedAfter!==undefined)check(quantity(available)===balance);
-    return quantity(price);
   }));
-  const [a,b]=prices;
-  check(a>0n&&b>0n&&a<=4n*b&&b<=4n*a);
-  const price=a>b?a:b,gas=transfer?21000n:chain===1?145000n:180000n;
+  const market=await gasMarket(chain,readers),gas=transfer?21000n:market.gas;
   // Recheck the reviewed ceiling against fresh prices. Applying the initial
   // 2x reserve again at every step would stall on a one-wei price increase.
-  const max=prior?limit(prior.maxFeePerGas):price*2n;
-  const tip=prior?limit(prior.maxPriorityFeePerGas):price/10n+1n,total=max*gas;
-  check(gas<=quantity(result.gas)&&max>=quantity(result.base)+tip&&max>=price&&
-    max<=(chain===1?5000000000n:1000000000000n));
+  const max=prior?limit(prior.maxFeePerGas):market.ceiling;
+  const tip=prior?priority(prior.maxPriorityFeePerGas):market.tip,total=max*gas;
+  check(gas<=quantity(result.gas)&&max>=quantity(result.base)+tip);
   const fees={gasLimit:String(gas),maxFeePerGas:String(max),
     maxPriorityFeePerGas:String(tip),maxTotalFee:String(total)};
-  return {height,block:hash,nonce,fees,balanceWei:String(balance)};
+  checkReviewedGas(market,fees);
+  return {height,block:hash,nonce,fees,balanceWei:String(balance),market};
 }
 
 async function budget(plan,d,caps,readers,prior){
@@ -114,14 +113,15 @@ async function budget(plan,d,caps,readers,prior){
   const {fees,balanceWei,nonce}=view;
   const total=limit(fees.maxTotalFee),max=limit(fees.maxFeePerGas);
   check(nonce===caps.nonce&&limit(fees.gasLimit)<=limit(caps.gasLimit)&&max<=limit(caps.maxFeePerGas)&&
-    limit(fees.maxPriorityFeePerGas)<=limit(caps.maxPriorityFeePerGas)&&total<=limit(caps.maxTotalFee));
+    priority(fees.maxPriorityFeePerGas)<=priority(caps.maxPriorityFeePerGas)&&total<=limit(caps.maxTotalFee));
   // Match the payer funding quote: preserve gas for release, refund and
   // both transfers, plus the existing service fee. No fee transfer is signed.
   const value=BigInt(plan.tx.value);
   if(plan.action==="lock"){
     const net=String(value/10000000000n);
     const charge=feePreview(d.chain===1?"ETH":"USDC",net).amount*10000000000n;
-    check(BigInt(balanceWei)>=value+charge+3n*total+42000n*max);
+    const refund=prior?total:fundingHold(view.market,true,max);
+    check(BigInt(balanceWei)>=value+charge+2n*total+refund+42000n*max);
   }
   return {fees,balanceWei};
 }

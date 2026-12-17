@@ -37,7 +37,7 @@ export function rewardHeight(coin,height,parentMtp) {
   return height+(parentMtp>=1819756800?100:25920);
 }
 
-export function transaction(raw, reward=false) {
+export function transaction(raw, reward=false, coin) {
   if (!(raw instanceof Uint8Array) || raw.length > 400000)
     throw Error("Bad transaction size");
   let at = 0;
@@ -55,8 +55,11 @@ export function transaction(raw, reward=false) {
     return n;
   };
   const version = number(4);
-  const segwit = raw[at] === 0;
-  if (segwit && number(2) !== 256) throw Error("Invalid witness marker");
+  const marker = raw[at] === 0;
+  const flags = marker ? (number(1), number(1)) : 0;
+  if (marker && flags !== 1 && !(coin === "LTC" && (flags === 8 || flags === 9)))
+    throw Error("Invalid witness marker");
+  const segwit = !!(flags & 1);
   const start = at;
   const spent = new Set();
   const inputs = Array.from({ length: count(512) }, () => {
@@ -85,6 +88,7 @@ export function transaction(raw, reward=false) {
       );
     if (!inputs.some((i) => i.witness.length)) throw Error("Empty witness");
   }
+  if ((flags & 8) && number(1) !== 0) throw Error("Unsupported MWEB body");
   const locktime = number(4);
   if (at !== raw.length || !inputs.length || !outputs.length)
     throw Error("Malformed transaction");
@@ -130,7 +134,7 @@ export function confirmedDeposit(...args) {
 
 function confirmedOutput(deposit, expected, chain, raw, proof, anchor, minDepth) {
   if (
-    !["BTC", "XBT"].includes(chain) ||
+    !["BTC", "XBT", "LTC"].includes(chain) ||
     anchor.chain !== chain ||
     !Number.isSafeInteger(minDepth) ||
     minDepth < 1 ||
@@ -174,8 +178,8 @@ function confirmedOutput(deposit, expected, chain, raw, proof, anchor, minDepth)
   return lock;
 }
 
-export function depositOutput(raw, expected, reward=false) {
-  const tx = transaction(raw,reward);
+export function depositOutput(raw, expected, reward=false, coin) {
+  const tx = transaction(raw,reward,coin);
   const output = tx.outputs[expected.vout];
   if (![1, 2].includes(tx.version) || tx.id !== expected.txid ||
       !Number.isSafeInteger(expected.vout) || !output ||

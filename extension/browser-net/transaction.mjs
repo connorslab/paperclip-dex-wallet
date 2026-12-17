@@ -1,12 +1,12 @@
 import {bytes, check, hash, hex, integer, reverse} from "./bytes.mjs";
 
 // Bitcoin-family legacy and native/wrapped SegWit. Reject other optional
-// data flags (e.g. Litecoin MWEB), non-minimal counts, and ambiguous leaves.
+// data flags except an empty Litecoin HogEx extension, non-minimal counts, and ambiguous leaves.
 // This authenticates serialization against a txid, not signatures or inclusion.
-export async function parseTransaction(rawHex, expectedTxid) {
+export async function parseTransaction(rawHex, expectedTxid, coin) {
   check(hash(expectedTxid) && typeof rawHex==="string" && integer(rawHex.length,20,8000000));
   const b=bytes(rawHex);
-  const {tx,end,stripped}=parseAt(b,0,false);
+  const {tx,end,stripped}=parseAt(b,0,false,coin);
   check(end===b.length && await digest(stripped)===expectedTxid);
   return {...tx,txid:expectedTxid};
 }
@@ -45,7 +45,7 @@ export async function blockTransactions(b) {
   return list;
 }
 
-function parseAt(b,offset,scan) {
+function parseAt(b,offset,scan,coin) {
   const data=new DataView(b.buffer,b.byteOffset,b.byteLength);
   let at=offset;
   function take(n) {
@@ -61,8 +61,10 @@ function parseAt(b,offset,scan) {
     check(n<=max && (t<253 || n>=(t===253?253:65536)));
     return n;
   }
-  const version=number(4), segwit=b[at]===0;
-  if (segwit) check(number(2)===256);
+  const version=number(4), marker=b[at]===0;
+  const flags=marker ? (number(1),number(1)) : 0;
+  if(marker)check(flags===1||coin==="LTC"&&(flags===8||flags===9));
+  const segwit=!!(flags&1);
   const start=at, inputs=[], outputs=[], seen=new Set();
   const n=count(Math.floor(b.length/41));
   check(n>0);
@@ -102,6 +104,7 @@ function parseAt(b,offset,scan) {
     }
     check(hasWitness);
   }
+  if(flags&8)check(number(1)===0);
   const locktime=number(4);
   const stripped=new Uint8Array(8+end-start);
   stripped.set(b.subarray(offset,offset+4));

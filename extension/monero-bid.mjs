@@ -1,3 +1,4 @@
+import {bidVersion,negotiated} from "./negotiated.mjs";
 // Offline BasicSwap adaptor messages only. Callers authenticate envelopes
 // separately and pin terms and parent IDs independently of the fragments.
 import {secp256k1, sha256} from "./crypto-lib.js";
@@ -36,7 +37,7 @@ function terms(a) {
     a.kind === 5 && [8,9].includes(a.protocol) &&
     a.flexible === false, "Unsupported Monero offer");
   // ADS intent uses the original offer order, despite reversed internal bid storage.
-  return {reverse, fields:[8, unhex(a.offer,28), 600, amount(a.receive,a.get), amount(a.send,a.pay)]};
+  return {reverse, fields:[bidVersion(a), unhex(a.offer,28), 600, amount(a.receive,a.get), amount(a.send,a.pay)]};
 }
 function viewPoint(share) {
   check(share instanceof Uint8Array && share.length === 32, "Invalid view share");
@@ -88,7 +89,7 @@ function evmTerms(a) {
   check((a.get === "XMR") !== (a.pay === "XMR") && ["ETH","USDC"].includes(asset) &&
     a.kind === 7 && [1,2].includes(a.protocol) && a.flexible === false &&
     a.gasRequest === undefined, "Unsupported EVM Monero offer");
-  return [1, unhex(a.offer,28), 600, amount(a.receive,a.get), amount(a.send,a.pay)];
+  return [bidVersion(a), unhex(a.offer,28), 600, amount(a.receive,a.get), amount(a.send,a.pay)];
 }
 
 function evmShare({viewShare,proof}) {
@@ -241,6 +242,7 @@ function readParent(a,round,bid,parent,raw,splits,proposals) {
 // fragment) must explicitly reference this wallet's authenticated first bid.
 // An advertised 2.2 session can never switch formats on a missing reply.
 export function moneroEnvelope(a,m) {
+  if (!negotiated(a,m)) return false;
   if (m?.bound===true) return true;
   return m?.bound===false && typeof a.offer==="string" && /^[0-9a-f]{56}$/.test(a.offer) && a.stockOffer===a.offer && a.stockBid===a.bid &&
     typeof a.bid==="string" && /^[0-9a-f]{56}$/.test(a.bid) &&

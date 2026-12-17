@@ -9,7 +9,26 @@ const check = (ok) => {
   if (!ok) throw Error("Invalid BasicSwap envelope");
 };
 
-export async function openEvent(event, recipient, now) {
+const tagHash = sha256(utf8("Particl SMSG 2.3"));
+export function signedHash(header, recipient, payload) {
+  check(header.length === 64 && header[0] === 2 && header[1] === 3 && recipient.length === 33);
+  return sha256(concat(tagHash, tagHash, header, recipient, payload));
+}
+
+// Only a locally configured bridge policy can require Particl work. Plain
+// Nostr does not relay into Particl. NIP-13 is independent of this work.
+export async function verifyWork(raw, compact) {
+  check(Number.isInteger(compact) && compact > 0 && compact <= 0xffffffff && raw.length > 108);
+  const shift = BigInt(8 * ((compact >>> 24) - 3));
+  const target = BigInt.asUintN(256, BigInt(compact & 0x7fffff) << shift);
+  const nonce = raw.slice(4, 8);
+  const key = await crypto.subtle.importKey("raw", concat(...Array(8).fill(nonce)),
+    {name:"HMAC",hash:"SHA-256"},false,["sign"]);
+  const work = new Uint8Array(await crypto.subtle.sign("HMAC",key,raw.slice(4)));
+  check(target > 0n && hex(work.slice(0,4)) === hex(raw.slice(0,4)) &&
+    BigInt("0x"+hex(work.reverse())) <= target);
+}
+export async function openEvent(event, recipient, now, requiredWork) {
   const { id, pubkey, created_at, kind, tags, content, sig } = event;
   check(
     kind === 4859 &&
@@ -42,7 +61,8 @@ export async function openEvent(event, recipient, now) {
       schnorr.verify(unhex(sig, 64), eventHash, unhex(pubkey, 32)),
   );
   const raw = Uint8Array.from(atob(content), (c) => c.charCodeAt(0));
-  const bound = raw[9] === 2;
+  const headerSigned = raw[9] === 3;
+  const bound = headerSigned || raw[9] === 2;
   check(
     raw.length >= 124 &&
       raw[8] === 2 &&
@@ -64,6 +84,7 @@ export async function openEvent(event, recipient, now) {
       sent + ttl > now &&
       String(sent + ttl) === tag("expiration")[0],
   );
+  if (requiredWork !== undefined) await verifyWork(raw,requiredWork);
   const iv = raw.slice(23, 39),
     cipher = raw.slice(108);
   const point = ec.getSharedSecret(recipient, raw.slice(39, 72));
@@ -106,10 +127,10 @@ export async function openEvent(event, recipient, now) {
       read(plain.slice(87, 91)) === plain.length - 91,
   );
   const payload = plain.slice(91);
-  const body = bound
+  const body = !headerSigned && bound
     ? concat(raw.slice(8, 10), stamp, ec.getPublicKey(recipient), payload)
     : payload;
-  const digest = sha256(sha256(body));
+  const digest = headerSigned ? signedHash(raw.slice(8,72),ec.getPublicKey(recipient),payload) : sha256(sha256(body));
   const compact = plain.slice(23, 87);
   const signer = ec.recoverPublicKey(
     concat(Uint8Array.of(plain[22] - 31), compact),
@@ -131,5 +152,6 @@ export async function openEvent(event, recipient, now) {
     signer: hex(signer),
     payload: hex(payload),
     bound,
+    ...(headerSigned ? {headerSigned:true} : {}),
   };
 }

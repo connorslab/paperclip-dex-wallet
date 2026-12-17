@@ -4,6 +4,7 @@ import {operatorSession} from "./recovery.mjs";
 import {fundingQuote,planAction,executeAction,checkStatus,cancelDraft} from "./operator-evm.mjs";
 import {noticeRetryLive} from "./operator-evm-flow.mjs";
 import {feePreview,claimGasRequest} from "./operator-fees.mjs";
+import {feeEstimate,gasPolicy} from "./operator-evm-gas.mjs";
 import {monitor} from "./operator-settle.mjs";
 
 const check=ok=>{if(!ok)throw Error("Automatic settlement unavailable")};
@@ -39,11 +40,13 @@ export function payerCost(s,q){
   check(paying&&q.address===d.address&&q.chain===d.chain);
   check(q.principal===amount(a.send)*wei&&q.fee===feePreview(asset,a.send).amount*wei&&
     q.required===q.principal+q.fee+q.gas);
-  // Invert fundingQuote's reserve for three escrow calls and two transfers.
-  const units=d.chain===1?145000n:180000n,reserved=3n*units+42000n;
-  check(q.gas>0n&&q.gas%reserved===0n);
-  return {networkFee:String(q.gas),charge:String(q.fee),total:String(q.required),
-    gasLimit:String(q.gas/reserved*units)};
+  // Extra balance held against a refund spike is never signing authority.
+  const {gas,cap}=gasPolicy(d.chain),rate=q.rate;
+  const floor=feeEstimate(d.chain,q.gasPrice).refund*wei;
+  const call=gas*rate,other=(2n*gas+42000n)*rate;
+  check(rate>=q.gasPrice&&rate<=cap&&q.gas===other+(call>floor?call:floor));
+  return {networkFee:String(other+call),charge:String(q.fee),total:String(q.required),
+    gasLimit:String(call)};
 }
 
 function gas(fees,limit){

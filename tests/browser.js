@@ -6,6 +6,19 @@ async () => {
     const api = globalThis.browser ?? chrome;
     check(api.runtime.id && !api.runtime.getManifest().permissions.includes("nativeMessaging"));
     check(typeof globalThis.paperclip?.dispatch === "function");
+    stage = "pending, reserved and immature balances";
+    {
+      const {overview,availableBalance}=await import("./portfolio.mjs");
+      const BTC=await availableBalance("BTC",{height:500,amount:"1234567",rows:[
+        {txid:"ab".repeat(32),vout:1,height:203,amount:"10000"}]},
+        {get:async([key])=>({[key]:true})});
+      const view=overview({BTC,XBT:{amount:"0",pending:"500",immature:"200000"}});
+      document.body.append(view);
+      const text=view.innerText;
+      check(["0.01224567","Reserved for send","0.0001 BTC","Pending","Immature"].every(s=>text.includes(s)));
+      check(!/�|□|Ã|Â|undefined|NaN/.test(text));
+      view.remove();
+    }
     stage = "market coverage";
     const {fillAmount,utxoProtocol} = await import("./peer.mjs");
     const {moneroFill} = await import("./monero-negotiation.mjs");

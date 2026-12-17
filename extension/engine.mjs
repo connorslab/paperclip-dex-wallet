@@ -20,6 +20,7 @@ import {
   recordId,
 } from "./peer.mjs";
 import { Monitor, RefreshRequired } from "./monitor.mjs";
+import { negotiate as bidProtocol, needsHeader, negotiated } from "./negotiated.mjs";
 import { coordination } from "./preflight.mjs";
 
 function check(ok, message) {
@@ -128,7 +129,7 @@ async function send(s, keys, payload) {
   const { mid, event } = await sealMessage(
     keys.identity,
     unhex(s.approved.maker, 33),
-    payload,
+    payload, seconds(), s.approved.kind === 5 && needsHeader(s.approved),
   );
   s.messages.push({
     id: mid,
@@ -149,6 +150,7 @@ async function nextPeer(s, relay, key, timeout) {
     async (m) => {
       if (
         m.signer !== maker ||
+        (s.approved.kind === 5 && !negotiated(s.approved, m)) ||
         !m.payload.startsWith(type) ||
         s.messages.some((p) => p.id === m.id)
       )
@@ -189,11 +191,16 @@ async function negotiate(entropy, s, keys, relay, save, onBid, signal) {
       "Signed offer unavailable",
     );
     a.maker = makerOffer.signer;
+    const wire = decode(makerOffer.payload, 1);
+    a.kind = Number(wire[10]);
+    a.protocol = Number(wire[1]);
+    check(a.kind === 5, "Expected adaptor swap");
+    a.bidProtocol = await bidProtocol(a, makerOffer);
     a.taker = hex(ec.getPublicKey(keys.identity));
     a.destination = (await walletScript(entropy, a.get)).slice(4);
     const offer = { ...makerOffer, src: a.maker };
     s.messages.push(offer);
-    await send(s, keys, createBid(a, offer, keys, 3600, seconds()));
+    await send(s, keys, createBid(a, offer, keys, 600, seconds()));
     await save();
     await onBid?.(s.messages[1].id);
   }
@@ -352,8 +359,8 @@ export async function run(
           a?.network === "regtest" &&
             a.offer === offer &&
             safeLock(a) &&
-            ["XBT", "BTC"].includes(a.get) &&
-            ["XBT", "BTC"].includes(a.pay) &&
+            ["XBT", "BTC", "LTC"].includes(a.get) &&
+            ["XBT", "BTC", "LTC"].includes(a.pay) &&
             a.pay !== a.get &&
             Number.isSafeInteger(a.expires) &&
             a.expires > seconds(),

@@ -37,7 +37,7 @@ export function summarize(balances, rates) {
     }
     const details=[];
     if(quantity!=="—"){
-      for(const [key,title] of [["pending","Pending"],["immature","Immature"],["locked","Locked"]]){
+      for(const [key,title] of [["pending","Pending"],["reserved","Reserved for send"],["immature","Immature"],["locked","Locked"]]){
         if(item[key]===null && key==="pending")details.push([title,"Unavailable via RPC"]);
         else if(typeof item[key]==="string"&&/^[1-9]\d{0,77}$/.test(item[key]))
           details.push([title,amount(item[key],places)+" "+ticker]);
@@ -101,6 +101,22 @@ export function overview(balances = {}, rates = {}, state = "ready", paused = []
   return container;
 }
 
+// A slow server may still list inputs already reserved for a submitted
+// transaction. Never subtract them again once they leave listunspent.
+export async function availableBalance(coin,result,store) {
+  if(!result?.rows?.length||!store)return result;
+  const key=r=>"sent-"+coin+"-"+r.txid+":"+r.vout;
+  const held=await store.get(result.rows.map(key));
+  let reserved=0n;
+  for(const r of result.rows){
+    if(r.height>0&&!(r.matures>result.height)&&held[key(r)])reserved+=BigInt(r.amount);
+  }
+  if(!reserved)return result;
+  const amount=BigInt(result.amount)-reserved;
+  if(amount<0n)throw Error("Inconsistent wallet balance");
+  return {...result,amount:String(amount),reserved:String(reserved)};
+}
+
 export async function readBalances(scripts, servers, monero, accounts, cachedQuote, progress) {
   const native = async (request) => {
     try {
@@ -122,7 +138,7 @@ export async function readBalances(scripts, servers, monero, accounts, cachedQuo
             type:"wallet",op:"balance",includeRows:true,coin,endpoint:servers[coin],scripts:accounts[coin].flat().map(x=>x.script)
           });
           if(result?.retryAfter>0)paused.push({coin,until:Date.now()+result.retryAfter*1000});
-          balances[coin]=result?.amount?result:null;
+          balances[coin]=result?.amount?await availableBalance(coin,result,globalThis.chrome?.storage?.local):null;
         }catch{balances[coin]=null}
       }else balances[coin] = await native({coin, endpoint: servers[coin], scripts: scripts[coin]});
       if(progress&&balances[coin]){

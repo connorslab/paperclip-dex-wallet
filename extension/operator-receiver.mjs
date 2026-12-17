@@ -1,3 +1,4 @@
+import {bidVersion,negotiated} from "./negotiated.mjs";
 // Private extension boundary. All callbacks must be local, trusted capabilities.
 // No page messages, provider signing, estimation, or submission in this module.
 import {Interface,AbiCoder,Transaction,ZeroAddress,keccak256,toQuantity} from "./evidence/ethers.js";
@@ -62,7 +63,7 @@ function transcript(s,k,observing=false){
   check(bid[10]?.toString()===a.gasRequest);
   const accept=decode(m[2].payload,18,"b-bbb",false);
   const lock=decode(m[3].payload,19,"bbiiibi");
-  check(bid[1]===1n&&hex(bid[2])===s.offer&&bid[3]===600n&&bid[4]===BigInt(a.receive)&&bid[5]===BigInt(a.send)&&
+  check(m.slice(1).every(x=>negotiated(a,x))&&bid[1]===BigInt(bidVersion(a))&&hex(bid[2])===s.offer&&bid[3]===600n&&bid[4]===BigInt(a.receive)&&bid[5]===BigInt(a.send)&&
     text(bid[6])===t.claimer&&hex(bid[7])===hex(k.view)&&text(bid[9])==="nostr"&&
     ec.utils.isValidSecretKey(accept[3])&&hex(accept[3])!==hex(k.view)&&
     hex(accept[1])===m[1].id&&text(accept[5])===escrow&&hex(lock[1])===m[1].id&&
@@ -107,7 +108,7 @@ async function account(read,t,fees,gas){
 
 async function prepare(raw,s,fees,io,expires){
   const {maxFeePerGas,maxPriorityFeePerGas,limit}=fees;
-  check(io.live()===true&&amount(maxFeePerGas)&&amount(maxPriorityFeePerGas)&&amount(limit)&&
+  check(io.live()===true&&amount(maxFeePerGas)&&(maxPriorityFeePerGas==="0"||amount(maxPriorityFeePerGas))&&amount(limit)&&
     BigInt(maxPriorityFeePerGas)<=BigInt(maxFeePerGas));
   const k=await deriveOperatorKeys(raw,s.nonce,s.offer);
   let ctx,data;
@@ -161,7 +162,7 @@ async function prepare(raw,s,fees,io,expires){
 export async function planReceiverClaim(raw,session,fees,io){
   const s=structuredClone(session),quote=structuredClone(fees);
   if(s.approved.gasRequest){
-    // BasicSwap budgets 2x the maker price at the contract's claim gas.
+    // A maker may send only the shortfall of its buffered claim estimate.
     // Keep our full gas limit and cap the price at the lower observed balance.
     // prepare() checks finalized funds, pending funds and price again at signing.
     check(io.live()&&io.readers.length===2&&amount(quote.maxFeePerGas));

@@ -1,3 +1,4 @@
+import {bidVersion,negotiated} from "./negotiated.mjs";
 import {minimumLock} from "./lock-policy.mjs";
 // Extension-local only. No RPC, storage, provider, or arbitrary digest signer.
 // The operator supplies its authenticated, pre-execution journal and retains
@@ -185,7 +186,7 @@ function escrowCall(s,action,tx,k){
   check(b[10]?.toString()===a.gasRequest);
   const r=decode(reply.payload,18,claim?"b-bbb":"bbbbbi",false);
   const text=bytes=>new TextDecoder("utf-8",{fatal:true}).decode(bytes).toLowerCase();
-  check(b[1]===1n&&hex(b[2])===s.offer&&b[3]===600n&&b[4]===BigInt(a.receive)&&
+  check(m.slice(1).every(x=>negotiated(a,x))&&b[1]===BigInt(bidVersion(a))&&hex(b[2])===s.offer&&b[3]===600n&&b[4]===BigInt(a.receive)&&
     b[5]===BigInt(a.send)&&text(claim?b[6]:r[2])===t.claimer&&hex(b[7])===hex(k.view)&&
     text(b[9])==="nostr"&&hex(r[1])===bid.id&&text(r[5])===escrow&&!r[6]&&
     hex(proven(b[8],claim?"kbsf":"kbsl",s.offer))===hex(pub));
