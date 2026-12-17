@@ -20,7 +20,7 @@ def convert(name, data):
         if 'offscreen' in manifest['permissions']:
             manifest['permissions'].remove('offscreen')
         manifest["background"] = {"scripts": SCRIPTS}
-        manifest["browser_specific_settings"] = {"gecko": {
+        manifest["browser_specific_settings"] = {"gecko_android": {"strict_min_version": "142.0"}, "gecko": {
             "id": APP,
             "strict_min_version": "140.0",
             "data_collection_permissions": {"required": ["financialAndPaymentInfo", "personalCommunications"]},

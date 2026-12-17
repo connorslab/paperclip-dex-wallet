@@ -24,6 +24,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: tools/monero
+      - run: node tools/monero/build.cjs
+      - run: git diff --exit-code --stat -- extension/browser-xmr/
       - run: node --test tests/operator-compat.test.mjs
       - run: python package.py
       - run: python -m playwright install chromium

@@ -57,4 +57,4 @@ The operator tests use synthetic peers for both directions of XMR swaps with XBT
 
 ## Packaging
 
-The extension directory contains the Chromium-based build. With Python 3.11 or newer, run python package.py from the repository root to package both artifacts. This is only a maintainer packaging step. The extension runs without Python. The Firefox conversion changes extension APIs, the background entry point and the website bridge. Both bundles include license notices.
+The extension directory contains the Chromium-based build. With Python 3.11 or newer, run python package.py from the repository root to package both artifacts. This is only a maintainer packaging step. The extension runs without Python. To rebuild the bundled Monero library from its locked dependencies, run `npm ci --ignore-scripts --no-audit --no-fund` in `tools/monero`, then run `node tools/monero/build.cjs` from the repository root. This step runs during the browser checks and must reproduce the checked-in library. The Firefox conversion changes extension APIs, the background entry point and the website bridge. Both bundles include license notices.
