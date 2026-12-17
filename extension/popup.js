@@ -1,7 +1,7 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const manifest=chrome.runtime.getManifest();
-const operator=["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37","0.8.38","0.8.39","0.8.40"].includes(manifest.version);
+const operator=["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37","0.8.38","0.8.39","0.8.40","0.8.41"].includes(manifest.version);
 const heading=$("review").querySelector("h2");
 let reviewTimer,cutoffTimer;
 async function walletHome(){
@@ -13,8 +13,8 @@ $("wallet").onclick=()=>location.replace("wallet.html");
 $("settings").onclick=()=>location.replace("settings.html");
 $("open-dex").onclick=async e=>{
   if(!e.isTrusted||window!==top)return;
-  const url="https://dex.paperclip-xbt.xyz/dex/";
-  const [site]=await chrome.tabs.query({url:url+"*",currentWindow:true});
+  const url="https://dex.paperclip-xbt.xyz/";
+  const [site]=await chrome.tabs.query({url:[url,url+"dex/",url+"dex/index.html",url+"login"],currentWindow:true});
   if(site)await chrome.tabs.update(site.id,{active:true});
   else await chrome.tabs.update({url});
 };

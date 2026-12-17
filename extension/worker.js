@@ -94,7 +94,7 @@ function answerClaim(msg,reply){
 function fromDex(sender){
   if(sender.frameId!==0 || !sender.documentId || !dexOrigins.includes(sender.origin) || !sender.url)return false;
   const url=new URL(sender.url);
-  return url.origin===sender.origin && ["/dex/","/dex/index.html"].includes(url.pathname);
+  return url.origin===sender.origin && ["/","/dex/","/dex/index.html"].includes(url.pathname);
 }
 // The isolated content script supplies its own per-document nonce on browsers
 // that omit sender.documentId. Never accept an Arc release on this channel.

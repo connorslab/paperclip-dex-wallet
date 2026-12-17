@@ -11,7 +11,7 @@ if (window === top && location.origin === "https://dex.paperclip-xbt.xyz") {
   window.addEventListener("message", event => {
     if (event.source !== window || event.origin !== location.origin ||
         event.data?.type !== "paperclip-dex-wallet-v1" || event.ports.length !== 1 ||
-        !["/dex/", "/dex/index.html"].includes(location.pathname)) return;
+        !["/", "/dex/", "/dex/index.html"].includes(location.pathname)) return;
     const port=event.ports[0];
     const timer=setTimeout(()=>port.close(),5000);
     port.onmessage=async ({data:request})=>{

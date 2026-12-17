@@ -4,7 +4,7 @@
 async function requestNativeDeposit({from,to,chainId,value,expires}) {
   const asset=chainId==="0x1"?"ETH":"USDC";
   const matches=()=>window===top&&location.origin==="https://dex.paperclip-xbt.xyz"&&
-    ["/dex/","/dex/index.html"].includes(location.pathname)&&!document.hidden&&
+    ["/","/dex/","/dex/index.html"].includes(location.pathname)&&!document.hidden&&
     Date.now()<expires&&typeof evmWallet!=="undefined"&&evmWallet.receivingAddress(asset)===from;
   let requested=false;
   try{
@@ -42,7 +42,7 @@ async function routeDeposit(message){
     !/^deposit-[a-f0-9]{64}$/.test(key)||!Number.isSafeInteger(expires)||expires>Date.now()+60000)return "invalid";
   return navigator.locks.request(key,async()=>{
     const [tab]=await chrome.tabs.query({active:true,lastFocusedWindow:true});
-    if(!tab?.url||!/^https:\/\/dex\.paperclip-xbt\.xyz\/dex\/(?:index\.html)?$/.test(tab.url))return "connect";
+    if(!tab?.url||!/^https:\/\/dex\.paperclip-xbt\.xyz\/(?:dex\/(?:index\.html)?)?$/.test(tab.url))return "connect";
     const store=chrome.storage.local;
     // Store a one-way account identifier and target balance before opening the
     // external wallet. A popup closing mid-prompt must never lead to a retry.
