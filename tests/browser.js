@@ -44,7 +44,12 @@ async () => {
     stage = "wallet backup and unlock";
     const vault = await import("./vault.mjs");
     check(!await vault.storage());
-    const raw = vault.generate(), pass = crypto.randomUUID();
+    const raw = vault.generate(), pass = crypto.randomUUID().slice(0,12);
+    for (const short of [pass.slice(0,11), " " + pass.slice(0,11) + " "]) {
+      let rejected = false;
+      try { await vault.seal(raw,short); } catch (e) { rejected = e.message === "Invalid input"; }
+      check(rejected);
+    }
     const words = vault.words(raw);
     check(words.length === 24 && vault.recover(words).every((v,i) => v === raw[i]));
     await vault.storage(await vault.seal(raw,pass));

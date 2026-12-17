@@ -4,6 +4,7 @@ import {
   recover,
   knownWord,
   watch,
+  minPasswordLength,
   seal,
   open,
   storage,
@@ -19,7 +20,7 @@ import {selection,moneroBalance,scanTicket} from "./monero.mjs";
 
 const main = document.querySelector("main"),
   status = document.querySelector("#status");
-const operator = ["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37","0.8.38","0.8.39","0.8.40","0.8.41"].includes(chrome.runtime.getManifest().version);
+const operator = ["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37","0.8.38","0.8.39","0.8.40","0.8.41","0.8.42"].includes(chrome.runtime.getManifest().version);
 const entropyNote =
   "Your browser’s cryptographic random generator creates 256 bits on this device. The 24 words encode those bits and an 8-bit checksum. BIP39 and BIP32 derive the wallet keys. Your password only encrypts the local copy.";
 let entropy,
@@ -1008,7 +1009,7 @@ function password(message, version) {
     el(
       "p",
       message +
-        " Choose a unique password with at least 16 characters. It cannot replace your paper backup.",
+        ` Choose a unique password with at least ${minPasswordLength} characters. Keep your paper backup.`,
     ),
   );
   main.append(recoveryInfo(version));
@@ -1019,9 +1020,12 @@ function password(message, version) {
     "Encrypt and lock",
     async () => {
       if (save.disabled) return;
-      if (pass.value.trim().length < 16 || pass.value !== confirm.value) {
-        status.textContent =
-          "Use at least 16 characters and match both entries.";
+      if (pass.value.trim().length < minPasswordLength) {
+        status.textContent = `Use at least ${minPasswordLength} characters. Leading and trailing spaces don’t count.`;
+        return;
+      }
+      if (pass.value !== confirm.value) {
+        status.textContent = "The passwords don’t match. Check both entries.";
         return;
       }
       save.disabled = true;

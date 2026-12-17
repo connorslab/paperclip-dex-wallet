@@ -6,6 +6,7 @@ import {
   wordlist,
 } from "./crypto-lib.js";
 
+export const minPasswordLength = 12;
 const iterations = 1200000;
 const encode = (value) => new TextEncoder().encode(value);
 const context = (version) => encode("Paperclip DEX | BIP39 English | 256 bits | v" + version);
@@ -139,7 +140,7 @@ async function keyFor(password, salt) {
 
 export async function seal(raw, password, version = layout(raw)) {
   accountPaths(version);
-  if (raw.length !== 32 || password.trim().length < 16)
+  if (raw.length !== 32 || password.trim().length < minPasswordLength)
     throw Error("Invalid input");
   const salt = random(32),
     iv = random(12);

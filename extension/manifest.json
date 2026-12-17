@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Paperclip DEX Wallet",
-  "version": "0.8.41",
+  "version": "0.8.42",
   "description": "Manage XBT, BTC, LTC and Monero. Review mainnet offers and verify receiving accounts for Ethereum and Arc.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA7ZNxm49PovfCP5PVzPx4EMXphLy19qG1EvBMcmRqOZwQGWz9mdss/hIYqHyHgGkf9bwW5sz/5gnX93w+9jsS5NdDuGl6IdnAD8xomM27i0BBlPA2lD4Sgb6tUTlaZQ53ka6bwudwpFVzFIvl2pC6/Pasy9RaTAyAWienZ5YwVhHhyyZB9ri8d1NLOABk3VsOGvov0K6NOXCD6wkGAnu0oqg/ZbQ1H2kTPeZMZX2sGBGF24SdHSpC4yLWPEgAtDVTHD2xX9Y2mbd23eetU9tJiOJeZ2tuXCyCljHdZxTHp1cspjoBWvDzygmvgSlq5mHnid6zmZ31NyggnRoFfArFhQIDAQAB",
   "permissions": [
