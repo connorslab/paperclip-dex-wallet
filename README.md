@@ -1,30 +1,43 @@
-# Paperclip DEX Wallet
+# Paperclip DEX Wallet · Browser preview 0.8.38
 
-A mainnet beta for [Paperclip DEX](https://dex.paperclip-xbt.xyz/). The exchange requires an invitation. The wallet is available as a Chromium extension with a Windows desktop helper.
+**For testing in a fresh, empty browser profile only. This build can sign and broadcast on mainnet. Do not import an existing wallet, deposit funds or use it to manage an active swap.** The invite-only [Paperclip DEX](https://dex.paperclip-xbt.xyz/) uses BasicSwap-compatible orders advertised over Nostr.
 
-**This beta can move real funds.** The public package has not completed a funded settlement and recovery test or an independent audit. Use a fresh wallet. Never enter recovery words on a website or send them to support.
+The wallet runs in the browser. Key derivation, transaction construction, signing, swap state and Monero scanning run in extension contexts. No desktop helper, native messaging registration, local node, WSL or other wallet process is required for the built-in wallets. Ethereum and Arc funding and payouts still use an external EVM wallet.
 
 ## Setup
 
-1. Download the wallet ZIP and SHA256SUMS from [Releases](https://github.com/connorslab/paperclip-dex-wallet/releases/latest). In PowerShell, run `Get-FileHash .\paperclip-dex-wallet-windows.zip -Algorithm SHA256` and compare it with the release checksum. Extract the entire archive into a permanent folder under your control.
-2. Install Windows Python 3.11 or newer. From the extracted folder run `py -3 -IBS helper/register.py check`, followed by `py -3 -IBS helper/register.py install`. See [desktop helper setup](helper/README.md) for installation, updates and removal.
-3. In Brave or Chrome, open **Extensions → Manage extensions**, turn on **Developer mode**, choose **Load unpacked**, and select the extracted **extension** folder. Check that the ID is `ikjgiainfchnikonhcknkffibbdnolla`. Pin the wallet.
-4. Open the extension. Select **Create wallet**, write down the 24 recovery words offline, retype them and set a password. Unlock the wallet. Open **Connections → Check swap setup** for your pair before depositing.
-5. Open the [DEX](https://dex.paperclip-xbt.xyz/), sign in with your invite code and select **Wallets**. Select an offer, confirm its amount and choose **Check in extension**. Check prices, networks, destination and fees in the wallet. Approve only if you intend to start a real swap.
+Download the browser ZIP and SHA256SUMS from the [browser preview](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.38-preview.1). Compare the SHA-256 digest for your file before loading it.
 
-## Before depositing
+- **Chromium-based desktop browsers** · Extract paperclip-dex-wallet-chromium.zip to a permanent folder. Open the browser's Extensions manager, enable developer mode, select Load unpacked and choose the folder containing manifest.json. Use a new profile. The Chromium extension ID matches the older desktop build.
+- **Firefox desktop** · In a new test profile, open about:debugging, choose This Firefox, then Load Temporary Add-on and select paperclip-dex-wallet-firefox.zip. This build is unsigned. [Mozilla signing](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/) is required for normal installation. Temporary installations can disappear on restart.
 
-- **BTC, XBT and LTC** use public Electrum by default for wallet operations. Choose custom servers under Connections. Any swap involving BTC or XBT also needs [both local full nodes](helper/witness.md) for settlement checks. Litecoin settlement uses two public Electrum witnesses.
-- **Monero** needs [additional WSL2 components](helper/xmr-setup.md) for managed scans, signing and settlement. The ordinary wallet ZIP alone does not provide those binaries.
-- **Ethereum and USDC on Arc** use an external EVM wallet and an extension-derived settlement account. Verify chain, amount and address in both wallets. An approved deposit can trigger automatic bidding once confirmed. Direct ETH to Arc USDC swaps are unavailable.
-- Orders come from signed BasicSwap Nostr advertisements. SimpleX and Particl books are excluded. XBT is a community fork integration without formal upstream BasicSwap support. Some offers can be inspected but cannot be taken because of their protocol or lock terms.
+Create a disposable wallet inside the extension. Keep the recovery words private. Never type them on the website. Open Connections → Check swap setup for a read-only check. Offer review and a successful setup check do not establish that a funded swap will settle.
 
-## Settlement and recovery
+## Connections and privacy
 
-Estimates include a 2% coordination fee. Network costs are additional. Approval can authorize real bids, locks, claims, fees and refunds within the displayed limits. Keep the browser open, the wallet unlocked, and required services online through settlement. Contract deadlines continue if your browser closes. After interruption, reopen and unlock the same profile and check **Swaps** before taking any further action. Never repeat an uncertain deposit.
+**The screens retain the previous version's wording.** Ignore instructions to install desktop or Linux components, configure RPC files or register a helper. The public Electrum labels still show the original socket names. This build uses the following network services. Check these before enabling balance refresh.
 
-Keep the encrypted swap backups and recovery words separately. The words alone do not restore an active swap journal. Avoid replacing the extension, removing its storage or moving the helper during a swap. Install updates only after checking all pending transactions.
+| Activity | Network services |
+| --- | --- |
+| BTC, XBT and LTC default wallet queries | blockstream.info, mempool.guide and litecoinspace.org respectively |
+| Additional settlement checks | mempool.space, mempool.kilombino.com and api.blockcypher.com |
+| Monero | us.node.monero.one and node.sethforprivacy.com. If a witness is unavailable, the two-source check can restart using xmr.marritt.ca as a replacement. Use Default for swaps. |
+| Ethereum and Arc | ethereum-rpc.publicnode.com, ethereum-rpc.polkachu.com, rpc.mainnet.arc.io and arc.drpc.org |
+| Prices | xbt.live and api.coingecko.com |
+| Nostr | relay.primal.net, nos.lol and relay.damus.io |
 
-## Privacy
+Public services can associate requests with IP addresses, script hashes, transaction IDs and timing. Relay operators can see encrypted message metadata. A custom Electrum endpoint must support secure WebSocket connections on the chosen host and port using the existing host:port:s field. Raw TCP/TLS servers, cookie-authenticated node RPC and the separately linked Monero wallet RPC option do not work in this build. Custom connection failures do not silently select a public default.
 
-The site uses an invitation cookie and records abuse signals. Network operators can see requests, timing and IP addresses. Electrum providers can associate script queries. Nostr messages use public relays. EVM wallet connections share the selected address with the page. Private wallet operations use the local extension and its native helper. Keep your profile, helper directory and backups private.
+## Monero and recovery
+
+The managed wallet uses the same 24-word Paperclip derivation and locally bundled WebAssembly. It scans from block 3,827,800 and uses a rolling subaddress lookahead of 100. The encrypted scan cache stays in the browser profile. Monero swap settlement uses locally generated BasicSwap proofs, two agreeing daemon observations and an encrypted transaction draft for recovery.
+
+Keep the browser open and the wallet unlocked during monitoring. Browser shutdown and operating system sleep can interrupt background work. The latest ten verified encrypted recovery copies per backup group are stored in this profile. Export recovery data independently before clearing browser data or uninstalling. The seed alone does not reproduce an active swap journal. Old operating-system-protected drafts cannot be resumed by this build.
+
+## Test scope
+
+Wallet creation, restore, address rotation, background Monero scans and connection to the invite-only DEX were tested in disposable profiles. Monero send, subaddress receive, funding, lock detection and sweep were exercised on an isolated regression chain using the browser wallet engine. The test changed network configuration for the isolated chain. It did not execute a funded cross-chain mainnet swap. Provider outages, throttling or disagreement can block settlement, including Litecoin checks. Independent review and testing on additional operating systems remain outstanding.
+
+## Packaging
+
+The extension directory contains the Chromium-based build. With Python 3.11 or newer, run python package.py from the repository root to package both artifacts. This is only a maintainer packaging step. The extension runs without Python. The Firefox conversion changes extension APIs, the background entry point and the website bridge. Both bundles include license notices.

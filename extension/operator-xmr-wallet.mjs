@@ -5,7 +5,7 @@ import {withJointWallet} from "./monero-joint.mjs";
 import {hex} from "./transaction.mjs";
 import {feePreview} from "./operator-fees.mjs";
 
-const host="xyz.paperclip.dex_wallet";
+
 const hash=value=>typeof value==="string"&&/^[0-9a-f]{64}$/.test(value)&&BigInt("0x"+value)>0n;
 const positive=value=>Number.isSafeInteger(value)&&value>0;
 const atoms=value=>typeof value==="string"&&/^[1-9][0-9]{0,18}$/.test(value);
@@ -22,7 +22,7 @@ function ownerFields(owner){
 }
 async function call(op,fields={}){
   const server=await managedServer();
-  const r=await chrome.runtime.sendNativeMessage(host,{type:"monero-settlement",op,server,...fields});
+  const r=await globalThis.paperclip.dispatch({type:"monero-settlement",op,server,...fields});
   check(r&&!r.error);
   return r;
 }
@@ -43,7 +43,7 @@ export async function xmrFunding(raw,account,send,xmrFee){
         return {amount:recentBalance.amount};
       recentBalance=undefined;
       // Let withMonero wipe its temporary key buffers before the slow scan.
-      const reply=chrome.runtime.sendNativeMessage(host,{type:"monero",op:"balance",server,...ownerFields(owner)});
+      const reply=globalThis.paperclip.dispatch({type:"monero",op:"balance",server,...ownerFields(owner)});
       return {account:owner.account,reply};
     });
     if(scan.amount!==undefined)return scan.amount;

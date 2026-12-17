@@ -15,7 +15,7 @@ import {planOwnerPayout,signOwnerPayout,broadcastOwnerPayout,confirmOwnerPayout}
 import {planTransfer,sendTransfer,confirmTransfer,cancelSettlementDraft} from "./operator-evm-transfer.mjs";
 
 const check=ok=>{if(!ok)throw Error("Settlement check failed")};
-const native=msg=>chrome.runtime.sendNativeMessage("xyz.paperclip.dex_wallet",msg);
+const native=msg=>globalThis.paperclip.dispatch(msg);
 const readersFor=chain=>[reader(0,chain),reader(1,chain)];
 const units=q=>{
   check(typeof q==="string"&&/^0x(?:0|[1-9a-f][0-9a-f]{0,63})$/.test(q));

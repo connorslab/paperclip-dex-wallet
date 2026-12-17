@@ -145,10 +145,10 @@ export function showSettlement(r,ui){
   function budget(label="Check balance and gas",parent){
     if(label==="Check balance and gas")note("Checking gas shares your settlement and external addresses with two public "+chain+" providers.");
     act(label,async(raw,live)=>{
-      if(!await chrome.permissions.contains({permissions:["nativeMessaging"]})){
+      if(!await chrome.permissions.contains({permissions:["unlimitedStorage"]})){
         if(!step.querySelector(".allow-helper"))step.append(button("Allow local helper",async e=>{
           if(!e.isTrusted||!live())return;
-          if(await chrome.permissions.request({permissions:["nativeMessaging"]})&&live())back();
+          if(await chrome.permissions.request({permissions:["unlimitedStorage"]})&&live())back();
         },"allow-helper"));
         return message("Allow the local helper, then recheck funding.");
       }

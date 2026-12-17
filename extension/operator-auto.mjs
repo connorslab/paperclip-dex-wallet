@@ -172,7 +172,7 @@ export async function approveSwap(raw,row,account,quote,live,expires){
   check(current(s,row)&&await identity(s)===quote.id);
   let xbtAnchor;
   if(row.asset==="XBT"&&["ETH","USDC"].includes(row.pay)){
-    const {observed,XBT}=await chrome.runtime.sendNativeMessage("xyz.paperclip.dex_wallet",{type:"tips"});
+    const {observed,XBT}=await globalThis.paperclip.dispatch({type:"tips"});
     check(XBT.chain==="XBT"&&XBT.headerVerified===true&&Number.isSafeInteger(XBT.height)&&XBT.height>0&&
       /^[a-f0-9]{64}$/.test(XBT.hash)&&Number.isSafeInteger(observed)&&observed<=Date.now()&&
       Date.now()-observed<30000&&valid());
@@ -251,62 +251,13 @@ export function backup(raw){
   });
 }
 
-const backupChunk=524288, backupHost="xyz.paperclip.dex_wallet";
-function encodeBackup(bytes){
-  let binary="";
-  for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));
-  return btoa(binary);
-}
-
-// One native process per snapshot. Only send the next chunk when requested,
-// keeping every frame within the original native message budget.
-async function streamBackup(header,bytes){
-  const port=chrome.runtime.connectNative(backupHost);
-  let timeout;
-  try{
-    return await new Promise((resolve,reject)=>{
-      let offset=0,done=false;
-      function fail(){
-        done=true;
-        reject(Error("Backup unavailable"));
-      }
-      function receive(msg){
-        if(done)return;
-        if(offset===bytes.length){
-          done=true;
-          return resolve(msg);
-        }
-        if(msg?.offset!==offset||Object.keys(msg).length!==1)return fail();
-        try{
-          const chunk=bytes.subarray(offset,offset+backupChunk);
-          const frame={type:"swap-backup",offset,data:encodeBackup(chunk)};
-          offset+=chunk.length;
-          port.postMessage(frame);
-        }catch{fail()}
-      }
-      timeout=setTimeout(fail,60000);
-      port.onDisconnect.addListener(()=>{
-        void chrome.runtime.lastError;
-        if(!done)fail();
-      });
-      port.onMessage.addListener(receive);
-      try{port.postMessage({...header,size:bytes.length})}catch{fail()}
-    });
-  }finally{
-    clearTimeout(timeout);
-    port.disconnect();
-  }
-}
-
 async function saveJournal(raw,group){
   const file=await exportJournal(raw,true);
   check(file instanceof Blob&&file.size>60&&file.size<=backupLimit);
   const bytes=new Uint8Array(await file.arrayBuffer());
   check(bytes.length===file.size);
-  const sha256=await digest(bytes),header={type:"swap-backup",sha256,group};
-  const receipt=bytes.length<=backupChunk?
-    await chrome.runtime.sendNativeMessage(backupHost,{...header,data:encodeBackup(bytes)}):
-    await streamBackup(header,bytes);
+  const sha256=await digest(bytes);
+  const receipt=await globalThis.paperclip.saveSnapshot(bytes,group,sha256);
   check(receipt?.ok===true&&receipt.sha256===sha256);
   return file;
 }

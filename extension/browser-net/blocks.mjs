@@ -1,0 +1,30 @@
+import {check, bytes, hash, little, reverse} from "./bytes.mjs";
+
+export const origins = {
+  BTC: "https://blockstream.info/api",
+  LTC: "https://litecoinspace.org/api",
+  XBT: "https://mempool.guide/api"
+};
+
+// Esplora /blocks returns up to ten descending blocks. Reassemble wire
+// headers locally and authenticate them before using any field.
+export function wire(b, coin) {
+  check(hash(b.previousblockhash) && hash(b.merkle_root) && hash(b.id));
+  const x = b.header_v2;
+  const extended = coin === "XBT" && b.height >= 961640;
+  check(extended === Boolean(x));
+  const version = extended ? (b.version | 0x80000000) >>> 0 : b.version >>> 0;
+  const time = extended && (x.flags & 4) ? (b.timestamp - x.time_offset) >>> 0 : b.timestamp;
+  let s = little(version) + reverse(b.previousblockhash) + reverse(b.merkle_root) +
+          little(time) + little(b.bits) + little(b.nonce);
+  if (extended) {
+    bytes(x.extranonce,16);
+    bytes(x.xor_key,16);
+    bytes(x.mm_rhs,32);
+    check(x.height === b.height);
+    s += little(x.nonce2) + little(x.nonce3) + x.extranonce + little(x.time_offset) +
+         little(x.txcount,2) + little(x.flags,1) + little(x.xor_key_mask_clear_bits,1) +
+         x.xor_key + little(b.height) + x.mm_rhs;
+  }
+  return s;
+}

@@ -5,7 +5,7 @@ import {manageCoin,point,frozen,rememberUsed,scriptWindow,changeIndex} from "./c
 import {destination} from "./receive.mjs";
 import {parseAmount,formatAmount,planTransfer,verifyPrevious,signTransfer} from "./transfer.mjs";
 
-const host="xyz.paperclip.dex_wallet";
+
 function el(tag,text="",cls=""){
   const n=document.createElement(tag);
   n.className=cls;
@@ -28,7 +28,7 @@ async function connection(coin){
   return servers[coin]||defaults[coin];
 }
 async function query(coin,endpoint,op,options={}){
-  const result=await chrome.runtime.sendNativeMessage(host,{type:"wallet",coin,endpoint,op,allowRewards:true,...options});
+  const result=await globalThis.paperclip.dispatch({type:"wallet",coin,endpoint,op,allowRewards:true,...options});
   if(!result||result.error)throw Error("Connection failed");
   return result;
 }
@@ -70,7 +70,7 @@ export function coinActions(account,active,balance=()=>null){
         body.className="coin-manager";
         hint.hidden=true;
         const load=async(history=false)=>{
-          if(!await chrome.permissions.request({permissions:["nativeMessaging"]})||!live())throw Error();
+          if(!await chrome.permissions.request({permissions:["unlimitedStorage"]})||!live())throw Error();
           const endpoint=await connection(coin);
           const scripts=account.keys[coin].flat().map(a=>a.script);
           if(history&&endpoint!=="rpc")return query(coin,endpoint,"used",{scripts});
@@ -164,7 +164,7 @@ export function coinActions(account,active,balance=()=>null){
             let match=state.rows?.find(r=>r.txid===receipt.txid);
             if(!match){
               const endpoint=await connection(coin);
-              if(endpoint==="rpc"||!await chrome.permissions.contains({permissions:["nativeMessaging"]}))throw Error();
+              if(endpoint==="rpc"||!await chrome.permissions.contains({permissions:["unlimitedStorage"]}))throw Error();
               if(!live()||!output.isConnected)return;
               const history=await query(coin,endpoint,"swap-history",{script});
               match=history.rows.find(r=>r.txid===receipt.txid);
@@ -196,7 +196,7 @@ export function coinActions(account,active,balance=()=>null){
           b.disabled=addr.disabled=qty.disabled=true;
           fail("Checking confirmed funds and fees…");
           try{
-            if(!await chrome.permissions.request({permissions:["nativeMessaging"]}))throw Error();
+            if(!await chrome.permissions.request({permissions:["unlimitedStorage"]}))throw Error();
             const endpoint=await connection(coin);
             if(endpoint==="rpc")return fail("Local RPC is read only. Choose Electrum in Connections to send.");
             if(!live())return;

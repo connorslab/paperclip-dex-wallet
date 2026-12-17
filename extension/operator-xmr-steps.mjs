@@ -28,7 +28,7 @@ function same(a,b) {
 const hash=s=>typeof s==="string"&&/^[a-f0-9]{64}$/.test(s)&&!/^0+$/.test(s);
 const atoms=s=>typeof s==="string"&&/^[1-9][0-9]{0,18}$/.test(s);
 const pin=data=>hex(sha256(new TextEncoder().encode(JSON.stringify(data))));
-const native=req=>chrome.runtime.sendNativeMessage("xyz.paperclip.dex_wallet",req);
+const native=req=>globalThis.paperclip.dispatch(req);
 const local=()=>chrome.storage.local;
 const fee=(rate,size)=>(BigInt(rate)*BigInt(size)+999n)/1000n;
 const sent=(coin,input)=>"sent-"+coin+"-"+input.txid+":"+input.vout;

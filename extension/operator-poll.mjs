@@ -41,7 +41,7 @@ export function withSwapLock(offer,fn){
 // Only show a hint here. The manual relay check revalidates the full transcript.
 async function hasReply(raw,s,live){
   const since=Math.max(seconds()-172800,s.deadline-660);
-  const {events,complete}=await chrome.runtime.sendNativeMessage("xyz.paperclip.dex_wallet",{type:"nostr-peer",since});
+  const {events,complete}=await globalThis.paperclip.dispatch({type:"nostr-peer",since});
   if(!live())return false;
   if(!Array.isArray(events)||events.length>256)throw Error("Invalid relay response");
   return usingKeys(raw,s,async keys=>{

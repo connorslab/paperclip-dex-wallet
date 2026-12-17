@@ -100,9 +100,9 @@ export function overview(balances = {}, rates = {}, state = "ready", paused = []
 }
 
 export async function readBalances(scripts, servers, monero, accounts, cachedQuote) {
-  const native = async (request,host="xyz.paperclip.dex_wallet") => {
+  const native = async (request) => {
     try {
-      const result = await chrome.runtime.sendNativeMessage(host, request);
+      const result = await globalThis.paperclip.dispatch(request);
       return result?.ok ? result : null;
     } catch {
       return null;
@@ -110,13 +110,13 @@ export async function readBalances(scripts, servers, monero, accounts, cachedQuo
   };
   const balances = {}, paused = [];
   const pricing = cachedQuote ?? (accounts
-    ? native({type:"prices"},"xyz.paperclip.dex_wallet").then(result=>result??native({prices:true}))
+    ? native({type:"prices"}).then(result=>result??native({prices:true}))
     : native({prices:true}));
   await Promise.all(assets.map(async ([coin]) => {
     if (scripts[coin]) {
       if(accounts){
         try{
-          const result=await chrome.runtime.sendNativeMessage("xyz.paperclip.dex_wallet",{
+          const result=await globalThis.paperclip.dispatch({
             type:"wallet",op:"balance",includeRows:true,coin,endpoint:servers[coin],scripts:accounts[coin].flat().map(x=>x.script)
           });
           if(result?.retryAfter>0)paused.push(coin);

@@ -11,7 +11,7 @@ import {reviewMoneroRounds} from "./monero-bid.mjs";
 const P=ed25519.Point;
 const scalar=b=>BigInt("0x"+hex(b));
 const point=b=>P.BASE.multiply(scalar(b));
-const local=msg=>chrome.runtime.sendNativeMessage("xyz.paperclip.dex_wallet",msg);
+const local=msg=>globalThis.paperclip.dispatch(msg);
 const check=value=>{if(!value)throw Error("Monero settlement keys do not match the bid")};
 const publicKey=bytes=>hex(ec.getPublicKey(bytes));
 const bytes=n=>unhex(n.toString(16).padStart(64,"0"),32);

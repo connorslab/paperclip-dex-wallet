@@ -1,0 +1,102 @@
+// Litecoin branch of helper/headers.py. See ../browser-net/BASICSWAP-LICENSE.
+import {bytes,check,hash,hex,integer} from "../browser-net/bytes.mjs";
+import {decode} from "../browser-net/headers.mjs";
+import {scrypt} from "./scrypt.mjs";
+import seed from "./seed.mjs";
+
+export const START=3227616, END=START+10*2016-1;
+const PIN="2faa8c391930b2d9071ca5f2066b55220f78aa5ae6fbef24738403e33f7bf6b9";
+const BASE=START-11, LIMIT=(1n<<236n)-1n, PERIOD=2016*150;
+
+function compact(target){
+  let size=Math.ceil(target.toString(2).length/8);
+  let high=Number((target<<24n)>>BigInt(size*8));
+  if(high&0x800000){size++;high>>>=8}
+  return size*0x1000000+high;
+}
+export function target(bits){
+  check(integer(bits,1,0xffffffff));
+  const n=(BigInt(bits&0x7fffff)<<BigInt(8*(bits>>>24)))>>24n;
+  check(n>0n&&n<=LIMIT&&compact(n)===bits);
+  return n;
+}
+export function retarget(bits,span){
+  const next=target(bits)*BigInt(Math.max(PERIOD/4,Math.min(span,PERIOD*4)))/BigInt(PERIOD);
+  return compact(next>LIMIT?LIMIT:next);
+}
+export function work(raw){
+  const header=bytes(raw,80);
+  return BigInt("0x"+hex(scrypt(header,header,{N:1024,r:1,p:1,dkLen:32}).reverse()));
+}
+const median=times=>times.slice().sort((a,b)=>a-b)[times.length>>1];
+
+// The checkpoint commits to the 11 earlier SHA256d links used for parent
+// median time. Authenticate every header's work separately with scrypt.
+const cache=new Map();
+async function checked(h,raw){
+  const old=cache.get(h);
+  if(old&&old.raw===raw)return old;
+  const block=await decode("LTC",h,raw);
+  const limit=target(block.bits);
+  check(work(raw)<=limit);
+  return Object.freeze({...block,raw});
+}
+
+export async function verifyHeaders(net,at,now=Math.floor(Date.now()/1000)){
+  const {height,tip}=net;
+  check(integer(height,START,END)&&hash(tip)&&(at===undefined||integer(at,START,height)));
+  const blocks=[];
+  const from=BASE+seed.length;
+  async function append(start,list){
+    for(let i=0;i<list.length;i+=32){
+      const group=list.slice(i,i+32);
+      blocks.push(...await Promise.all(group.map((s,j)=>checked(start+i+j,s))));
+      if(i+32<list.length)await new Promise(resolve=>setTimeout(resolve,0));
+    }
+  }
+  // Never use a cached suffix after a reorg. A reorg through the bundled
+  // seed itself requires a refreshed seed, not a weaker checkpoint.
+  async function download(start){
+    blocks.length=start-BASE;
+    for(let h=start;h<=height;){
+      const n=Math.min(512,height-h+1), list=await net.batch(h,n);
+      check(Array.isArray(list)&&integer(list.length,Math.min(n,64),n));
+      await append(h,list);
+      h+=list.length;
+    }
+  }
+  await append(BASE,seed.slice(0,height-BASE+1));
+  let cursor=from;
+  while(cursor<=height&&cache.has(cursor))blocks.push(cache.get(cursor++));
+  if(cursor<=height)await download(cursor);
+  if(cursor>from&&(blocks.at(-1).digest!==tip||
+      (cursor<=height&&blocks[cursor-BASE].prev!==blocks[cursor-BASE-1].digest))){
+    await download(from);
+  }
+
+  const times=[];
+  let last,epoch;
+  const medians=[];
+  for(const [i,b] of blocks.entries()){
+    const h=BASE+i;
+    check((!last||b.prev===last.digest)&&b.time<=now+7200);
+    if(h===START)check(b.digest===PIN);
+    const parent=times.length===11?median(times):null;
+    medians.push(parent);
+    if(h>START){
+      const expected=h%2016===0?retarget(last.bits,last.time-epoch):last.bits;
+      check(b.bits===expected&&b.time>parent);
+    }
+    // Litecoin retargets over 2016 intervals from the previous epoch's
+    // last block. Using the first block of this epoch is one interval short.
+    if(h%2016===0)epoch=last.time;
+    times.push(b.time);
+    if(times.length>11)times.shift();
+    last=b;
+  }
+  const mtp=median(times);
+  check(last.digest===tip&&last.time>=now-10800&&mtp>=now-21600);
+  blocks.forEach((b,i)=>cache.set(BASE+i,b));
+  const block=h=>blocks[h-BASE], parentTime=h=>medians[h-BASE];
+  return {height,tip,mtp,block,parentTime,origin:block(at),parentMtp:parentTime(at)};
+}

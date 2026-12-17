@@ -238,7 +238,7 @@ export function panel(slot,account,record,visible,{el,button},directView){
       const current=()=>live()&&id===actionId;
       try{
         if(!current()||!await unlocked(record)||!current())return;
-        if(!await chrome.permissions.contains({permissions:["nativeMessaging"]})){
+        if(!await chrome.permissions.contains({permissions:["unlimitedStorage"]})){
           if(current())status.textContent="Allow the local helper in Connections to check funding.";
           return;
         }
@@ -281,14 +281,14 @@ export function panel(slot,account,record,visible,{el,button},directView){
       let raw;
       looking=true;
       try{
-        if(!await chrome.permissions.contains({permissions:["nativeMessaging"]}))return;
+        if(!await chrome.permissions.contains({permissions:["unlimitedStorage"]}))return;
         const {operatorSession}=await import("./recovery.mjs");
         raw=await sessionRaw(record);
         const s=await operatorSession(raw,row.offer);
         raw.fill(0);
         if(!live()||s.revision!==row.revision||s.stage!==row.stage||s.messages[1].id!==row.bid)return;
         if(s.historyOnly||s.funding||s.approved.get!==row.asset||s.approved.pay!==row.pay||s.approved.receive!==row.receive)return;
-        const native=msg=>chrome.runtime.sendNativeMessage("xyz.paperclip.dex_wallet",msg);
+        const native=msg=>globalThis.paperclip.dispatch(msg);
         let observed,view;
         if(row.asset==="XBT"){
           const {scanRequest}=await import("./operator-evm-owner.mjs");
@@ -346,7 +346,7 @@ export function panel(slot,account,record,visible,{el,button},directView){
         // available for approval while that verified quote is on screen.
         if(controls.querySelector(".resume-settlement:enabled"))return;
         if(!canPoll(row))return;
-        if(!await chrome.permissions.contains({permissions:["nativeMessaging"]})){
+        if(!await chrome.permissions.contains({permissions:["unlimitedStorage"]})){
           if(live())note.textContent="Automatic checks need the local helper.";
           return;
         }
@@ -514,11 +514,11 @@ export function panel(slot,account,record,visible,{el,button},directView){
 
     if(row.disclosed)body.append(el("p","The claim secret was shared. Check settlement before retrying.","approval-warning"));
     function run(label,fn){return act(label,async(raw,live)=>{
-      if(!await chrome.permissions.contains({permissions:["nativeMessaging"]})){
+      if(!await chrome.permissions.contains({permissions:["unlimitedStorage"]})){
         status.textContent="Allow the local helper to check network data, then review this step again.";
         const allow=button("Allow local helper",async e=>{
           if(!e.isTrusted||!live())return;
-          if(await chrome.permissions.request({permissions:["nativeMessaging"]})&&live())detail(row,returnToList);
+          if(await chrome.permissions.request({permissions:["unlimitedStorage"]})&&live())detail(row,returnToList);
         });
         controls.prepend(allow);
         return;
@@ -580,7 +580,7 @@ export function panel(slot,account,record,visible,{el,button},directView){
         },0);
       }
       async function loadQuote(raw,live){
-        if(!await chrome.permissions.contains({permissions:["nativeMessaging"]})){
+        if(!await chrome.permissions.contains({permissions:["unlimitedStorage"]})){
           if(live())status.textContent="Allow the local helper in wallet settings first.";return;
         }
         if(!live())return;

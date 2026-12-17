@@ -4,14 +4,14 @@ import {open,storage,sessionRaw,unlocked} from "./vault.mjs";
 import {hex} from "./transaction.mjs";
 import {withMonero,subaddressCount,maxSubaddress} from "./monero-keys.mjs";
 import {receiveCard} from "./receive-card.mjs";
-const host="xyz.paperclip.dex_wallet";
-const access={permissions:["nativeMessaging"]};
+
+const access={permissions:["unlimitedStorage"]};
 const message=(op,account,extra={})=>({type:"monero",op,account,...extra});
 const amount=n=>(String(n/1000000000000n)+"."+String(n%1000000000000n).padStart(12,"0")).replace(/\.?0+$/,"");
 const address=/^[48][1-9A-HJ-NP-Za-km-z]{94}$/;
 const hash=/^[a-f0-9]{64}$/;
 async function request(op,account,extra={}){
-  const data=await chrome.runtime.sendNativeMessage(host,message(op,account,extra));
+  const data=await globalThis.paperclip.dispatch(message(op,account,extra));
   if(!data||data.error)throw Error();
   return data;
 }
@@ -27,14 +27,9 @@ async function managed(raw,server,account){
       spend:hex(k.spend),view:hex(k.view),password:hex(k.password)}};
   });
 }
-// Wrap only the managed Monero credentials in the local helper. No extension
-// password, seed or plaintext keys go into storage.session.
+// A scan is bound to the current unlock. No private keys in session storage.
 export async function scanTicket(raw,account){
-  if(!await chrome.permissions.contains(access))return;
-  const {keys}=await managed(raw,null,account);
-  const {scan}=await request("seal-scan",account,{keys});
-  if(typeof scan!=="string"||!scan||scan.length>3000)throw Error();
-  return {scan,created:Date.now()};
+  return {scan:crypto.randomUUID(),created:Date.now()};
 }
 export async function moneroBalance({account,onProgress}){
   const {mode,external,xmrAccount,port}=await selection();
@@ -42,7 +37,7 @@ export async function moneroBalance({account,onProgress}){
   const {walletView,viewUntil}=await chrome.storage.session.get(["walletView","viewUntil"]);
   if(!walletView?.ticket?.scan||walletView.account.monero.account!==account||
      !Number.isSafeInteger(viewUntil)||viewUntil<=Date.now())throw Error("No scan session");
-  const link=chrome.runtime.connectNative(host);
+  const link=globalThis.paperclip.stream();
   try{
     return await exchange(link,message("balance",account,{
       server:mode,scan:walletView.ticket.scan,progress:true
@@ -215,7 +210,7 @@ export async function moneroCard({mode,body,note,live,button,el,close,back,walle
       try{options=external?{port:rpcPort}:await managed(raw,server,account)}
       finally{raw.fill(0);pass.value=""}
       if(!live()||!await same())throw Error();
-      port=chrome.runtime.connectNative(host);
+      port=globalThis.paperclip.stream();
       say("Checking the wallet and network fee. Keep this window open.");
       const draft=await exchange(port,message("prepare",account,{...options,amount:String(sum),to:dest}));
       options=null;

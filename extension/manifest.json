@@ -1,14 +1,15 @@
 {
   "manifest_version": 3,
   "name": "Paperclip DEX Wallet",
-  "version": "0.8.37",
+  "version": "0.8.38",
   "description": "Manage XBT, BTC, LTC and Monero. Review mainnet offers and verify receiving accounts for Ethereum and Arc.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA7ZNxm49PovfCP5PVzPx4EMXphLy19qG1EvBMcmRqOZwQGWz9mdss/hIYqHyHgGkf9bwW5sz/5gnX93w+9jsS5NdDuGl6IdnAD8xomM27i0BBlPA2lD4Sgb6tUTlaZQ53ka6bwudwpFVzFIvl2pC6/Pasy9RaTAyAWienZ5YwVhHhyyZB9ri8d1NLOABk3VsOGvov0K6NOXCD6wkGAnu0oqg/ZbQ1H2kTPeZMZX2sGBGF24SdHSpC4yLWPEgAtDVTHD2xX9Y2mbd23eetU9tJiOJeZ2tuXCyCljHdZxTHp1cspjoBWvDzygmvgSlq5mHnid6zmZ31NyggnRoFfArFhQIDAQAB",
   "permissions": [
     "storage",
     "alarms",
     "scripting",
-    "nativeMessaging"
+    "offscreen",
+    "unlimitedStorage"
   ],
   "action": {
     "default_popup": "popup.html",
@@ -28,10 +29,25 @@
     ]
   },
   "content_security_policy": {
-    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; default-src 'self'"
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; worker-src 'self'; connect-src 'self' wss: https://mempool.kilombino.com https://api.blockcypher.com https://us.node.monero.one https://node.sethforprivacy.com https://xmr.marritt.ca https://blockstream.info https://mempool.guide https://mempool.space https://litecoinspace.org https://api.coingecko.com https://xbt.live https://ethereum-rpc.publicnode.com https://ethereum-rpc.polkachu.com https://rpc.mainnet.arc.io https://arc.drpc.org; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; default-src 'self'"
   },
   "host_permissions": [
-    "https://dex.paperclip-xbt.xyz/*"
+    "https://dex.paperclip-xbt.xyz/*",
+    "https://mempool.kilombino.com/*",
+    "https://api.blockcypher.com/*",
+    "https://us.node.monero.one/*",
+    "https://node.sethforprivacy.com/*",
+    "https://xmr.marritt.ca/*",
+    "https://blockstream.info/*",
+    "https://mempool.guide/*",
+    "https://mempool.space/*",
+    "https://litecoinspace.org/*",
+    "https://api.coingecko.com/*",
+    "https://xbt.live/*",
+    "https://ethereum-rpc.publicnode.com/*",
+    "https://ethereum-rpc.polkachu.com/*",
+    "https://rpc.mainnet.arc.io/*",
+    "https://arc.drpc.org/*"
   ],
   "icons": {
     "128": "mark-128.png",

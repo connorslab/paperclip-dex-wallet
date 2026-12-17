@@ -1,5 +1,5 @@
 "use strict";
-if(typeof importScripts==="function")importScripts("calc.js","offer.js","recipient.js");
+if(typeof importScripts==="function")importScripts("runtime.js","calc.js","offer.js","recipient.js");
 // Some browsers keep a background process alive after the last window closes.
 // Never carry an unlocked view into the next window in that case.
 function forgetWalletView(){
@@ -272,7 +272,7 @@ function handleDex(msg,sender,reply){
     const mode=xmrConfig?.mode??(xmrAccount?"linked":"default");
     const external=mode==="linked";
     const account=external?xmrAccount:view.account.monero.account;
-    if(!await chrome.permissions.contains({permissions:["nativeMessaging"]}))return false;
+    if(!await chrome.permissions.contains({permissions:["unlimitedStorage"]}))return false;
     const job={id:view.scanId,at:Date.now(),external,count:external?0:view.account.monero.addresses.length};
     if(xmrSync?.id===job.id&&xmrSync.external===external){
       // Keep only the last completed amount for display while a new scan runs.
@@ -287,8 +287,7 @@ function handleDex(msg,sender,reply){
     // A swap may hold the unlock longer than the scan ticket lifetime.
     // Refresh only the helper ticket. Never extend viewUntil or a swap grant.
     if(!external&&Date.now()-view.ticket.created>=600000){
-      const renewed=await chrome.runtime.sendNativeMessage("xyz.paperclip.dex_wallet",
-        {type:"monero",op:"renew-scan",account,scan:view.ticket.scan}).catch(()=>null);
+      const renewed=await globalThis.paperclip.dispatch({type:"monero",op:"renew-scan",account,scan:view.ticket.scan}).catch(()=>null);
       if(!renewed?.scan){await record(job,{error:"ticket"});return true}
       if((await current())?.scanId!==job.id){await reset();return false}
       view.ticket={scan:renewed.scan,created:Date.now()};
@@ -298,7 +297,7 @@ function handleDex(msg,sender,reply){
     if(active!==job)return false;
     const accept=r=>locked(()=>receive(job,r)).catch(()=>disconnect(job));
     try{
-      const port=job.port=chrome.runtime.connectNative("xyz.paperclip.dex_wallet");
+      const port=job.port=globalThis.paperclip.stream();
       port.onMessage.addListener(accept);
       port.onDisconnect.addListener(()=>{void chrome.runtime.lastError;accept(null)});
       job.timer=setTimeout(()=>accept(null),605000);

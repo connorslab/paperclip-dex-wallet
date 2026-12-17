@@ -16,7 +16,7 @@ import {settlementAddress} from "./operator-evm-account.mjs";
 import {backup} from "./operator-auto.mjs";
 
 const check=(ok,msg="Invalid Monero journal")=>{if(!ok)throw Error(msg)};
-const native=msg=>chrome.runtime.sendNativeMessage("xyz.paperclip.dex_wallet",msg);
+const native=msg=>globalThis.paperclip.dispatch(msg);
 const io=()=>({now:seconds(),verifyProof:verifyLocalProof,prover:native});
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const alive=async(raw,s,live)=>!s.historyOnly&&live()&&same(s,await operatorSession(raw,s.offer))&&live();

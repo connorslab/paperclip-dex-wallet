@@ -14,7 +14,7 @@ import {walletScript} from "./engine.mjs";
 import {verifyRecipient} from "./recipient.mjs";
 
 const check=ok=>{if(!ok)throw Error("Swap verification failed")};
-const native=msg=>chrome.runtime.sendNativeMessage("xyz.paperclip.dex_wallet",msg);
+const native=msg=>globalThis.paperclip.dispatch(msg);
 async function endpoint(coin){
   const {servers={}}=await chrome.storage.local.get("servers");
   const value=servers[coin]||defaults[coin];

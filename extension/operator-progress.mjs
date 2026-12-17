@@ -349,9 +349,8 @@ export function confirmationReader(card,row,live){
     let count;
     try{
       if(initial)count=confirmationCount(target,initial);
-      else if(await chrome.permissions.contains({permissions:["nativeMessaging"]})&&live()){
-        const reply=await chrome.runtime.sendNativeMessage("xyz.paperclip.dex_wallet",
-          {type:"swap-confirmations",...target});
+      else if(await chrome.permissions.contains({permissions:["unlimitedStorage"]})&&live()){
+        const reply=await globalThis.paperclip.dispatch({type:"swap-confirmations",...target});
         count=confirmationCount(target,reply);
       }
     }catch{}finally{reading=false}

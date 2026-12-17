@@ -27,10 +27,9 @@ async function init(){
     test.disabled=true;
     result.textContent='Checking Monero…';
     try{
-      if(!await chrome.permissions.request({permissions:['nativeMessaging']}))throw Error();
+      if(!await chrome.permissions.request({permissions:['unlimitedStorage']}))throw Error();
       const local=c.mode==='linked';
-      const response=await chrome.runtime.sendNativeMessage('xyz.paperclip.dex_wallet',
-        local?{type:'monero',op:'link',port:c.port}:{type:'monero',op:'test',server:c.mode});
+      const response=await globalThis.paperclip.dispatch(local?{type:'monero',op:'link',port:c.port}:{type:'monero',op:'test',server:c.mode});
       if(mode.value!==c.mode||config().port!==c.port)return;
       result.textContent=local?(response?.account?'Local wallet verified. Link it under Receive XMR.':'Check the local RPC login, port and open wallet.')
         :response?.height?'Verified mainnet · '+response.server+' · Block '+response.height:'Could not verify a synced Monero daemon. Check WSL and the selected node.';
@@ -72,8 +71,8 @@ async function init(){
       if(mode.value!=='rpc'&&!valid(endpoint)){result.textContent='Use host:port:s or host:port:t.';return}
       button.disabled=true;result.textContent='Checking…';
       try{
-        if(!await chrome.permissions.request({permissions:['nativeMessaging']}))throw Error();
-        const r=await chrome.runtime.sendNativeMessage('xyz.paperclip.dex_wallet',{type:'wallet',op:'test',coin,endpoint});
+        if(!await chrome.permissions.request({permissions:['unlimitedStorage']}))throw Error();
+        const r=await globalThis.paperclip.dispatch({type:'wallet',op:'test',coin,endpoint});
         if(input.value.trim().toLowerCase()!==endpoint)return;
         if(Number.isInteger(r.retryAfter)&&r.retryAfter>0&&r.retryAfter<=45){
           const until=Date.now()+1000*r.retryAfter;
@@ -98,7 +97,7 @@ async function init(){
       servers[c]=s;
     }
     const autoRefresh=$('auto').checked,autoXmr=$('auto-xmr').checked;
-    if((autoRefresh||autoXmr) && !await chrome.permissions.request({permissions:['nativeMessaging']})){
+    if((autoRefresh||autoXmr) && !await chrome.permissions.request({permissions:['unlimitedStorage']})){
       $('status').textContent='Allow the local helper to refresh automatically, or uncheck automatic refresh.';
       return;
     }
@@ -128,8 +127,7 @@ document.getElementById("wallet-home").onclick=()=>location.replace("wallet.html
     const [pay,get]=pair.value.split("-");
     check.disabled=pair.disabled=true;
     note.textContent="Checking helper, backup storage and settlement dependencies…";
-    const result=await chrome.runtime.sendNativeMessage("xyz.paperclip.dex_wallet",
-      {type:"wallet-readiness",pay,get}).catch(()=>null);
+    const result=await globalThis.paperclip.dispatch({type:"wallet-readiness",pay,get}).catch(()=>null);
     check.disabled=pair.disabled=false;
     if(result?.ready===true){
       note.textContent="Local checks passed. The wallet rechecks the offer and network before signing.";

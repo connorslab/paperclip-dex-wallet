@@ -1,7 +1,7 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const manifest=chrome.runtime.getManifest();
-const operator=["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37"].includes(manifest.version);
+const operator=["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37","0.8.38"].includes(manifest.version);
 const heading=$("review").querySelector("h2");
 let reviewTimer,cutoffTimer;
 async function walletHome(){
@@ -337,7 +337,7 @@ async function localDraft(pending,event,monero) {
   const check=$("address-ok"),evm=!!pending.recipient;
   const localOnly=!monero&&evm&&(!evmPair(pending.offer)||!(await import("./operator-peer.mjs")).privateEvm);
   const payingEvm=!monero&&evm&&!localOnly&&swapUtxo(pending.offer.get);
-  const checkGas=payingEvm&&chrome.permissions&&await chrome.permissions.contains({permissions:["nativeMessaging"]});
+  const checkGas=payingEvm&&chrome.permissions&&await chrome.permissions.contains({permissions:["unlimitedStorage"]});
   save.textContent=checkGas?"Check balance and gas":localOnly?"Save estimate only":payingEvm?"Continue to funding":"Review bid";
   if(monero)save.disabled=false;
   if(evm){
@@ -363,7 +363,7 @@ async function localDraft(pending,event,monero) {
     let raw;
     try{
       if(monero){
-        const permission={permissions:["nativeMessaging"]};
+        const permission={permissions:["unlimitedStorage"]};
         if(!await chrome.permissions.contains(permission)&&!await chrome.permissions.request(permission)){
           pass.value="";
           result.textContent="Allow access to the local Monero helper to prepare this draft.";
@@ -373,8 +373,7 @@ async function localDraft(pending,event,monero) {
       }
 result.textContent="Checking the desktop helper and settlement networks…";
       const {pay,get}=pending.offer;
-      const ready=await chrome.runtime.sendNativeMessage("xyz.paperclip.dex_wallet",
-        {type:"wallet-readiness",pay,get}).catch(()=>null);
+      const ready=await globalThis.paperclip.dispatch({type:"wallet-readiness",pay,get}).catch(()=>null);
       if(ready?.ready!==true){
         pass.value="";
         const tips={
@@ -502,8 +501,8 @@ async function operatorReview(o, event, pending) {
     showTerms(rows);
     $("result").textContent = "Checking BTC and XBT…";
     try {
-      if (!await chrome.permissions.request({permissions:["nativeMessaging"]})) throw Error();
-      const nodes = await chrome.runtime.sendNativeMessage("xyz.paperclip.dex_wallet",{type:"tips"});
+      if (!await chrome.permissions.request({permissions:["unlimitedStorage"]})) throw Error();
+      const nodes = await globalThis.paperclip.dispatch({type:"tips"});
       const {feeBudget} = await import("./trusted-input.mjs");
       const budget = feeBudget("XBT",nodes.XBT,BigInt(fill.send),100000n);
       const until = Math.min(pending.expires, nodes.observed+60000);

@@ -334,7 +334,7 @@ export async function retryEnvelope(raw,s,event,live){
   await operatorSession(raw,s.offer,s);
 }
 // Never take evidence URLs or RPC methods from a Nostr envelope or the site.
-const native=msg=>chrome.runtime.sendNativeMessage("xyz.paperclip.dex_wallet",msg);
+const native=msg=>globalThis.paperclip.dispatch(msg);
 export async function refreshPeer(raw,id,route="private-peer"){
   const s=await operatorSession(raw,id);
   check(["awaiting maker","awaiting claim","awaiting escrow","awaiting release"].includes(s?.stage));
@@ -357,49 +357,11 @@ export async function refreshPeer(raw,id,route="private-peer"){
   check(route!=="nostr-peer"||complete===true);
   return summary(s);
 }
-// Serialize each port so a failed read cannot be confused with a later reply.
-// Never put a submission or wallet operation on these read-only ports.
-const streams=new Map();
-function streamRead(msg){
-  const key=msg.type+msg.source;
-  if(!streams.has(key))streams.set(key,[]);
-  const lanes=streams.get(key);
-  if(lanes.length<3&&!lanes.some(l=>!l.pending))lanes.push({pending:0,tail:Promise.resolve()});
-  const lane=lanes.reduce((a,b)=>a.pending<=b.pending?a:b);
-  lane.pending++;
-  const result=lane.tail.then(()=>new Promise((resolve,reject)=>{
-    clearTimeout(lane.timer);
-    const first=!lane.port;
-    const port=lane.port??=chrome.runtime.connectNative("xyz.paperclip.dex_wallet");
-    const timeout=setTimeout(fail,15000);
-    function finish(){
-      clearTimeout(timeout);
-      port.onMessage.removeListener(receive);
-      port.onDisconnect.removeListener(fail);
-    }
-    function fail(){
-      finish();lane.port=null;
-      port.disconnect();
-      reject(Error("RPC read unavailable"));
-    }
-    function receive(reply){
-      if(!reply||!Object.hasOwn(reply,"result"))return fail();
-      finish();
-      lane.timer=setTimeout(()=>{lane.port=null;port.disconnect()},10000);
-      resolve(reply);
-    }
-    port.onMessage.addListener(receive);
-    port.onDisconnect.addListener(fail);
-    try{port.postMessage(first?{evmReadStream:msg}:msg)}catch{fail()}
-  }));
-  lane.tail=result.catch(()=>{}).finally(()=>{lane.pending--});
-  return result;
-}
 export function reader(source,chain=5042){
   check(chain===1||chain===5042);
   return async(method,...params)=>{
     const msg={type:chain===1?"eth-read":"arc-read",source,method,params};
-    const reply=await (privateEvm&&chrome.runtime.connectNative?streamRead(msg):native(msg));
+    const reply=await native(msg);
     check(reply&&Object.hasOwn(reply,"result"));
     return reply.result;
   };

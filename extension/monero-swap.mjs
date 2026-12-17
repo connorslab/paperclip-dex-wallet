@@ -147,8 +147,7 @@ export async function verifyMoneroShares(expected, proofs, addressBytes) {
   }
   inspectMoneroSwap(expected,pair,addressBytes);
   for(const proof of Object.values(pair)){
-    const reply=await chrome.runtime.sendNativeMessage("xyz.paperclip.dex_wallet",
-      {type:"verify-dleag",proof:hex(proof)});
+    const reply=await globalThis.paperclip.dispatch({type:"verify-dleag",proof:hex(proof)});
     check(reply?.digest===hex(sha256(proof)),"Unverified DLEAG proof");
   }
   return Object.freeze({proofVerified:true,lockVerified:false,lockAllowed:false});

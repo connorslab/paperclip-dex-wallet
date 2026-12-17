@@ -1,0 +1,118 @@
+import {bytes, check, hash, hex, integer, reverse} from "./bytes.mjs";
+
+// Bitcoin-family legacy and native/wrapped SegWit. Reject other optional
+// data flags (e.g. Litecoin MWEB), non-minimal counts, and ambiguous leaves.
+// This authenticates serialization against a txid, not signatures or inclusion.
+export async function parseTransaction(rawHex, expectedTxid) {
+  check(hash(expectedTxid) && typeof rawHex==="string" && integer(rawHex.length,20,8000000));
+  const b=bytes(rawHex);
+  const {tx,end,stripped}=parseAt(b,0,false);
+  check(end===b.length && await digest(stripped)===expectedTxid);
+  return {...tx,txid:expectedTxid};
+}
+
+async function digest(stripped) {
+  const sha=b=>crypto.subtle.digest("SHA-256",b);
+  return hex(new Uint8Array(await sha(await sha(stripped))).reverse());
+}
+
+// The scan consumes a whole raw block. Keep only the input outpoints and
+// output data for later inspection. Every txid must still enter the Merkle tree.
+export async function blockTransactions(b) {
+  check(b instanceof Uint8Array && integer(b.length,165,4000000));
+  const view=new DataView(b.buffer,b.byteOffset,b.byteLength);
+  const count=view.getUint16(108,true);
+  check(integer(count,1,32768));
+  let at=165;
+  if (count<253) check(b[164]===count);
+  else {
+    check(b[164]===253 && view.getUint16(165,true)===count);
+    at+=2;
+  }
+  const list=[];
+  while (list.length<count) {
+    const work=[];
+    for (let i=0;i<64 && list.length<count;i++) {
+      const {tx,end,stripped}=parseAt(b,at,true);
+      check(tx.coinbase===(list.length===0));
+      list.push(tx);
+      at=end;
+      work.push(digest(stripped).then(id=>{tx.txid=id;}));
+    }
+    await Promise.all(work);
+  }
+  check(at===b.length);
+  return list;
+}
+
+function parseAt(b,offset,scan) {
+  const data=new DataView(b.buffer,b.byteOffset,b.byteLength);
+  let at=offset;
+  function take(n) {
+    check(at+n<=b.length);
+    at+=n;
+    return b.subarray(at-n,at);
+  }
+  function number(n) { return take(n).reduceRight((a,v)=>256*a+v,0); }
+  function count(max) {
+    const t=number(1);
+    check(t<255);
+    const n=t<253 ? t : number(t===253?2:4);
+    check(n<=max && (t<253 || n>=(t===253?253:65536)));
+    return n;
+  }
+  const version=number(4), segwit=b[at]===0;
+  if (segwit) check(number(2)===256);
+  const start=at, inputs=[], outputs=[], seen=new Set();
+  const n=count(Math.floor(b.length/41));
+  check(n>0);
+  let coinbase=false;
+  for (let i=0;i<n;i++) {
+    const txid=reverse(hex(take(32))), vout=number(4);
+    const script=hex(take(count(10000))), sequence=number(4), key=txid+":"+vout;
+    check(!seen.has(key));
+    seen.add(key);
+    if (txid==="0".repeat(64)) {
+      check(n===1 && vout===0xffffffff && integer(script.length,4,200));
+      coinbase=true;
+    } else check(vout!==0xffffffff);
+    inputs.push(scan?{txid,vout}:{txid,vout,script,sequence});
+  }
+  const m=count(Math.floor(b.length/9));
+  check(m>0);
+  let total=0n;
+  for (let i=0;i<m;i++) {
+    const amount=data.getBigUint64(at,true);
+    at+=8;
+    total+=amount;
+    check(total<=(scan?2100000000000000n:8400000000000000n));
+    outputs.push({amount,script:hex(take(count(10000)))});
+  }
+  const end=at;
+  if (segwit) {
+    let hasWitness=false;
+    for (const input of inputs) {
+      const size=count(b.length);
+      if (size) hasWitness=true;
+      if (!scan) input.witness=[];
+      for (let i=0;i<size;i++) {
+        const value=take(count(b.length));
+        if (!scan) input.witness.push(hex(value));
+      }
+    }
+    check(hasWitness);
+  }
+  const locktime=number(4);
+  const stripped=new Uint8Array(8+end-start);
+  stripped.set(b.subarray(offset,offset+4));
+  stripped.set(b.subarray(start,end),4);
+  stripped.set(b.subarray(at-4,at),stripped.length-4);
+  check(stripped.length!==64);
+  return {tx:{version,locktime,coinbase,segwit,inputs,outputs},end:at,stripped};
+}
+
+export async function decodeTransaction(rawHex, expectedTxid, vout) {
+  const {outputs}=await parseTransaction(rawHex,expectedTxid);
+  check(integer(vout,0,outputs.length-1));
+  return {txid:expectedTxid,vout,...outputs[vout]};
+}

@@ -19,7 +19,7 @@ import {selection,moneroBalance,scanTicket} from "./monero.mjs";
 
 const main = document.querySelector("main"),
   status = document.querySelector("#status");
-const operator = ["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37"].includes(chrome.runtime.getManifest().version);
+const operator = ["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37","0.8.38"].includes(chrome.runtime.getManifest().version);
 const entropyNote =
   "Your browser’s cryptographic random generator creates 256 bits on this device. The 24 words encode those bits and an 8-bit checksum. BIP39 and BIP32 derive the wallet keys. Your password only encrypts the local copy.";
 let entropy,
@@ -84,7 +84,7 @@ function recheck(extend = false) {
     if (extend && !document.hidden) {
       const {walletView}=await chrome.storage.session.get("walletView");
       if(walletView?.ticket && Date.now()-walletView.ticket.created>=60000){
-        const {scan}=await chrome.runtime.sendNativeMessage("xyz.paperclip.dex_wallet",{
+        const {scan}=await globalThis.paperclip.dispatch({
           type:"monero",op:"renew-scan",account:view.account.monero.account,scan:walletView.ticket.scan
         }).catch(()=>({}));
         if(current!==session || Date.now()>=expires)return home();
@@ -397,8 +397,8 @@ function depositCheck(account,current) {
     verify.disabled=field.disabled=true;
     result.textContent="Checking the private XBT node…";
     try {
-      if (!await chrome.permissions.request({permissions:["nativeMessaging"]}) || current!==session) throw Error();
-      const snapshot=await chrome.runtime.sendNativeMessage("xyz.paperclip.dex_wallet",point);
+      if (!await chrome.permissions.request({permissions:["unlimitedStorage"]}) || current!==session) throw Error();
+      const snapshot=await globalThis.paperclip.dispatch(point);
       const {checkDeposit}=await import("./trusted-input.mjs");
       const match=account.keys.XBT.flat().find(a=>a.script===snapshot.XBT?.script);
       const {amount,depth,height}=checkDeposit(point,match?.script??receiveScript(account.receive),snapshot);
@@ -626,7 +626,7 @@ function dashboard(account, current,scanId) {
       if(!lastXmr)replace(overview({}, {}, "busy"));
     }
     try {
-      const access = {permissions: ["nativeMessaging"]};
+      const access = {permissions: ["unlimitedStorage"]};
       if (!await chrome.permissions.contains(access) && (automatic || !await chrome.permissions.request(access))) throw Error();
       const {servers} = await chrome.storage.local.get("servers");
       if (current !== session) return;
@@ -663,7 +663,7 @@ function dashboard(account, current,scanId) {
       lastScan=Date.now();
       let task,reason="Allow the local helper in Connections to sync Monero.";
       try{
-        const access={permissions:["nativeMessaging"]};
+        const access={permissions:["unlimitedStorage"]};
         if(!await chrome.permissions.contains(access)&&(automatic||!await chrome.permissions.request(access)))throw Error();
         reason="Wallet or Monero settings changed. Reopen the wallet to sync.";
         if((await selection()).external!==account.external||current!==session||Date.now()>=expires)throw Error();
@@ -815,7 +815,7 @@ function dashboard(account, current,scanId) {
       const restoreOnly=operator&&!autoRefresh&&!restored&&!lastRead;
       restored=true;
       if(!autoRefresh&&!autoXmr&&!restoreOnly)return;
-      if(!await chrome.permissions.contains({permissions:["nativeMessaging"]})){
+      if(!await chrome.permissions.contains({permissions:["unlimitedStorage"]})){
         if(visible()&&(autoRefresh||autoXmr))info.textContent="Allow the local helper in Connections to refresh automatically.";
         return;
       }

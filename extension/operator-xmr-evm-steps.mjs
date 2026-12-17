@@ -228,7 +228,7 @@ async function run(raw,input,grant,live){
     const verified=await signXmrEvmDraft(raw,s,d.action,caps(d.action),io,d);
     check(reserved+amount(verified.fees.maxTotalFee)<=amount(c.networkFee)&&
       await current()&&now()<verified.until,"submission expired");
-    const reply=await chrome.runtime.sendNativeMessage("xyz.paperclip.dex_wallet",{
+    const reply=await globalThis.paperclip.dispatch({
       type:"evm-submit",chain:d.chain,signed:d.signed,hash:d.hash,
       approval:hex(sha256(unhex(d.signed.slice(2))))});
     check(reply?.hash===d.hash&&await current(),"submission uncertain");

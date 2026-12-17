@@ -1,0 +1,97 @@
+export const relays=['relay.primal.net','nos.lol','relay.damus.io'];
+const utf8=s=>new TextEncoder().encode(s);
+const packed=x=>utf8(JSON.stringify(x));
+const hex=b=>Array.from(b,n=>n.toString(16).padStart(2,'0')).join('');
+async function envelope(e,max){
+  if(!e||Object.keys(e).sort().join()!=='content,created_at,id,kind,pubkey,sig,tags'||
+      e.kind!==4859||!Number.isSafeInteger(e.created_at)||typeof e.content!=='string'||e.content.length>65536||
+      !Array.isArray(e.tags)||!e.tags.some(t=>Array.isArray(t)&&t.length===2&&t[0]==='t'&&t[1]==='bsx')||
+      !/^[a-f0-9]{64}$/.test(e.pubkey)||!/^[a-f0-9]{128}$/.test(e.sig)||packed(e).length>max)return false;
+  const data=packed([0,e.pubkey,e.created_at,e.kind,e.tags,e.content]);
+  return hex(new Uint8Array(await crypto.subtle.digest('SHA-256',data)))===e.id;
+}
+function relay(host,now,req,found){
+  return new Promise(resolve=>{
+    let socket,sub,oldest,received,until=now+60,limit=128,frames=2048,bytes=4194304,pages=10,attempt=0,done=false;
+    const timer=setTimeout(()=>finish(false),9000);
+    function finish(ok){
+      if(done)return;
+      done=true;clearTimeout(timer);socket?.close();resolve(ok);
+    }
+    function page(){
+      if(!pages--)return finish(false);
+      oldest=until;received=0;
+      sub=hex(crypto.getRandomValues(new Uint8Array(12)));
+      socket.send(JSON.stringify(['REQ',sub,{kinds:[4859],'#t':['bsx'],since:req.since,until,limit}]));
+    }
+    async function receive(raw){
+      if(typeof raw!=='string'||raw.length>73728||--frames<0||(bytes-=utf8(raw).length)<0)return finish(false);
+      let row;
+      try{row=JSON.parse(raw)}catch{return}
+      if(!Array.isArray(row))return;
+      const [kind,id,e]=row;
+      if(req.event){
+        if(kind==='OK'&&id===req.event.id)finish(e===true);
+        return;
+      }
+      if(id!==sub)return;
+      if(kind==='CLOSED')return finish(false);
+      if(kind==='EOSE'&&row.length===2){
+        if(received<limit)return finish(true);
+        if(until===oldest){
+          if(limit>=512)return finish(false);
+          limit*=2;
+        }else{until=oldest;limit=128}
+        socket.send(JSON.stringify(['CLOSE',sub]));
+        return page();
+      }
+      if(kind!=='EVENT')return;
+      if(++received>limit)return finish(false);
+      if(row.length!==3||!await envelope(e,73728)||done||e.created_at<req.since||e.created_at>until)return;
+      oldest=Math.min(oldest,e.created_at);
+      const expiry=e.tags.filter(t=>Array.isArray(t)&&t[0]==='expiration');
+      if(expiry.length===1&&typeof expiry[0][1]==='string'&&/^[0-9]{1,16}$/.test(expiry[0][1])&&Number(expiry[0][1])>now)found.set(e.id,e);
+    }
+    function start(){
+      try{
+        socket=new WebSocket('wss://'+host);
+        let tail=Promise.resolve(),queued=0;
+        socket.onopen=()=>req.event?socket.send(JSON.stringify(['EVENT',req.event])):page();
+        socket.onmessage=({data})=>{
+          if(done)return;
+          if(typeof data!=='string'||data.length>73728||(queued+=data.length)>4194304)return finish(false);
+          tail=tail.then(()=>{queued-=data.length;return !done&&receive(data)}).catch(()=>finish(false));
+        };
+        socket.onclose=()=>tail.finally(()=>{
+          if(!done&&!req.event&&attempt++===0)start();else finish(false);
+        });
+      }catch{finish(false)}
+    }
+    start();
+  });
+}
+export async function nostr(req){
+  const now=Math.floor(Date.now()/1000),{event,since}=req,found=new Map();
+  if(event){
+    if(Object.keys(req).sort().join()!=='approval,event,type'||!await envelope(event,16000)||event.id!==req.approval||
+       event.created_at<=now-600||event.created_at>now+60||
+       JSON.stringify(event.tags)!==JSON.stringify([['t','bsx'],['expiration',String(event.created_at+3600)]]))throw Error('Invalid event');
+  }else if(Object.keys(req).sort().join()!=='since,type'||!Number.isSafeInteger(since)||since<now-172860||since>now+60)throw Error('Invalid interval');
+  const accepted=(await Promise.all(relays.map(h=>relay(h,now,req,found)))).filter(Boolean).length;
+  if(event)return {accepted,ack:accepted?event.id:null};
+  const order=(a,b)=>a.created_at-b.created_at||a.id.localeCompare(b.id);
+  const items=[...found.values()].sort(order),events=[];
+  let size=48,shuffle=false;
+  while(items.length&&events.length<256){
+    if(!shuffle&&(events.length>=128||size>=380000)){
+      for(let i=items.length-1;i>0;i--){
+        const j=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1);
+        [items[i],items[j]]=[items[j],items[i]];
+      }
+      shuffle=true;
+    }
+    const item=items.pop(),cost=packed(item).length+2;
+    if(size+cost<=760000){events.push(item);size+=cost}
+  }
+  return {events:events.sort(order),complete:accepted===relays.length&&events.length===found.size};
+}
