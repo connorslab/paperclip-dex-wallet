@@ -92,7 +92,7 @@ async function witness(coin,swap,{seq,vout},scripts,amounts,items) {
 }
 export async function validate({coin,raw,op,txid}) {
   const swap=op==="swap-broadcast";
-  check(typeof raw==="string" && integer(raw.length,200,swap?9770:500) &&
+  check(typeof raw==="string" && integer(raw.length,200,swap?9770:153600) &&
         /^020000000001[0-9a-f]+00000000$/.test(raw));
   const buf=bytes(raw);
   let at=6;
@@ -102,8 +102,8 @@ export async function validate({coin,raw,op,txid}) {
     return buf.subarray(at-n,at);
   }
   const num=n=>take(n).reduceRight((v,x)=>v*256+x,0);
-  const count=num(1), points=new Set(), inputs=[];
-  check(integer(count,1,swap?32:1));
+  const prefix=num(1), count=prefix===253?num(2):prefix, points=new Set(), inputs=[];
+  check((prefix<253||prefix===253&&count>=253) && integer(count,1,swap?32:512));
   for (let i=0;i<count;i++) {
     const hash=take(32), vout=num(4), point=hex(hash)+":"+vout;
     check(hash.some(Boolean) && !points.has(point) && vout!==0xffffffff && num(1)===0);
@@ -111,7 +111,7 @@ export async function validate({coin,raw,op,txid}) {
     inputs.push({vout,seq:num(4)});
   }
   const n=num(1), scripts=[], amounts=[];
-  check(integer(n,count===1?1:2,3));
+  check(integer(n,swap&&count>1?2:1,swap?3:2));
   let total=0;
   for (let i=0;i<n;i++) {
     const amount=num(8), script=hex(take(num(1)));

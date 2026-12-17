@@ -25,11 +25,24 @@ export async function summary(w,uri){
     pending:String(pending),used,scanned:subs.length-1,server:new URL(uri).hostname,verified:true};
 }
 export async function transfer(w,m,{to,amount,account},review,now=Date.now){
-  check(address(to)&&typeof amount==="string"&&/^[1-9][0-9]{0,19}$/.test(amount)&&uint(BigInt(amount)));
+  const sweep=amount==="max";
+  check(address(to)&&(sweep||typeof amount==="string"&&/^[1-9][0-9]{0,19}$/.test(amount)&&uint(BigInt(amount))));
   await m.MoneroUtils.validateAddress(to,m.MoneroNetworkType.MAINNET);
-  const value=BigInt(amount),funds=await w.getUnlockedBalance(0);
-  check(uint(funds)&&funds>value);
-  const tx=await w.createTx({accountIndex:0,address:to,amount:value,relay:false,canSplit:false});
+  const funds=await w.getUnlockedBalance(0);
+  check(uint(funds)&&funds>0n);
+  let tx;
+  if(sweep){
+    const txs=await w.sweepUnlocked({accountIndex:0,address:to,relay:false,sweepEachSubaddress:false});
+    // A single review and receipt must cover the entire sweep.
+    check(txs.length===1);
+    tx=txs[0];
+    check(uint(tx.getFee())&&funds>tx.getFee());
+    amount=String(funds-tx.getFee());
+  }else{
+    check(funds>BigInt(amount));
+    tx=await w.createTx({accountIndex:0,address:to,amount:BigInt(amount),relay:false,canSplit:false});
+  }
+  const value=BigInt(amount);
   const txid=tx.getHash(),fee=tx.getFee(),out=tx.getOutgoingTransfer(),dest=out.getDestinations();
   check(hash(txid)&&!tx.getIsRelayed()&&!tx.getRelay()&&uint(fee)&&fee>0n&&fee<=10000000000n&&
     value+fee<=funds&&out.getAccountIndex()===0&&dest.length===1&&

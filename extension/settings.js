@@ -41,7 +41,7 @@ async function init(){
     const mode=make('select');
     mode.id=coin+'-mode';
     mode.setAttribute('aria-label',coin+' connection');
-    const origin={BTC:'blockstream.info',XBT:'mempool.guide',LTC:'litecoinspace.org'}[coin];
+    const origin={BTC:'mempool.emzy.de',XBT:'mempool.guide',LTC:'litecoinspace.org'}[coin];
     mode.add(new Option('Public server','default'));
     mode.add(new Option('Custom Electrum','custom'));
     if(servers[coin]==='rpc'){
@@ -79,7 +79,7 @@ async function init(){
           const until=Date.now()+1000*r.retryAfter;
           const tick=()=>{
             const seconds=Math.ceil((until-Date.now())/1000);
-            result.textContent=seconds>0?'Connection paused. Try again in '+seconds+'s.':'Ready to test again.';
+            result.textContent=seconds>0?'Server rate limit. Retry in '+seconds+'s.':'Ready to test again.';
             if(seconds>0)timer=setTimeout(tick,1000);
           };
           tick();

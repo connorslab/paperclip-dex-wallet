@@ -1,8 +1,8 @@
-// Single native SegWit input. The extension constructs and verifies the outputs.
+// Native SegWit wallet transfers. The extension constructs and verifies the outputs.
 // Nothing in this module is exposed through the website's messaging interface.
 import {secp256k1 as ec,sha256} from "./crypto-lib.js";
 import {transaction,rewardHeight,hex,unhex,concat} from "./transaction.mjs";
-import {spendDigest,keyScript,signedBytes,spendId} from "./swap-sign.mjs";
+import {fundingBytes,signFundingInput,keyScript} from "./swap-sign.mjs";
 import {destination} from "./receive.mjs";
 import {withAddressKey} from "./vault.mjs";
 
@@ -18,36 +18,61 @@ export function formatAmount(n){
   return (String(n/100000000n)+"."+String(n%100000000n).padStart(8,"0")).replace(/\.?0+$/,"");
 }
 
-export function planTransfer(coin,account,snapshot,address,amount,changeIndex){
-  const script=destination(coin,address);
-  const {rows,height,rate}=snapshot;
-  requireThat(Number.isSafeInteger(height)&&Number.isSafeInteger(rate)&&rate>0&&rate<=1000000);
-  const pool=account.flat();
-  const fee=(BigInt(Math.max(rate,1000))*141n+999n)/1000n;
-  requireThat(fee<=100000n);
-  const eligible=rows.filter(row=>Number.isSafeInteger(row.height)&&row.height>0&&
-    height-row.height>=5&&(row.matures===undefined||row.matures<=height)&&pool.some(x=>x.script===row.script)&&
-    /^[1-9]\d{0,15}$/.test(row.amount));
-  eligible.sort((a,b)=>Number(BigInt(a.amount)-BigInt(b.amount)));
-  const row=eligible.find(x=>BigInt(x.amount)>=amount+fee);
-  if(!row)throw Error("No single confirmed output covers this amount and fee.");
-  unhex(row.txid,32);
-  requireThat(Number.isInteger(row.vout)&&row.vout>=0&&row.vout<65536);
-  const source=pool.find(x=>x.script===row.script);
-  const rest=BigInt(row.amount)-amount-fee;
-  const change=rest>=546n?rest:0n;
-  const changeScript=account[1][changeIndex]?.script;
-  if(change&&(!changeScript||script===changeScript||source.script===changeScript))throw Error("No fresh change address available.");
-  const actualFee=BigInt(row.amount)-amount-change;
-  requireThat(amount>=546n&&actualFee<=100000n);
-  return {coin,address,script,amount,fee:actualFee,source,row,change,changeScript,changeIndex};
+// P2WPKH inputs use at most 68 vbytes. Include the marker, flag and compact input count.
+function networkFee(rate,count,outputs){
+  const size=11+68*count+31*outputs+(count>=253?2:0);
+  return (BigInt(Math.max(rate,1000))*BigInt(size)+999n)/1000n;
+}
+export function selectTransfer(account,{rows,height,rate},requested){
+  requireThat(Number.isSafeInteger(height)&&height>0&&Number.isSafeInteger(rate)&&rate>0&&rate<=1000000);
+  const max=requested==="max";
+  requireThat(max||typeof requested==="bigint"&&requested>=546n);
+  const pool=new Map(account.flat().map(a=>[a.script,a]));
+  const seen=new Set(),eligible=[];
+  for(const row of rows){
+    if(!Number.isSafeInteger(row.height)||row.height<=0||height-row.height<5||
+       row.matures!==undefined&&!(Number.isSafeInteger(row.matures)&&row.matures<=height)||!pool.has(row.script))continue;
+    const id=row.txid+":"+row.vout;
+    unhex(row.txid,32);
+    requireThat(!seen.has(id)&&Number.isInteger(row.vout)&&row.vout>=0&&row.vout<65536&&
+      typeof row.amount==="string"&&/^[1-9]\d{0,15}$/.test(row.amount));
+    seen.add(id);
+    eligible.push({row,source:pool.get(row.script),value:BigInt(row.amount)});
+  }
+  requireThat(eligible.length<=512);
+  // Prefer one sufficient input. Otherwise take the largest first to minimize fees.
+  eligible.sort((a,b)=>Number(a.value-b.value));
+  const single=!max&&eligible.find(i=>i.value>=requested+networkFee(rate,1,1));
+  const inputs=[];
+  let total=0n;
+  for(const input of single?[single]:eligible.reverse()){
+    inputs.push(input);
+    total+=input.value;
+    if(!max&&total>=requested+networkFee(rate,inputs.length,1))break;
+  }
+  const minimum=networkFee(rate,inputs.length,1);
+  const amount=max?total-minimum:requested;
+  if(amount<546n||total<amount+minimum)throw Error("Insufficient spendable funds after the network fee.");
+  const remaining=total-amount-networkFee(rate,inputs.length,2);
+  const change=remaining>=546n?remaining:0n;
+  const fee=total-amount-change;
+  if(fee>100000n)throw Error("Network fee exceeds the wallet limit. Try again when fees are lower.");
+  return {inputs,amount,fee,change,max};
 }
 
-export function verifyPrevious(plan,proof){
-  const {row}=plan;
+export function planTransfer(coin,account,snapshot,address,requested,changeIndex){
+  const script=destination(coin,address);
+  const plan=selectTransfer(account,snapshot,requested);
+  const changeScript=account[1][changeIndex]?.script;
+  if(plan.change&&(!changeScript||script===changeScript||plan.inputs.some(i=>i.row.script===changeScript)))
+    throw Error("No fresh change address available.");
+  return {coin,address,script,...plan,changeScript,changeIndex};
+}
+
+export function verifyPrevious(coin,row,proof){
   const reward=proof.pos===0;
   if(reward){
-    const unlock=rewardHeight(plan.coin,row.height,proof.parentMtp);
+    const unlock=rewardHeight(coin,row.height,proof.parentMtp);
     requireThat(row.matures===unlock&&proof.at===row.height&&proof.height>=unlock);
   }else requireThat(row.matures===undefined);
   const tx=transaction(unhex(proof.raw),reward);
@@ -64,30 +89,27 @@ export function verifyPrevious(plan,proof){
   requireThat(hex(hash.reverse())===proof.root);
 }
 
-export async function signTransfer(raw,p,proof){
-  verifyPrevious(p,proof);
-  const {coin,row,source}=p;
-  const chain=coin==="LTC"?"BTC":coin; // Litecoin v0 uses the BIP143 digest.
+export async function signTransfer(raw,p,proofs){
+  const {coin,inputs}=p;
   requireThat(p.script===destination(coin,p.address)&&p.amount>=546n&&p.fee>0n&&p.fee<=100000n&&
-    p.amount+p.fee+p.change===BigInt(row.amount)&&(p.change===0n||p.change>=546n));
+    p.amount+p.fee+p.change===inputs.reduce((n,i)=>n+BigInt(i.row.amount),0n)&&
+    (p.change===0n||!p.max&&p.change>=546n));
+  for(const {row} of inputs)verifyPrevious(coin,row,proofs.get(row.txid));
   if(p.change)await withAddressKey(raw,coin,1,p.changeIndex,k=>{
     requireThat(p.changeScript==="0014"+hex(keyScript(ec.getPublicKey(k)).slice(3,23)));
   });
-  return withAddressKey(raw,coin,source.branch,source.index,key=>{
-    const pub=ec.getPublicKey(key),script=keyScript(pub);
-    requireThat(row.script==="0014"+hex(script.slice(3,23)));
-    const outputs=[{amount:p.amount,script:unhex(p.script,22)}];
-    if(p.change)outputs.push({amount:p.change,script:unhex(p.changeScript,22)});
-    const tx={version:2,locktime:0,sequence:0xfffffffd,txid:unhex(row.txid,32),vout:row.vout,
-      prevAmount:BigInt(row.amount),script,outputs};
-    const digest=spendDigest(chain,tx);
-    const opts={prehash:false,format:"der",lowS:true};
-    const sig=ec.sign(digest,key,opts);
-    requireThat(ec.verify(sig,digest,pub,opts));
-    const bytes=signedBytes(tx,[concat(sig,Uint8Array.of(chain==="BTC"?1:0x21)),pub]);
-    const decoded=transaction(bytes),txid=hex(spendId(tx));
-    requireThat(decoded.id===txid&&decoded.outputs.length===outputs.length&&
-      outputs.every((o,i)=>o.amount===decoded.outputs[i].amount&&hex(o.script)===hex(decoded.outputs[i].script)));
-    return {raw:hex(bytes),txid};
-  });
+  const outputs=[{amount:p.amount,script:unhex(p.script,22)}];
+  if(p.change)outputs.push({amount:p.change,script:unhex(p.changeScript,22)});
+  const tx={version:2,locktime:0,walletTransfer:true,outputs,inputs:inputs.map(({row})=>({
+    sequence:0xfffffffd,txid:unhex(row.txid,32),vout:row.vout,prevAmount:BigInt(row.amount),script:unhex(row.script,22)
+  }))};
+  const witnesses=[];
+  for(const [i,{source}] of inputs.entries()){
+    witnesses.push(await withAddressKey(raw,coin,source.branch,source.index,key=>signFundingInput(coin,tx,i,key)));
+  }
+  const bytes=fundingBytes(tx,witnesses),decoded=transaction(bytes);
+  const txid=hex(sha256(sha256(fundingBytes(tx))).reverse());
+  requireThat(decoded.id===txid&&decoded.inputs.length===inputs.length&&decoded.outputs.length===outputs.length&&
+    outputs.every((o,i)=>o.amount===decoded.outputs[i].amount&&hex(o.script)===hex(decoded.outputs[i].script)));
+  return {raw:hex(bytes),txid};
 }

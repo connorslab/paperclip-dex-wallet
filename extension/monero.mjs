@@ -1,3 +1,4 @@
+import {sendMax} from "./send-max.mjs";
 // The browser worker opens the managed wallet. Public daemons
 // receive chain requests from Monero, never a wallet RPC call or a secret.
 import {open,storage,sessionRaw,unlocked} from "./vault.mjs";
@@ -114,6 +115,7 @@ export async function moneroCard({mode,body,note,live,button,el,close,back,walle
     await display(freshAddress);
     return;
   }
+  body.className="transfer-form";
   const key="xmr-last-"+account;
   const last=(await chrome.storage.local.get(key))[key];
   if(last){
@@ -130,15 +132,19 @@ export async function moneroCard({mode,body,note,live,button,el,close,back,walle
   if(!live())return;
   const to=field("Monero address"),qty=field("Amount in XMR"),pass=field("Extension password","password");
   pass.parentElement.hidden=useSession;
-  qty.inputMode="decimal";
+  qty.inputMode="decimal";qty.placeholder="0.00";
+  const max=sendMax(qty,button,el,enabled=>say(enabled?
+    "All unlocked XMR minus fees. Combining subaddresses can link them.":
+    "Review the exact fee before broadcasting."));
   const sign=button("Sign for review",async b=>{
     const dest=to.value.trim(),value=qty.value.trim();
     if(!address.test(dest))return say("Use a standard mainnet address or subaddress.");
-    if(!/^(0|[1-9]\d{0,7})(\.\d{1,12})?$/.test(value))return say("Enter a positive amount with up to 12 decimal places.");
+    const sweep=qty.readOnly;
+    if(!sweep&&!/^(0|[1-9]\d{0,7})(\.\d{1,12})?$/.test(value))return say("Enter a positive amount with up to 12 decimal places.");
     const [whole,part=""]=value.split(".");
-    const sum=BigInt(whole+part.padEnd(12,"0"));
-    if(sum<1n||sum>=2n**64n)return say("Amount out of range.");
-    b.disabled=to.disabled=qty.disabled=pass.disabled=true;
+    let sum=sweep?null:BigInt(whole+part.padEnd(12,"0"));
+    if(!sweep&&(sum<1n||sum>=2n**64n))return say("Amount out of range.");
+    b.disabled=max.disabled=to.disabled=qty.disabled=pass.disabled=true;
     let port;
     try{
       if(!await chrome.permissions.request(access)||!live())throw Error();
@@ -149,8 +155,12 @@ export async function moneroCard({mode,body,note,live,button,el,close,back,walle
       if(!live()||!await same())throw Error();
       port=globalThis.paperclip.stream();
       say("Checking the wallet and network fee. Keep this window open.");
-      const draft=await exchange(port,message("prepare",account,{...options,amount:String(sum),to:dest}));
+      const draft=await exchange(port,message("prepare",account,{...options,amount:sweep?"max":String(sum),to:dest}));
       options=null;
+      if(sweep){
+        if(!/^[1-9][0-9]{0,19}$/.test(draft.amount)||BigInt(draft.amount)>=2n**64n)throw Error();
+        sum=BigInt(draft.amount);
+      }
       if(!live()||!hash.test(draft.txid)||draft.amount!==String(sum)||draft.to!==dest||BigInt(draft.fee)<=0n)throw Error();
       const deadline=Date.now()+50000;
       const timer=setInterval(()=>{
@@ -192,7 +202,7 @@ export async function moneroCard({mode,body,note,live,button,el,close,back,walle
       say("Signed locally. Confirm within 50 seconds.");
     }catch{
       port?.disconnect();pass.value="";
-      b.disabled=to.disabled=qty.disabled=pass.disabled=false;
+      b.disabled=max.disabled=to.disabled=qty.disabled=pass.disabled=false;
       say("Could not sign. Check the destination, connection and unlocked funds.");
     }
   },"primary");

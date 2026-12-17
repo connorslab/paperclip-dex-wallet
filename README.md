@@ -17,13 +17,19 @@ Download the browser ZIP and SHA256SUMS from the [0.8.42 release](https://github
 
 Create a disposable wallet inside the extension. Choose a unique wallet password of at least 12 characters. Leading and trailing spaces do not count toward the minimum. Keep the recovery words private. Never type them on the website. Open Connections → Check swap setup for a read-only check. Offer review and a successful setup check do not establish that a funded swap will settle.
 
+## Sending funds
+
+Enter a recipient and amount or choose **Send max**. BTC, XBT and LTC transfers can combine spendable outputs across wallet addresses. Outputs need six confirmations and any mining reward must have matured. Frozen and reserved outputs stay out of the transfer. When sending from a selected UTXO, Send max applies only to that output. Combining outputs can reveal that addresses belong to the same wallet.
+
+Send max deducts the network fee before displaying the recipient amount for approval. The built-in Monero wallet sweeps unlocked XMR when it fits in one transaction. Check the recipient, fee and total before broadcasting.
+
 ## Connections and privacy
 
 The public defaults use HTTPS. The extension checks block data locally and uses additional sources during settlement. Read the services below before enabling automatic refresh.
 
 | Activity | Network services |
 | --- | --- |
-| BTC, XBT and LTC default wallet queries | blockstream.info, mempool.guide and litecoinspace.org respectively |
+| BTC, XBT and LTC default wallet queries | mempool.emzy.de, mempool.guide and litecoinspace.org respectively |
 | Additional settlement checks | mempool.space, mempool.kilombino.com and api.blockcypher.com |
 | Monero | us.node.monero.one and node.sethforprivacy.com. If a witness is unavailable, the two-source check can restart using xmr.marritt.ca as a replacement. Choose Public RPC with fallback for swaps. |
 | Ethereum and Arc | ethereum-rpc.publicnode.com, ethereum-rpc.polkachu.com, rpc.mainnet.arc.io and arc.drpc.org |

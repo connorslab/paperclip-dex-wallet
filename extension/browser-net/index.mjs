@@ -172,7 +172,8 @@ export async function handle(message) {
     const msg=structuredClone(message);
     check(msg && typeof msg==="object" && !Array.isArray(msg));
     const size=JSON.stringify(msg).length;
-    check(size<=(msg.type==="wallet" && msg.op==="swap-broadcast"?10240:4096));
+    check(size<=(msg.type==="wallet" && msg.op==="broadcast"?155648:
+      msg.type==="wallet" && msg.op==="swap-broadcast"?10240:4096));
     if (Object.keys(msg).length===1) {
       if (msg.type==="prices" || msg.prices===true) return await prices();
       if (msg.coin==="XMR") return {ok:true,unlinked:true};

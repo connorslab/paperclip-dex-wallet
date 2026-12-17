@@ -30,7 +30,7 @@
     ]
   },
   "content_security_policy": {
-    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; worker-src 'self'; connect-src 'self' wss: https://mempool.kilombino.com https://api.blockcypher.com https://us.node.monero.one https://node.sethforprivacy.com https://xmr.marritt.ca https://blockstream.info https://mempool.guide https://mempool.space https://litecoinspace.org https://api.coingecko.com https://xbt.live https://ethereum-rpc.publicnode.com https://ethereum-rpc.polkachu.com https://rpc.mainnet.arc.io https://arc.drpc.org; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; default-src 'self'"
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; worker-src 'self'; connect-src 'self' wss: https://mempool.kilombino.com https://api.blockcypher.com https://us.node.monero.one https://node.sethforprivacy.com https://xmr.marritt.ca https://mempool.emzy.de https://mempool.guide https://mempool.space https://litecoinspace.org https://api.coingecko.com https://xbt.live https://ethereum-rpc.publicnode.com https://ethereum-rpc.polkachu.com https://rpc.mainnet.arc.io https://arc.drpc.org; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; default-src 'self'"
   },
   "host_permissions": [
     "https://dex.paperclip-xbt.xyz/*",
@@ -39,7 +39,7 @@
     "https://us.node.monero.one/*",
     "https://node.sethforprivacy.com/*",
     "https://xmr.marritt.ca/*",
-    "https://blockstream.info/*",
+    "https://mempool.emzy.de/*",
     "https://mempool.guide/*",
     "https://mempool.space/*",
     "https://litecoinspace.org/*",

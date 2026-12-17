@@ -1,7 +1,7 @@
 import {check, bytes, hash, little, reverse} from "./bytes.mjs";
 
 export const origins = {
-  BTC: "https://blockstream.info/api",
+  BTC: "https://mempool.emzy.de/api",
   LTC: "https://litecoinspace.org/api",
   XBT: "https://mempool.guide/api"
 };

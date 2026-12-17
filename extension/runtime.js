@@ -5731,7 +5731,7 @@ zoo`.split("\n"));
 
   // browser-net/blocks.mjs
   var origins = {
-    BTC: "https://blockstream.info/api",
+    BTC: "https://mempool.emzy.de/api",
     LTC: "https://litecoinspace.org/api",
     XBT: "https://mempool.guide/api"
   };
@@ -6259,7 +6259,7 @@ zoo`.split("\n"));
   }
   async function validate({ coin, raw, op, txid }) {
     const swap = op === "swap-broadcast";
-    check(typeof raw === "string" && integer(raw.length, 200, swap ? 9770 : 500) && /^020000000001[0-9a-f]+00000000$/.test(raw));
+    check(typeof raw === "string" && integer(raw.length, 200, swap ? 9770 : 153600) && /^020000000001[0-9a-f]+00000000$/.test(raw));
     const buf = bytes(raw);
     let at = 6;
     function take(n2) {
@@ -6268,8 +6268,8 @@ zoo`.split("\n"));
       return buf.subarray(at - n2, at);
     }
     const num = (n2) => take(n2).reduceRight((v, x) => v * 256 + x, 0);
-    const count = num(1), points = /* @__PURE__ */ new Set(), inputs = [];
-    check(integer(count, 1, swap ? 32 : 1));
+    const prefix = num(1), count = prefix === 253 ? num(2) : prefix, points = /* @__PURE__ */ new Set(), inputs = [];
+    check((prefix < 253 || prefix === 253 && count >= 253) && integer(count, 1, swap ? 32 : 512));
     for (let i = 0; i < count; i++) {
       const hash5 = take(32), vout = num(4), point = hex(hash5) + ":" + vout;
       check(hash5.some(Boolean) && !points.has(point) && vout !== 4294967295 && num(1) === 0);
@@ -6277,7 +6277,7 @@ zoo`.split("\n"));
       inputs.push({ vout, seq: num(4) });
     }
     const n = num(1), scripts = [], amounts = [];
-    check(integer(n, count === 1 ? 1 : 2, 3));
+    check(integer(n, swap && count > 1 ? 2 : 1, swap ? 3 : 2));
     let total = 0;
     for (let i = 0; i < n; i++) {
       const amount = num(8), script = hex(take(num(1)));
@@ -6467,7 +6467,7 @@ zoo`.split("\n"));
       const msg = structuredClone(message);
       check(msg && typeof msg === "object" && !Array.isArray(msg));
       const size = JSON.stringify(msg).length;
-      check(size <= (msg.type === "wallet" && msg.op === "swap-broadcast" ? 10240 : 4096));
+      check(size <= (msg.type === "wallet" && msg.op === "broadcast" ? 155648 : msg.type === "wallet" && msg.op === "swap-broadcast" ? 10240 : 4096));
       if (Object.keys(msg).length === 1) {
         if (msg.type === "prices" || msg.prices === true) return await prices();
         if (msg.coin === "XMR") return { ok: true, unlinked: true };
@@ -11915,7 +11915,7 @@ zoo`.split("\n"));
             if (reviewing || message.type !== "monero" || message.op !== "prepare" || !onReview) return fail();
             reviewing = true;
             const { txid, amount, to, fee, expires } = data.draft;
-            if (to !== message.to || amount !== message.amount || !/^[0-9a-f]{64}$/.test(txid) || !/^[1-9]\d*$/.test(fee) || !Number.isSafeInteger(expires) || Date.now() >= expires) return fail();
+            if (to !== message.to || (message.amount === "max" ? !/^[1-9]\d{0,19}$/.test(amount) : amount !== message.amount) || !/^[0-9a-f]{64}$/.test(txid) || !/^[1-9]\d*$/.test(fee) || !Number.isSafeInteger(expires) || Date.now() >= expires) return fail();
             const approved = await onReview(Object.freeze({ ...data.draft }));
             if (done || approved !== txid || Date.now() >= expires) return fail();
             worker.postMessage({ type: "monero", op: "relay", account: message.account, txid });

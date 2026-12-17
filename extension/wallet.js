@@ -11,7 +11,7 @@ import {
   accountPaths,remember,sessionRaw,sessionFields,sessionDeadline,lockWallet,
 } from "./vault.mjs";
 
-import { overview, amount as formatXmr, readBalances, dashboardBalances, balanceInterval, priceInterval } from "./portfolio.mjs";
+import { overview, amount as formatXmr, readBalances, balanceInterval, priceInterval } from "./portfolio.mjs";
 import { addresses, receiveProof, receiveScript } from "./receive.mjs";
 import { coinActions } from "./wallet-actions.mjs";
 import { rememberUsed } from "./coin-manager.mjs";
@@ -457,7 +457,7 @@ function dashboard(account, current,scanId) {
   info.setAttribute("role", "status");
   details.append(
     el("summary", "External wallets and sources"),
-    el("p", "Checks the first 20 receive and 20 change addresses per coin. The USD balance excludes pending funds, immature mining rewards and locked XMR. Sends use one output with six confirmations or a mature BTC or XBT reward. Public servers can link these scripts to your IP."),
+    el("p", "Checks the first 20 receive and 20 change addresses per coin. The USD balance excludes pending funds, immature mining rewards and locked XMR. Sends can combine outputs with six confirmations. BTC and XBT mining rewards must also be mature. Public servers can link these scripts to your IP."),
     el("p", "Connect MetaMask or another EVM wallet on the DEX for ETH and USDC (Arc). Those funds stay outside this wallet and its total."),
     el("p", "Sync XMR checks your primary address and keeps scanning 100 subaddresses past the last one used. Only unlocked XMR counts toward the total. If you choose a separate wallet in Connections, keep its own backup."),
     el("p", "XBT uses the latest amount-matched swap in the last 24 hours, then XBT.live. Other USD estimates use CoinGecko, with XBT.live as a backup for BTC. Quotes expire after 15 minutes. Unpriced assets are excluded."),
@@ -633,9 +633,10 @@ function dashboard(account, current,scanId) {
       if (current !== session) return;
       const endpoints={...defaults,...servers};
       const result=operator
-        ? await dashboardBalances(account,endpoints,scanId,restoreOnly?"restore":automatic?"auto":"manual")
+        ? await chrome.runtime.sendMessage({type:"wallet-balances",scanId,mode:restoreOnly?"restore":automatic?"auto":"manual"})
         : await readBalances(account.scripts,endpoints,lastXmr,account.keys);
-      if(!result||current!==session)return;
+      if(current!==session)return;
+      if(!result){if(restoreOnly)return;throw Error()}
       if(!result.cached)await Promise.all(Object.keys(account.keys).map(coin=>
         rememberUsed(account,coin,result.balances[coin]?.used).catch(()=>{})));
       if (current !== session) return;

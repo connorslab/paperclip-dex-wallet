@@ -89,7 +89,7 @@ const outpointOf = i => cat(Uint8Array.from(i.txid).reverse(), le(i.vout));
 function fundingInputs(tx) {
   const {inputs, outputs} = tx;
   if (tx.version !== 2 || tx.locktime !== 0 || !Array.isArray(inputs) ||
-      !inputs.length || inputs.length > 32 || !outputs.length || outputs.length > 3 ||
+      !inputs.length || inputs.length > (tx.walletTransfer ? 512 : 32) || !outputs.length || outputs.length > 3 ||
       new Set(inputs.map(i => String(outpointOf(i)))).size !== inputs.length ||
       inputs.some(i => !(i.txid instanceof Uint8Array) || i.txid.length !== 32 || !i.txid.some(Boolean) ||
         !Number.isSafeInteger(i.vout) || i.vout < 0 || i.vout >= 0xffffffff ||
@@ -103,7 +103,7 @@ export function fundingBytes(tx, witnesses) {
   const inputs = fundingInputs(tx);
   if (witnesses && (witnesses.length !== inputs.length || witnesses.some(w => w.length !== 2)))
     throw Error("Missing funding witness");
-  return cat(le(tx.version), witnesses ? bytes(0,1) : bytes(), bytes(inputs.length),
+  return cat(le(tx.version), witnesses ? bytes(0,1) : bytes(), inputs.length < 253 ? bytes(inputs.length) : cat(bytes(253),le(inputs.length,2)),
     ...inputs.map(i => cat(outpointOf(i),bytes(0),le(i.sequence))),
     bytes(tx.outputs.length),outputsBytes(tx.outputs),
     ...(witnesses || []).map(w => cat(bytes(2),field(w[0]),field(w[1]))),le(tx.locktime));

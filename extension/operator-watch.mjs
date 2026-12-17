@@ -5,6 +5,27 @@ import {operatorOffers} from "./recovery.mjs";
 import {resumeDrafts,reader} from "./operator-peer.mjs";
 import {canPoll,pollSwap,withSwapLock} from "./operator-poll.mjs";
 
+import {dashboardBalances} from "./portfolio.mjs";
+
+
+// Let a requested read finish if the user closes the popup. Resolve both the
+// account and the servers here. Never take addresses or endpoints from a caller.
+chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
+  if(msg?.type!=="wallet-balances"||sender.id!==chrome.runtime.id||
+     !["wallet.html","popup.html"].some(page=>sender.url?.split("#")[0]===chrome.runtime.getURL(page))||
+     !msg.scanId||!["restore","auto","manual"].includes(msg.mode))return;
+  async function read(){
+    const {walletView,viewUntil}=await chrome.storage.session.get(["walletView","viewUntil"]);
+    if(walletView?.scanId!==msg.scanId||!(viewUntil>Date.now()))return;
+    const {servers}=await chrome.storage.local.get("servers");
+    const result=await dashboardBalances(walletView.account,{...defaults,...servers},msg.scanId,msg.mode);
+    const state=await chrome.storage.session.get(["walletView","viewUntil"]);
+    if(state.walletView?.scanId===msg.scanId&&state.viewUntil>Date.now())return result;
+  }
+  read().then(result=>reply(result??null),()=>reply(null));
+  return true;
+});
+
 const alarm="paperclip-swap-watch";
 const local=chrome.storage.local,session=chrome.storage.session;
 async function needed(){

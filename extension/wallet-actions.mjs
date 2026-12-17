@@ -1,9 +1,10 @@
+import {sendMax} from "./send-max.mjs";
 import {open,storage,sessionRaw,unlocked} from "./vault.mjs";
 import {moneroCard} from "./monero.mjs";
 import {receiveCard} from "./receive-card.mjs";
 import {manageCoin,point,frozen,rememberUsed,scriptWindow,changeIndex} from "./coin-manager.mjs";
 import {destination} from "./receive.mjs";
-import {parseAmount,formatAmount,planTransfer,verifyPrevious,signTransfer} from "./transfer.mjs";
+import {parseAmount,formatAmount,selectTransfer,planTransfer,verifyPrevious,signTransfer} from "./transfer.mjs";
 
 
 function el(tag,text="",cls=""){
@@ -139,6 +140,7 @@ export function coinActions(account,active,balance=()=>null){
         receive(selected==="new").catch(()=>fail("Could not load your address."));
         return;
       }
+      body.className="transfer-form";
       const field=(label,placeholder,type="text")=>{
         const l=el("label",label),f=el("input");
         f.placeholder=placeholder;f.type=type;f.autocomplete="off";f.spellcheck=false;
@@ -177,6 +179,36 @@ export function coinActions(account,active,balance=()=>null){
           finally{reading=false}
         };
       }
+      const held=r=>"sent-"+coin+"-"+point(r);
+      const spendHint=selected?"Only the selected output will be spent.":"Available after 6 confirmations. Combining inputs can link addresses.";
+      async function funds(){
+        if(!await chrome.permissions.request({permissions:["unlimitedStorage"]})||!live())throw Error();
+        const endpoint=await connection(coin);
+        if(endpoint==="rpc")throw Error("Local RPC is read only. Choose Electrum in Connections to send.");
+        const snap=await query(coin,endpoint,"coins",{scripts});
+        await rememberUsed(account,coin,snap.rows.map(r=>r.script));
+        const flags=await chrome.storage.local.get(snap.rows.flatMap(r=>[held(r),frozen(coin,r)]));
+        snap.rows=snap.rows.filter(r=>!flags[held(r)]&&!flags[frozen(coin,r)]&&
+          (!selected||point(r)===point(selected)&&r.amount===selected.amount&&r.script===selected.script));
+        if(selected&&!snap.rows.length)throw Error("Selected input is frozen or unavailable. Choose another UTXO.");
+        return {snap,endpoint};
+      }
+      function explain(e){
+        fail(/^(Insufficient spendable|Network fee exceeds|Local RPC|Selected input|No fresh)/.test(e.message)?e.message:
+          "Could not verify funds and fees. Check Connections and the selected server.");
+      }
+      async function proofsFor(p,endpoint){
+        const proofs=new Map(),pending=[...new Map(p.inputs.map(({row})=>[row.txid,row])).values()];
+        async function next(){
+          while(pending.length){
+            if(!live())throw Error();
+            const {txid,height}=pending.pop();
+            proofs.set(txid,await query(coin,endpoint,"previous",{height,txid}));
+          }
+        }
+        await Promise.all(Array.from({length:Math.min(3,pending.length)},next));
+        return proofs;
+      }
       function form(to="",value=""){
         body.replaceChildren();
         if(selected)body.append(el("strong","Selected input · "+amount(BigInt(selected.amount))),el("code",point(selected),"receive-address"));
@@ -184,7 +216,23 @@ export function coinActions(account,active,balance=()=>null){
         addr.value=to;
         const qty=field("Amount in "+coin,"0.00");
         qty.inputMode="decimal";qty.value=value;
-        body.append(button("Review transfer",async b=>{
+        const busy=state=>{max.disabled=reviewButton.disabled=addr.disabled=qty.disabled=state};
+        const max=sendMax(qty,button,el,async enabled=>{
+          fail(spendHint);
+          if(!enabled)return;
+          busy(true);
+          fail("Checking spendable funds and fees…");
+          try{
+            const {snap}=await funds();
+            const quote=selectTransfer(pair,snap,"max");
+            qty.value=formatAmount(quote.amount);
+            fail((selected?"Selected output":quote.inputs.length+" spendable output"+(quote.inputs.length===1?"":"s"))+
+              " · "+amount(quote.fee)+" fee deducted."+(quote.inputs.length>1?" Combining inputs can link addresses.":""));
+          }catch(e){
+            qty.readOnly=false;max.setAttribute("aria-pressed","false");qty.placeholder="0.00";explain(e);
+          }finally{busy(false)}
+        });
+        const reviewButton=button("Review transfer",async b=>{
           const to=addr.value.trim(),value=qty.value.trim();
           let sum;
           try{
@@ -193,58 +241,56 @@ export function coinActions(account,active,balance=()=>null){
             destination(coin,to);
           }catch{return fail("Use a valid "+coin+" native SegWit address starting with "+(coin==="LTC"?"ltc1q.":"bc1q."))}
           try{sum=parseAmount(value)}catch{return fail("Enter at least 0.00000546 with up to eight decimal places.")}
-          b.disabled=addr.disabled=qty.disabled=true;
+          busy(true);
           fail("Checking confirmed funds and fees…");
           try{
-            if(!await chrome.permissions.request({permissions:["unlimitedStorage"]}))throw Error();
-            const endpoint=await connection(coin);
-            if(endpoint==="rpc")return fail("Local RPC is read only. Choose Electrum in Connections to send.");
-            if(!live())return;
-            const snap=await query(coin,endpoint,"coins",{scripts});
-            await rememberUsed(account,coin,snap.rows.map(r=>r.script));
-            const held=r=>"sent-"+coin+"-"+point(r);
-            const flags=await chrome.storage.local.get(snap.rows.flatMap(r=>[held(r),frozen(coin,r)]));
-            snap.rows=snap.rows.filter(r=>!flags[held(r)]&&!flags[frozen(coin,r)]&&
-              (!selected||point(r)===point(selected)&&r.amount===selected.amount&&r.script===selected.script));
-            if(selected&&!snap.rows.length)return fail("Selected input is frozen or unavailable. Choose another UTXO.");
-            const p=planTransfer(coin,pair,snap,to,sum,await changeIndex(key,pair[1]));
-            const proof=await query(coin,endpoint,"previous",{height:p.row.height,txid:p.row.txid});
-            verifyPrevious(p,proof);
-            if(live())await review(p,endpoint);
-          }catch(e){
-            fail(e.message?.startsWith("No single")||e.message?.startsWith("No fresh")?e.message:"Could not verify funds and fees. Check Connections and the selected server.");
-          }finally{b.disabled=addr.disabled=qty.disabled=false}
-        },"primary"));
-        fail(coin==="LTC"?"One non-mining input · Six confirmations required · No swap fee.":
-          "Use one output with six confirmations or a mature mining reward. No swap fee.");
+            const {snap,endpoint}=await funds();
+            const p=planTransfer(coin,pair,snap,to,qty.readOnly?"max":sum,await changeIndex(key,pair[1]));
+            if(p.max&&p.amount!==sum){
+              qty.value=formatAmount(p.amount);
+              return fail("Funds or fees changed. Check the updated maximum before continuing.");
+            }
+            const proofs=await proofsFor(p,endpoint);
+            for(const {row} of p.inputs)verifyPrevious(coin,row,proofs.get(row.txid));
+            if(live())await review(p,endpoint,proofs);
+          }catch(e){explain(e)}
+          finally{busy(false)}
+        },"primary");
+        body.append(reviewButton);
+        fail(spendHint);
         const recent=el("details");
+        recent.hidden=true;
         body.append(recent);
         chrome.storage.local.get(lastTransfer).then(data=>{
           const receipt=data[lastTransfer];
           if(!live()||!receipt||!recent.isConnected)return;
+          recent.hidden=false;
           const status=el("p",receipt.accepted?"Awaiting confirmation.":"A broadcast may have occurred. Check this ID before sending again.");
           recent.append(el("summary","Last transfer"),status,el("code",receipt.txid,"receive-address"));
           watchTransfer(receipt,status);
           if(balance(coin)?.rows?.some(r=>r.txid===receipt.txid))onBalance?.();
         });
       }
-      async function review(p,endpoint){
+      async function review(p,endpoint,proofs){
         const vault=await storage(),useSession=await unlocked(vault);
         if(!live())return;
         const step=el("strong","1 of 2 · Review before signing","approval-step");
         body.replaceChildren(step,el("span","Recipient address · "+coin,"approval-caption"),el("code",p.address,"receive-address"));
         const input=el("details","","approval-data");
-        input.append(el("summary","Spending input"),el("code",point(p.row),"receive-address"));
+        input.append(el("summary",p.inputs.length===1?"Spending 1 input":"Spending "+p.inputs.length+" inputs"));
+        const list=el("div","","transfer-inputs");
+        for(const {row} of p.inputs)list.append(el("small",amount(BigInt(row.amount))),el("code",point(row),"receive-address"));
+        input.append(list);
         body.append(input);
         for(const [label,n] of [["Recipient",p.amount],["Network fee",p.fee],["Total debit",p.amount+p.fee]]){
           const line=el("div",label,"coin-head");line.append(el("b",amount(n)));body.append(line);
         }
         const expires=Date.now()+90000;
-        const reservation="sent-"+coin+"-"+p.row.txid+":"+p.row.vout;
-        const freeze=frozen(coin,p.row);
+        const reservations=p.inputs.map(({row})=>held(row));
+        const keys=[...reservations,...p.inputs.map(({row})=>frozen(coin,row))];
         const blocked=async()=>{
-          const flags=await chrome.storage.local.get([reservation,freeze]);
-          return flags[reservation]||flags[freeze];
+          const flags=await chrome.storage.local.get(keys);
+          return keys.some(k=>flags[k]);
         };
         const edit=button("Edit",()=>form(p.address,formatAmount(p.amount)),"quiet");
         const pass=field("Wallet password","Unlock to sign","password");
@@ -258,9 +304,9 @@ export function coinActions(account,active,balance=()=>null){
             raw=useSession?await sessionRaw(vault,true):await open(vault,pass.value);
             pass.value="";
             if(!live())return;
-            const proof=await query(coin,endpoint,"previous",{height:p.row.height,txid:p.row.txid});
+            // Revalidate the reviewed proofs locally. Broadcast still checks every live output.
             if(await blocked()||!live()||Date.now()>=expires)throw Error();
-            const signed=await signTransfer(raw,p,proof);
+            const signed=await signTransfer(raw,p,proofs);
             if(!live())return;
             pass.parentElement.remove();b.remove();edit.remove();
             const cancel=button("Cancel",close,"quiet");
@@ -272,22 +318,27 @@ export function coinActions(account,active,balance=()=>null){
               submit.disabled=cancel.disabled=back.disabled=confirm.disabled=true;
               await navigator.locks.request(locks,async()=>{
                 let attempted=false;
-                const receipt={txid:signed.txid,input:pair.flat().findIndex(a=>a.script===p.row.script)};
+                const receipt={txid:signed.txid,input:pair.flat().findIndex(a=>a.script===p.inputs[0].row.script)};
                 try{
                   if(!live()||Date.now()>=expires||await connection(coin)!==endpoint||
-                     await changeIndex(key,pair[1])!==p.changeIndex||await blocked())throw Error();
-                  const current=await query(coin,endpoint,"coins",{scripts:[p.row.script]});
-                  if(!current.rows.some(r=>r.txid===p.row.txid&&r.vout===p.row.vout&&r.amount===p.row.amount&&r.height===p.row.height&&r.matures===p.row.matures&&
-                      (r.matures===undefined||current.height>=r.matures))||
-                     !live()||Date.now()>=expires)throw Error();
-                  await chrome.storage.local.set({[reservation]:signed.txid,[lastTransfer]:{...receipt,accepted:false},
+                     (p.change&&await changeIndex(key,pair[1])!==p.changeIndex)||await blocked())throw Error();
+                  const scripts=[...new Set(p.inputs.map(({row})=>row.script))];
+                  const current=await query(coin,endpoint,"coins",{scripts});
+                  const available=new Map(current.rows.map(r=>[point(r),r]));
+                  for(const {row} of p.inputs){
+                    const r=available.get(point(row));
+                    if(!r||r.amount!==row.amount||r.script!==row.script||r.height!==row.height||r.matures!==row.matures||
+                       !(current.height>=row.height+5)||(r.matures!==undefined&&current.height<r.matures))throw Error();
+                  }
+                  if(!live()||Date.now()>=expires||await blocked())throw Error();
+                  await chrome.storage.local.set({...Object.fromEntries(reservations.map(k=>[k,signed.txid])),[lastTransfer]:{...receipt,accepted:false},
                     ...(p.change?{[counter]:p.changeIndex+1}:{})});
                   if(!live())return;
                   attempted=true;
                   const result=await query(coin,endpoint,"broadcast",{raw:signed.raw});
                   if(result.txid!==signed.txid)throw Error();
                   await chrome.storage.local.set({[lastTransfer]:{...receipt,accepted:true}});
-                  if(live())body.replaceChildren(el("strong","Submitted to Electrum"),el("code",signed.txid,"receive-address"));
+                  if(live())body.replaceChildren(el("strong","Transfer submitted"),el("code",signed.txid,"receive-address"));
                   fail("Waiting for network confirmation.");
                 }catch{
                   if(live())body.replaceChildren(el("code",signed.txid,"receive-address"));
@@ -303,7 +354,7 @@ export function coinActions(account,active,balance=()=>null){
             step.textContent="2 of 2 · Confirm broadcast";
             confirmLabel.classList.add("approval-check");
             body.append(confirmLabel,send,cancel);
-            fail("Signed locally. Broadcasting to "+endpoint+" cannot be undone.");
+            fail("Signed locally. Broadcasting this transfer cannot be undone.");
           }catch{
             fail("Could not sign. Check your password and the latest quote.");
           }finally{raw?.fill(0);pass.value="";b.disabled=edit.disabled=false}

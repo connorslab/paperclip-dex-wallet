@@ -85,7 +85,9 @@ export function overview(balances = {}, rates = {}, state = "ready", paused = []
     else {
       if (row.quantity !== "—") add(right, "strong", row.quantity, "quantity");
       const prefix=row.quantity==="—"?"":row.ticker==="XMR"?"Unlocked · ":"Confirmed · ";
-      add(right, "span", balances[row.ticker]===null&&paused.includes(row.ticker)?"Checks paused":prefix+row.value, "asset-name");
+      const retry=paused.find(item=>item.coin===row.ticker);
+      if(retry?.amount!==undefined)add(right,"strong",amount(retry.amount,8),"quantity");
+      add(right,"span",retry?(retry.amount!==undefined?"Last known · Retrying":"Retrying shortly"):prefix+row.value,"asset-name");
       if(row.ticker==="XBT"&&row.quantity!=="—"&&row.quantity!=="0"&&row.source)
         add(right,"small",row.source+" estimate","asset-name");
     }
@@ -119,7 +121,7 @@ export async function readBalances(scripts, servers, monero, accounts, cachedQuo
           const result=await globalThis.paperclip.dispatch({
             type:"wallet",op:"balance",includeRows:true,coin,endpoint:servers[coin],scripts:accounts[coin].flat().map(x=>x.script)
           });
-          if(result?.retryAfter>0)paused.push(coin);
+          if(result?.retryAfter>0)paused.push({coin,until:Date.now()+result.retryAfter*1000});
           balances[coin]=result?.amount?result:null;
         }catch{balances[coin]=null}
       }else balances[coin] = await native({coin, endpoint: servers[coin], scripts: scripts[coin]});
@@ -154,13 +156,34 @@ export function dashboardBalances(account,servers,scanId,mode) {
       return {...prior.snapshot,cached:true,rates:quote?.rates??{},checked:prior.checked,quoted:prior.quoted};
     }
     if(mode==="restore")return;
-    const {balances,paused,rates,xbtSource}=await readBalances(reuse?{}:account.scripts,servers,null,account.keys,quote);
+    const previous=prior?.servers===key?prior.snapshot:null;
+    const waiting=previous?.paused?.filter(item=>item.until>Date.now())??[];
+    const scripts=reuse?{}:{...account.scripts};
+    for(const item of waiting)delete scripts[item.coin];
+    // A public BTC scan reads up to 40 scripts. Reuse successful display reads
+    // across popup openings. A manual refresh still asks for a fresh snapshot.
+    const keepBtc=mode!=="manual"&&previous?.balances.BTC&&fresh(prior.btcChecked,120000);
+    if(keepBtc)delete scripts.BTC;
+    const {balances,paused,rates,xbtSource}=await readBalances(scripts,servers,null,account.keys,quote);
+    if(keepBtc)balances.BTC=previous.balances.BTC;
+    for(const item of paused){
+      const last=previous?.paused?.find(old=>old.coin===item.coin);
+      const at=last?.at??(item.coin==="BTC"?prior?.btcChecked:prior?.checked);
+      if(fresh(at,300000)){
+        item.amount=previous?.balances[item.coin]?.amount??last?.amount;
+        item.at=at;
+      }
+    }
+    for(const item of waiting){
+      balances[item.coin]=null;
+      paused.push(fresh(item.at,300000)?item:{coin:item.coin,until:item.until});
+    }
     const snapshot=reuse?prior.snapshot:{balances,paused};
     const checked=reuse?prior.checked:Date.now();
     const quoted=quote?prior.quoted:Date.now();
     const xbt=snapshot.balances.XBT;
     if(reuse&&xbt)xbt.source=xbtSource;
-    const entry={id:scanId,servers:key,checked,quoted,snapshot,
+    const entry={id:scanId,servers:key,checked,quoted,snapshot,btcChecked:reuse||keepBtc?prior.btcChecked:checked,
       quote:{rates,xbtSource}};
     await navigator.locks.request("paperclip-wallet-view",async()=>{
       const {walletView,viewUntil}=await session.get(["walletView","viewUntil"]);

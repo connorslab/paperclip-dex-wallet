@@ -70,7 +70,7 @@ export async function request(message,onProgress=()=>{},onReview,signal){
           if(reviewing||message.type!=="monero"||message.op!=="prepare"||!onReview)return fail();
           reviewing=true;
           const {txid,amount,to,fee,expires}=data.draft;
-          if(to!==message.to||amount!==message.amount||!/^[0-9a-f]{64}$/.test(txid)||
+          if(to!==message.to||(message.amount==="max"?!/^[1-9]\d{0,19}$/.test(amount):amount!==message.amount)||!/^[0-9a-f]{64}$/.test(txid)||
              !/^[1-9]\d*$/.test(fee)||!Number.isSafeInteger(expires)||Date.now()>=expires)return fail();
           const approved=await onReview(Object.freeze({...data.draft}));
           if(done||approved!==txid||Date.now()>=expires)return fail();

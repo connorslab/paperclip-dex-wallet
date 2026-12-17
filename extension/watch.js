@@ -7502,7 +7502,7 @@ zoo`.split("\n"));
   }
   function fundingInputs(tx) {
     const { inputs, outputs } = tx;
-    if (tx.version !== 2 || tx.locktime !== 0 || !Array.isArray(inputs) || !inputs.length || inputs.length > 32 || !outputs.length || outputs.length > 3 || new Set(inputs.map((i) => String(outpointOf(i)))).size !== inputs.length || inputs.some((i) => !(i.txid instanceof Uint8Array) || i.txid.length !== 32 || !i.txid.some(Boolean) || !Number.isSafeInteger(i.vout) || i.vout < 0 || i.vout >= 4294967295 || !(i.script instanceof Uint8Array) || i.script.length !== 22 || i.script[0] !== 0 || i.script[1] !== 20 || typeof i.prevAmount !== "bigint" || i.prevAmount <= 0n || i.prevAmount > 2100000000000000n) || inputs.reduce((sum2, i) => sum2 + i.prevAmount, 0n) <= outputs.reduce((sum2, o) => sum2 + o.amount, 0n))
+    if (tx.version !== 2 || tx.locktime !== 0 || !Array.isArray(inputs) || !inputs.length || inputs.length > (tx.walletTransfer ? 512 : 32) || !outputs.length || outputs.length > 3 || new Set(inputs.map((i) => String(outpointOf(i)))).size !== inputs.length || inputs.some((i) => !(i.txid instanceof Uint8Array) || i.txid.length !== 32 || !i.txid.some(Boolean) || !Number.isSafeInteger(i.vout) || i.vout < 0 || i.vout >= 4294967295 || !(i.script instanceof Uint8Array) || i.script.length !== 22 || i.script[0] !== 0 || i.script[1] !== 20 || typeof i.prevAmount !== "bigint" || i.prevAmount <= 0n || i.prevAmount > 2100000000000000n) || inputs.reduce((sum2, i) => sum2 + i.prevAmount, 0n) <= outputs.reduce((sum2, o) => sum2 + o.amount, 0n))
       throw Error("Invalid wallet funding inputs");
     return inputs;
   }
@@ -7513,7 +7513,7 @@ zoo`.split("\n"));
     return cat(
       le(tx.version),
       witnesses ? bytes(0, 1) : bytes(),
-      bytes(inputs.length),
+      inputs.length < 253 ? bytes(inputs.length) : cat(bytes(253), le(inputs.length, 2)),
       ...inputs.map((i) => cat(outpointOf(i), bytes(0), le(i.sequence))),
       bytes(tx.outputs.length),
       outputsBytes(tx.outputs),
@@ -32557,9 +32557,9 @@ zoo`.split("\n"));
     try {
       const s = structuredClone(session8), plan2 = structuredClone(review3);
       const recheck = async () => {
-        const fresh5 = await prepare2(raw, s, plan2, io2, plan2.expires);
-        check18(JSON.stringify(fresh5.plan) === JSON.stringify(plan2));
-        return fresh5.tx;
+        const fresh6 = await prepare2(raw, s, plan2, io2, plan2.expires);
+        check18(JSON.stringify(fresh6.plan) === JSON.stringify(plan2));
+        return fresh6.tx;
       };
       const candidate = await recheck();
       check18(s.settlementAccount ? typeof io2.sign === "function" : io2.sign === void 0);
@@ -33223,9 +33223,9 @@ zoo`.split("\n"));
       const { offer, action } = input.plan;
       const s = await operatorSession(raw, offer);
       const before = snapshot3(evidence3, action, s.approved.get);
-      const fresh5 = await review(raw, s, action, before, input.fees, current7);
-      check21(JSON.stringify(input) === JSON.stringify(fresh5), "review mismatch");
-      const { plan: plan2, digest: id5 } = fresh5;
+      const fresh6 = await review(raw, s, action, before, input.fees, current7);
+      check21(JSON.stringify(input) === JSON.stringify(fresh6), "review mismatch");
+      const { plan: plan2, digest: id5 } = fresh6;
       for (const other of await operatorOffers(raw)) {
         const row2 = other === offer ? s : await operatorSession(raw, other);
         if (row2.arc?.chain !== plan2.chain || row2.arc.owner !== plan2.owner) continue;
@@ -33239,7 +33239,7 @@ zoo`.split("\n"));
       };
       valid();
       const at = clock2();
-      s.ownerPending = { review: fresh5, before, stage: s.stage, at };
+      s.ownerPending = { review: fresh6, before, stage: s.stage, at };
       if (signedHash !== void 0) s.ownerPending.hash = signedHash;
       s.stage = "owner submission uncertain";
       s.receipt = "Submission uncertain";
@@ -33528,8 +33528,8 @@ zoo`.split("\n"));
     const { plan: plan2, fees: fees2 } = input;
     if (plan2.chain === 5042) check22(before.payout === arcPayout(plan2.swap), "wrong Arc payout");
     if (!attempt) {
-      const fresh5 = await reviewOwner(raw, plan2.offer, plan2.action, before, fees2, current7);
-      check22(JSON.stringify(fresh5) === JSON.stringify(input), "review mismatch");
+      const fresh6 = await reviewOwner(raw, plan2.offer, plan2.action, before, fees2, current7);
+      check22(JSON.stringify(fresh6) === JSON.stringify(input), "review mismatch");
     }
   }
   async function beginFinalizedOwner(raw, review3, readers, current7, approval, proof = {}, signedHash) {
@@ -34199,8 +34199,8 @@ zoo`.split("\n"));
       const refresh = async () => {
         const entry = releases.get(s.offer);
         check24(entry && entry.digest === review3.digest && Date.now() < entry.expires && p.xbt === entry.proof.xbt[s.approved.get].txid && (p.xbtVout ?? 0) === entry.proof.xbt[s.approved.get].index);
-        const fresh5 = await output2(s, io2, { txid: p.xbt, index: p.xbtVout ?? 0 });
-        check24(fresh5[s.approved.get].raw === entry.proof.xbt[s.approved.get].raw && Date.now() < entry.expires);
+        const fresh6 = await output2(s, io2, { txid: p.xbt, index: p.xbtVout ?? 0 });
+        check24(fresh6[s.approved.get].raw === entry.proof.xbt[s.approved.get].raw && Date.now() < entry.expires);
         return entry.proof;
       };
       if (p.action === "release") proof = await refresh();
@@ -35930,8 +35930,8 @@ zoo`.split("\n"));
         check28(context2.stage === kind + " signed" && s.pendingTx.txid === txid && same7(plan2, await selectedPlan(s)));
         if (retry) await checkDropped(s, plan2);
       }
-      const fresh5 = await makePlan(raw, context2, account7, kind, input, s.refundHash);
-      check28(valid() && same7(fresh5, plan2) && await endpoint2(coin) === server);
+      const fresh6 = await makePlan(raw, context2, account7, kind, input, s.refundHash);
+      check28(valid() && same7(fresh6, plan2) && await endpoint2(coin) === server);
       const t2 = await terms6(s);
       if (!txid) {
         check28(!s.pendingTx || kind === "recovery" && s.stage === "recoverable");
@@ -37917,8 +37917,8 @@ zoo`.split("\n"));
       await verifyOperatorBackup(raw, file, s);
       await guard();
       if (kind === "claim") await ready(s);
-      const fresh5 = await plan2(kind);
-      check34(same11({ ...p, revision: s.revision }, fresh5), "changed chain after backup");
+      const fresh6 = await plan2(kind);
+      check34(same11({ ...p, revision: s.revision }, fresh6), "changed chain after backup");
       if (funding4) {
         await guard();
         const reservations = xmrFundingInputs(q.input).map((i) => [sent(coin, i), signed2.txid]);
@@ -39957,7 +39957,132 @@ zoo`.split("\n"));
     });
   }
 
+  // portfolio.mjs
+  var assets = [
+    ["XBT", "Bitcoin Blake2b", 8],
+    ["BTC", "Bitcoin", 8],
+    ["XMR", "Monero", 12],
+    ["LTC", "Litecoin", 8]
+  ];
+  var dollars = new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 2
+  });
+  async function readBalances(scripts, servers, monero, accounts2, cachedQuote) {
+    const native6 = async (request) => {
+      try {
+        const result = await globalThis.paperclip.dispatch(request);
+        return result?.ok ? result : null;
+      } catch {
+        return null;
+      }
+    };
+    const balances = {}, paused = [];
+    const pricing = cachedQuote ?? (accounts2 ? native6({ type: "prices" }).then((result) => result ?? native6({ prices: true })) : native6({ prices: true }));
+    await Promise.all(assets.map(async ([coin]) => {
+      if (scripts[coin]) {
+        if (accounts2) {
+          try {
+            const result = await globalThis.paperclip.dispatch({
+              type: "wallet",
+              op: "balance",
+              includeRows: true,
+              coin,
+              endpoint: servers[coin],
+              scripts: accounts2[coin].flat().map((x) => x.script)
+            });
+            if (result?.retryAfter > 0) paused.push({ coin, until: Date.now() + result.retryAfter * 1e3 });
+            balances[coin] = result?.amount ? result : null;
+          } catch {
+            balances[coin] = null;
+          }
+        } else balances[coin] = await native6({ coin, endpoint: servers[coin], scripts: scripts[coin] });
+      } else if (coin === "XMR") {
+        if (accounts2) {
+          if (monero) balances[coin] = monero;
+        } else balances[coin] = monero ? await native6({ coin }) : { unlinked: true };
+      }
+    }));
+    const quote2 = await pricing;
+    if (balances.XBT && quote2?.xbtSource) balances.XBT.source = quote2.xbtSource;
+    return { balances, rates: quote2?.rates ?? {}, paused, xbtSource: quote2?.xbtSource };
+  }
+  var balanceInterval = 3e4;
+  var priceInterval = 6e4;
+  var fresh5 = (time3, ttl) => Number.isSafeInteger(time3) && time3 <= Date.now() && Date.now() - time3 < ttl;
+  function dashboardBalances(account7, servers, scanId, mode) {
+    return navigator.locks.request("paperclip-portfolio", async () => {
+      const session8 = chrome.storage.session;
+      const { walletPortfolio: cache, walletView, viewUntil } = await session8.get(["walletPortfolio", "walletView", "viewUntil"]);
+      if (!scanId || walletView?.scanId !== scanId || !(viewUntil > Date.now())) return;
+      const key2 = JSON.stringify(servers);
+      const prior = cache?.id === scanId ? cache : null;
+      const reuse = mode !== "manual" && prior?.snapshot && prior.servers === key2 && fresh5(prior.checked, balanceInterval);
+      const quote2 = fresh5(prior?.quoted, priceInterval) && (mode !== "manual" || Object.keys(prior.quote.rates).length) ? prior.quote : null;
+      if (reuse && (quote2 || mode === "restore")) {
+        return { ...prior.snapshot, cached: true, rates: quote2?.rates ?? {}, checked: prior.checked, quoted: prior.quoted };
+      }
+      if (mode === "restore") return;
+      const previous2 = prior?.servers === key2 ? prior.snapshot : null;
+      const waiting = previous2?.paused?.filter((item) => item.until > Date.now()) ?? [];
+      const scripts = reuse ? {} : { ...account7.scripts };
+      for (const item of waiting) delete scripts[item.coin];
+      const keepBtc = mode !== "manual" && previous2?.balances.BTC && fresh5(prior.btcChecked, 12e4);
+      if (keepBtc) delete scripts.BTC;
+      const { balances, paused, rates, xbtSource } = await readBalances(scripts, servers, null, account7.keys, quote2);
+      if (keepBtc) balances.BTC = previous2.balances.BTC;
+      for (const item of paused) {
+        const last = previous2?.paused?.find((old) => old.coin === item.coin);
+        const at = last?.at ?? (item.coin === "BTC" ? prior?.btcChecked : prior?.checked);
+        if (fresh5(at, 3e5)) {
+          item.amount = previous2?.balances[item.coin]?.amount ?? last?.amount;
+          item.at = at;
+        }
+      }
+      for (const item of waiting) {
+        balances[item.coin] = null;
+        paused.push(fresh5(item.at, 3e5) ? item : { coin: item.coin, until: item.until });
+      }
+      const snapshot6 = reuse ? prior.snapshot : { balances, paused };
+      const checked = reuse ? prior.checked : Date.now();
+      const quoted = quote2 ? prior.quoted : Date.now();
+      const xbt = snapshot6.balances.XBT;
+      if (reuse && xbt) xbt.source = xbtSource;
+      const entry = {
+        id: scanId,
+        servers: key2,
+        checked,
+        quoted,
+        snapshot: snapshot6,
+        btcChecked: reuse || keepBtc ? prior.btcChecked : checked,
+        quote: { rates, xbtSource }
+      };
+      await navigator.locks.request("paperclip-wallet-view", async () => {
+        const { walletView: walletView2, viewUntil: viewUntil2 } = await session8.get(["walletView", "viewUntil"]);
+        if (walletView2?.scanId !== scanId || !(viewUntil2 > Date.now())) return;
+        if (JSON.stringify(snapshot6).length > 25e4) delete entry.snapshot;
+        await session8.set({ walletPortfolio: entry });
+      }).catch(() => {
+      });
+      return { ...snapshot6, cached: !!reuse, rates, checked, quoted };
+    });
+  }
+
   // operator-watch.mjs
+  chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+    if (msg?.type !== "wallet-balances" || sender.id !== chrome.runtime.id || !["wallet.html", "popup.html"].some((page) => sender.url?.split("#")[0] === chrome.runtime.getURL(page)) || !msg.scanId || !["restore", "auto", "manual"].includes(msg.mode)) return;
+    async function read2() {
+      const { walletView, viewUntil } = await chrome.storage.session.get(["walletView", "viewUntil"]);
+      if (walletView?.scanId !== msg.scanId || !(viewUntil > Date.now())) return;
+      const { servers } = await chrome.storage.local.get("servers");
+      const result = await dashboardBalances(walletView.account, { ...defaults, ...servers }, msg.scanId, msg.mode);
+      const state = await chrome.storage.session.get(["walletView", "viewUntil"]);
+      if (state.walletView?.scanId === msg.scanId && state.viewUntil > Date.now()) return result;
+    }
+    read2().then((result) => reply(result ?? null), () => reply(null));
+    return true;
+  });
   var alarm = "paperclip-swap-watch";
   var local5 = chrome.storage.local;
   var session7 = chrome.storage.session;

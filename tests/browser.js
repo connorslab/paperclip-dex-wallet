@@ -55,6 +55,59 @@ async () => {
     await vault.storage(await vault.seal(raw,pass));
     const reopened = await vault.open(await vault.storage(),pass);
     check(raw.every((v,i) => v === reopened[i]));
+    const {addresses}=await import("./receive.mjs");
+    const {hex,unhex,transaction}=await import("./transaction.mjs");
+    const {fundingBytes}=await import("./swap-sign.mjs");
+    const {sha256}=await import("./crypto-lib.js");
+    const {validate}=await import("./browser-net/broadcast.mjs");
+    const {planTransfer,signTransfer}=await import("./transfer.mjs");
+    const scripts=await addresses(raw);
+    const rejects=async fn=>{
+      let failed=false;
+      try{await fn()}catch{failed=true}
+      check(failed);
+    };
+    for(const coin of ["BTC","LTC","XBT"]){
+      stage=coin+" wallet transfers";
+      const keys=scripts[coin],recipient=keys[0][4].address;
+      const proofs=new Map();
+      const rows=[keys[0][1],keys[1][0]].map(({script},i)=>{
+        const previous=fundingBytes({version:2,locktime:0,
+          inputs:[{txid:new Uint8Array(32).fill(22+i),vout:0,sequence:0xfffffffd,
+            prevAmount:50000n,script:unhex(script)}],
+          outputs:[{script:unhex(script),amount:40000n}]});
+        const txid=transaction(previous).id;
+        const root=hex(sha256(sha256(new Uint8Array([...new Uint8Array(32),...unhex(txid).reverse()]))).reverse());
+        proofs.set(txid,{height:100,raw:hex(previous),pos:1,branch:["00".repeat(32)],root});
+        return {txid,vout:0,height:95,script,amount:"40000"};
+      });
+      const snap={height:100,rate:1000,rows:[...rows,{...rows[0],vout:1,height:96},
+        {...rows[0],vout:2,matures:101},{...rows[1],height:0,vout:4}]};
+      const plan=n=>planTransfer(coin,keys,snap,recipient,n,1);
+      for(const n of [25000n,60000n,"max"]){
+        const p=plan(n),signed=await signTransfer(raw,p,proofs);
+        const tx=transaction(unhex(signed.raw));
+        check(await validate({coin,op:"broadcast",raw:signed.raw})===signed.txid);
+        check(tx.inputs.length===(n===25000n?1:2));
+        check(tx.outputs.length===(n==="max"?1:2));
+        check(tx.outputs[0].amount===(n==="max"?80000n-178n:n));
+        check(tx.outputs.reduce((t,o)=>t+o.amount,p.fee)===40000n*BigInt(tx.inputs.length));
+        await rejects(()=>validate({coin,op:"swap-broadcast",txid:signed.txid,raw:signed.raw}));
+      }
+      await rejects(()=>plan(80000n));
+      await rejects(()=>signTransfer(raw,plan("max"),new Map([[rows[0].txid,proofs.get(rows[0].txid)]])));
+      await rejects(()=>planTransfer(coin,keys,{...snap,rows:[rows[0],rows[0]]},recipient,"max",0));
+    }
+    stage="compact input count";
+    const walletScript=scripts.BTC[0][0].script;
+    const many=Array.from({length:253},(_,vout)=>({vout,script:walletScript,txid:"11".repeat(32),amount:"5000",height:95}));
+    const sweep=planTransfer("BTC",scripts.BTC,{height:100,rate:1000,rows:many},scripts.BTC[0][1].address,"max",0);
+    check(sweep.inputs.length===253&&sweep.fee===17248n);
+    const batch={walletTransfer:true,version:2,locktime:0,inputs:many.map(r=>({
+      vout:r.vout,script:unhex(r.script),txid:unhex(r.txid),prevAmount:BigInt(r.amount),sequence:0xfffffffd
+    })),outputs:[{script:unhex(sweep.script),amount:sweep.amount}]};
+    check(transaction(fundingBytes(batch)).inputs.length===253);
+    await rejects(()=>fundingBytes({...batch,walletTransfer:false}));
     stage = "managed Monero derivation";
     const {withMonero} = await import("./monero-keys.mjs");
     const {managed} = await import("./browser-xmr/client.mjs");
@@ -66,6 +119,24 @@ async () => {
       stage = "Monero local signing wallet";
       const w = await create(keys);
       check(!await w.isViewOnly() && await w.getPrimaryAddress() === k.primary);
+      stage = "Monero sweep review";
+      const {transfer}=await import("./browser-xmr/wallet.mjs");
+      const to=k.primary,txid="17".repeat(32),draft={to,amount:"max",account:k.account};
+      const out={getDestinations:()=>[{getAddress:()=>to,getAmount:()=>9900n}],getAmount:()=>9900n,getAccountIndex:()=>0};
+      const tx={getHash:()=>txid,getFee:()=>100n,getIsRelayed:()=>false,getRelay:()=>false,getOutgoingTransfer:()=>out};
+      let relays=0;
+      const mock={getUnlockedBalance:async()=>10000n,sweepUnlocked:async options=>{
+        check(options.address===to&&options.relay===false&&options.accountIndex===0);
+        return [tx];
+      },relayTx:async t=>{check(t===tx);relays++;return txid}};
+      const consent=async quote=>{
+        check(quote.fee==="100"&&quote.amount==="9900"&&quote.to===to);
+        return {type:"monero",op:"relay",account:k.account,txid};
+      };
+      await rejects(()=>transfer(mock,monero,draft,async()=>null));
+      await rejects(()=>transfer({...mock,sweepUnlocked:()=>[tx,tx]},monero,draft,consent));
+      check(relays===0);
+      check((await transfer(mock,monero,draft,consent)).txid===txid&&relays===1);
       stage = "Monero subaddresses";
       for (let i=1; i<=100; ++i)
         check((await w.createSubaddress(0)).getAddress() === k.subaddress(i));

@@ -1,4 +1,4 @@
-// Public wire headers 979766..980501 from https://blockstream.info/api (seed-build.mjs)
+// Bitcoin wire headers 979766..980501. Verified against the pinned chain at runtime.
 export default [
   "0060fb223ec8f2cf07e5c536b0011deafad8a12ca128762d1b4d010000000000000000003c4b36c569deba1fa5ef99d8c0b50482821dc52d09d36e347ed61d9b4ca2a55921e71c6ba3f00117233edc70",
   "000086226138bd3f145e3cf95680df7c9501c683ccc00347ef8000000000000000000000384abe5c70ca8d86fd60835131bfd789808f6c93f8afde374bf07a7ac88470af31ee1c6ba3f00117dbc9e55f",

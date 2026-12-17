@@ -237,7 +237,6 @@ function perKvb(rate){
   return Math.ceil(rate*1000);
 }
 async function policy(coin){
-  // Blockstream has fee-estimates, but no v1/fees/recommended endpoint.
   const [estimates,fees]=await Promise.all([
     lookup(coin,'fee-estimates'),
     read((coin==='BTC'?btcPeer:origins.XBT+'/')+'v1/fees/recommended').then(JSON.parse)

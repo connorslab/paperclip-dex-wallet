@@ -198,7 +198,7 @@ export async function manageCoin({coin,account,row,body,note,button,el,live,go,l
       }
       content.append(field,items,pager,empty);render();
       if(pair&&!outputs)content.append(button("Check address history",()=>show(kind,true),"quiet"));
-      note.textContent=outputs?((data.readonly?"Local RPC is read only. ":coin==="LTC"?"Send uses one non-mining output with six confirmations. ":"Send uses one confirmed output or mature reward. ")+
+      note.textContent=outputs?((data.readonly?"Local RPC is read only. ":coin==="LTC"?"Sends can combine non-mining outputs with 6 confirmations. ":"Sends can combine outputs with 6 confirmations, including mature rewards. ")+
         (data.pending===null?"Mempool unavailable. ":"")+"Freezes and labels apply only in this browser."):
         (pair?(data.readonly?"Node RPC shows current outputs only. ":"History uses your selected server and can link addresses. "):"Sync XMR to refresh used addresses. ")+"Labels stay in this browser.";
     }catch{if(valid()){
