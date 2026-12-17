@@ -1,0 +1,119 @@
+"""Exercise the packaged extensions, without a real wallet or a network backend."""
+import json
+import os
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[1]
+test = (root / "tests/browser.js").read_text(encoding="utf-8")
+target = sys.argv[1]
+assert target in ("chromium", "firefox")
+package = root / "dist" / f"paperclip-dex-wallet-{target}.zip"
+screens = ("settings", "popup", "wallet")
+check = """typeof globalThis.paperclip?.dispatch === "function" &&
+ !/[�□ÃÂ]/.test(document.body.innerText) &&
+ [...document.images].every(i=>!i.complete||i.naturalWidth)"""
+
+def chromium():
+    from playwright.sync_api import sync_playwright
+
+    with tempfile.TemporaryDirectory() as profile, sync_playwright() as p:
+        extension = Path(profile) / "extension"
+        with zipfile.ZipFile(package) as archive:
+            archive.extractall(extension)
+        options = {"channel": "chromium"}
+        if os.environ.get("CHROMIUM_BIN"):
+            options = {"executable_path": os.environ["CHROMIUM_BIN"]}
+        with p.chromium.launch_persistent_context(
+            str(Path(profile) / "profile"), headless=True, **options,
+            args=[f"--load-extension={extension}", f"--disable-extensions-except={extension}",
+                  "--disable-background-networking", "--host-resolver-rules=MAP * ~NOTFOUND"]
+        ) as browser:
+            worker = next(iter(browser.service_workers), None) or browser.wait_for_event("serviceworker")
+            base = worker.url.removesuffix("worker.js")
+            page = browser.new_page()
+            for name in screens:
+                page.goto(base + name + ".html")
+                page.wait_for_function(check)
+            page.wait_for_selector("text=Create wallet")
+            return page.evaluate(test)
+
+def firefox():
+    from selenium import webdriver
+    from selenium.webdriver.support.ui import WebDriverWait
+
+    options = webdriver.FirefoxOptions()
+    options.add_argument("-headless")
+    if os.environ.get("FIREFOX_BIN"):
+        options.binary_location = os.environ["FIREFOX_BIN"]
+    aid = "wallet@dex.paperclip-xbt.xyz"
+    options.set_preference("network.proxy.type", 1)
+    options.set_preference("network.proxy.https", "127.0.0.1")
+    options.set_preference("network.proxy.https_port", 1)
+    options.set_preference("datareporting.healthreport.uploadEnabled", False)
+    os.environ["SE_AVOID_STATS"] = "true"
+    # Firefox disallows direct WebDriver navigation to extension URLs.
+    # First check that the unmodified ZIP installs. For the isolated test copy,
+    # add a launcher that opens the real extension pages inside Firefox.
+    with tempfile.TemporaryDirectory() as tmp, webdriver.Firefox(options=options) as browser:
+        print("Firefox",browser.capabilities["browserVersion"],flush=True)
+        browser.set_page_load_timeout(25)
+        browser.set_script_timeout(120)
+        assert browser.install_addon(str(package), temporary=True) == aid
+        browser.uninstall_addon(aid)
+        fixture = Path(tmp) / "fixture.zip"
+        with zipfile.ZipFile(package) as source, zipfile.ZipFile(fixture, "w") as z:
+            for name in source.namelist():
+                data=source.read(name)
+                if name=="manifest.json":
+                    m=json.loads(data)
+                    m["background"]["scripts"].append("launch.js")
+                    data=json.dumps(m)
+                if name in (p+".html" for p in screens):
+                    data=data.replace(b"</body>",b'<script src="fixture.js"></script></body>')
+                z.writestr(name,data)
+            z.writestr("fixture.js", """
+              window.addEventListener("load",async () => {
+                const wallet=location.pathname==="/wallet.html";
+                for(let i=0; i<200; i++){
+                  if(("""+check+""") && (!wallet||document.body.innerText.includes("Create wallet"))){
+                    const status=wallet ? await ("""+test+""")() : "passed";
+                    location.hash=encodeURIComponent(status);
+                    return;
+                  }
+                  await new Promise(done=>setTimeout(done,100));
+                }
+                location.hash="screen-failed";
+              });
+            """)
+            # Dynamically launch one tab for each entry point, once in this
+            # temporary profile. The shipping manifest never opens test tabs.
+            z.writestr("launch.js", """
+              browser.runtime.onInstalled.addListener(async () => {
+                for(const page of ["settings","popup","wallet"])
+                  await browser.tabs.create({url:browser.runtime.getURL(page+".html")});
+              });
+            """)
+        wait = WebDriverWait(browser, 25)
+        assert browser.install_addon(str(fixture), temporary=True)==aid
+        wait.until(lambda d:len(d.window_handles)>=4)
+        from urllib.parse import unquote
+        pages = {}
+        for handle in browser.window_handles:
+            browser.switch_to.window(handle)
+            url = browser.current_url
+            if url.startswith("moz-extension:"):
+                pages[url.split("#")[0].rsplit("/", 1)[1]] = handle
+        for name in screens:
+            browser.switch_to.window(pages[name+".html"])
+            url = WebDriverWait(browser, 120).until(lambda d: d.current_url if "#" in d.current_url else False)
+            status = unquote(url.split("#",1)[1])
+            if status != "passed":
+                return name + " " + status
+        return "passed"
+
+result = chromium() if target == "chromium" else firefox()
+print(target, sys.platform, result)
+assert result == "passed"
