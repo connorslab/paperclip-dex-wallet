@@ -31,7 +31,27 @@ Send max deducts the network fee before displaying the recipient amount for appr
 
 The BTC and XBT wallet defaults use public Electrum over Paperclip’s secure WebSocket bridge. Each scan uses a single connection with multiple requests in flight. The bridge connects over verified TLS to the fixed upstream for that chain. Paperclip can see your IP and script hashes in transit. This route has request logging disabled. The upstream sees the bridge IP and the queries.
 
-To use your own server, choose **Connections → Custom Electrum**, enter a secure WebSocket URL, test it and save. The extension connects directly. A failed private scan stays on that server. The wallet never retries a broadcast on another server. [Private server setup](server/README.md) covers TCP-only servers.
+### Connect your own Electrum server
+
+For **BTC, XBT or LTC**, the wallet needs a synced Electrum server for that coin and a **secure WebSocket (WSS)** connection. This works the same way in Chromium-based browsers and Firefox. Your browser must trust the certificate for the hostname you enter.
+
+| What your server offers | What to do |
+| --- | --- |
+| WSS enabled on Fulcrum or ElectrumX | Connect directly using the configured WSS port, for example `wss://node.example:50004`. |
+| Only a standard TCP or SSL/TLS port, common with electrs | Run the [private adapter](server/README.md#tcp-only-nodes) on your node behind a secure proxy. Use its URL, for example `wss://node.example/electrum/btc`. |
+| Only a node RPC port | Set up an Electrum server for that chain first. The adapter needs an Electrum server to connect to. |
+
+1. Open **Connections** in the extension. Find your coin and select **Custom Electrum**.
+2. Enter your server’s WSS URL. Replace the example hostname and port or path with your own. The adapter paths end in `/btc`, `/xbt` or `/ltc`. Keep passwords and API keys out of the URL.
+3. Choose **Test**. Check that the block height matches your synced node, then choose **Save connections**.
+
+**For XBT**, use a Bitcoin Blake2b server that provides extended block headers. A regular BTC server cannot serve XBT. See the [server compatibility table](server/README.md#compatibility) for specific builds and test coverage.
+
+**If Test fails**, check that the port actually serves WSS. Adding `wss://` to a regular Electrum address won’t convert it. The shorthand `host:port:s` also expects WSS at the root path. For a private node, connect to your home network or VPN first.
+
+Custom wallet queries go directly to your endpoint. If it fails, the wallet won’t switch to a public server for the scan or retry a broadcast elsewhere. Swap checks still use independent public sources.
+
+### Network services
 
 | Activity | Network services |
 | --- | --- |

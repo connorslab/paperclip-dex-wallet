@@ -28,7 +28,7 @@ For Fulcrum, enable its own **wss** listener and configure a browser-trusted cer
 
 ## TCP-only nodes
 
-Run the optional adapter **on your own node**. The extension works without software on your desktop. This example assumes a local, plaintext Bitcoin Electrum listener on loopback port 50001. Substitute the actual local TCP port. For XBT, set `ELECTRUM_XBT` to its own listener, which must support protocol 1.8 and extended headers. For Litecoin, use `ELECTRUM_LTC`. Leave unused variables unset.
+Run the optional adapter **on your own node**. The extension works without software on your desktop. This example assumes a local, plaintext Bitcoin Electrum listener on loopback port 50001. Substitute the actual local TCP port. For XBT, set `ELECTRUM_XBT` to a Bitcoin Blake2b listener that serves extended headers. Private XBT connections negotiate protocol 1.4 through 1.8. See the [compatibility table](#compatibility) for supported header formats. For Litecoin, use `ELECTRUM_LTC`. Leave unused variables unset.
 
 ```sh
 python3.13 -m venv .venv
