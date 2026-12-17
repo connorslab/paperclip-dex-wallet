@@ -1,0 +1,1059 @@
+import {
+  generate,
+  words,
+  recover,
+  knownWord,
+  watch,
+  seal,
+  open,
+  storage,
+  accountPaths,remember,sessionRaw,sessionFields,sessionDeadline,lockWallet,
+} from "./vault.mjs";
+
+import { overview, amount as formatXmr, readBalances, dashboardBalances, balanceInterval, priceInterval } from "./portfolio.mjs";
+import { addresses, receiveProof, receiveScript } from "./receive.mjs";
+import { coinActions } from "./wallet-actions.mjs";
+import { rememberUsed } from "./coin-manager.mjs";
+import {publicMonero,maxSubaddress} from "./monero-keys.mjs";
+import {selection,moneroBalance,scanTicket} from "./monero.mjs";
+
+const main = document.querySelector("main"),
+  status = document.querySelector("#status");
+const operator = ["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37"].includes(chrome.runtime.getManifest().version);
+const entropyNote =
+  "Your browser’s cryptographic random generator creates 256 bits on this device. The 24 words encode those bits and an 8-bit checksum. BIP39 and BIP32 derive the wallet keys. Your password only encrypts the local copy.";
+let entropy,
+  record,
+  timer, balanceWatch,
+  session = 0,
+  stage = "init";
+import {el,button,input} from "./controls.mjs";
+function show(name, title, ...content) {
+  stage = name;
+  main.dataset.screen = name;
+  main.replaceChildren(el("h1", title), ...content);
+  status.textContent = "";
+  timeout();
+}
+function actions(...buttons) {
+  const bar = el("div", "", "actions");
+  bar.append(...buttons);
+  main.append(bar);
+}
+function clearSecrets() {
+  session++;
+  balanceWatch?.abort();
+  if(operator)scan=null;
+  document.querySelector("#lock-now")?.remove();
+  entropy?.fill(0);
+  entropy = undefined;
+  for (const node of main.querySelectorAll("input")) node.value = "";
+  main.replaceChildren();
+  clearTimeout(timer);
+}
+// One wallet session covers both the dashboard and explicit swap actions.
+const idleMs = 20 * 60 * 1000;
+let expires = 0;
+const vaultId = () => Array.from(record.salt).join(".");
+const exclusive = fn => navigator.locks.request("paperclip-wallet-view", fn);
+async function readView() {
+  const state = await chrome.storage.session.get(sessionFields);
+  const {walletView} = state;
+  const viewUntil = await sessionDeadline(state);
+  if (walletView?.id !== vaultId() || !Number.isSafeInteger(viewUntil) ||
+      viewUntil <= Date.now() || viewUntil > Date.now()+idleMs) {
+    if (walletView) await chrome.storage.session.remove(sessionFields);
+    return;
+  }
+  expires = viewUntil;
+  return walletView;
+}
+async function lockNow() {
+  clearSecrets();
+  stage = "init";
+  await lockWallet();
+  await home();
+}
+function recheck(extend = false) {
+  const current = session;
+  return exclusive(async () => {
+    if (current !== session || stage !== "unlocked") return;
+    const view = await readView();
+    if (current !== session) return;
+    if (!view) return home();
+    if (extend && !document.hidden) {
+      const {walletView}=await chrome.storage.session.get("walletView");
+      if(walletView?.ticket && Date.now()-walletView.ticket.created>=60000){
+        const {scan}=await chrome.runtime.sendNativeMessage("xyz.paperclip.dex_wallet",{
+          type:"monero",op:"renew-scan",account:view.account.monero.account,scan:walletView.ticket.scan
+        }).catch(()=>({}));
+        if(current!==session || Date.now()>=expires)return home();
+        if(scan)await chrome.storage.session.set({walletView:{...walletView,ticket:{scan,created:Date.now()}}});
+      }
+      expires = Date.now()+idleMs;
+      await chrome.storage.session.set({viewUntil:expires});
+    }
+    if (current === session) timeout();
+  }).catch(() => home());
+}
+function showReminder(indicator){
+  const alert=document.querySelector("#swap-attention");
+  if(!alert)return;
+  const {active=0,attention=false}=indicator||{};
+  alert.hidden=!active&&!attention;
+  if(alert.hidden)return;
+  const label=active+" active swap"+(active===1?"":"s");
+  alert.dataset.tone=attention?"review":"active";
+  alert.querySelector("b").textContent=attention?"!":"";
+  alert.querySelector("strong").textContent=attention?"Swap needs review":label;
+  alert.querySelector("small").textContent=attention?(active?label+" also being monitored":"Open Swaps to check the next step"):
+    "Monitoring in the background";
+}
+chrome.storage.onChanged.addListener((change, area) => {
+  if(area==="session"&&change.swapIndicator)showReminder(change.swapIndicator.newValue);
+  if (area !== "session" || stage !== "unlocked") return;
+  if (change.walletView && change.walletView.newValue?.id !== vaultId()) home();
+  else if (change.viewUntil) {
+    expires = change.viewUntil.newValue || 0;
+    timeout();
+  }
+});
+function timeout() {
+  clearTimeout(timer);
+  if (stage === "unlocked") timer = setTimeout(recheck, Math.max(0,expires-Date.now()));
+  else if (!["init", "home", "error"].includes(stage)) timer = setTimeout(home,300000);
+}
+for (const event of ["pointerdown", "keydown"])
+  document.addEventListener(event, e => {
+    if (!e.isTrusted || document.hidden) return;
+    if (stage !== "unlocked") return timeout();
+    if (Date.now() >= expires) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      clearSecrets();
+      home(true);
+    } else recheck(true);
+  },true);
+window.addEventListener("pagehide", clearSecrets);
+document.addEventListener("visibilitychange", () => {
+  if (stage === "unlocked") {
+    if (document.hidden) {
+      for (const field of main.querySelectorAll("input[type=password]")) field.value="";
+      for (const check of main.querySelectorAll("input:checked")) {
+        check.checked=false;
+        check.dispatchEvent(new Event("change"));
+      }
+    } else recheck();
+  } else if (document.hidden && stage !== "home") home();
+});
+document.addEventListener("copy", e => {
+  if(stage!=="unlocked" || document.activeElement?.type==="password") e.preventDefault();
+});
+document.addEventListener("cut", (e) => e.preventDefault());
+document.addEventListener("drop", (e) => e.preventDefault());
+
+// Preserve sync status across auto-lock without keeping the password or
+// exposing balances on the lock screen. Never persist the result to disk.
+let scan;
+function syncCard(title) {
+  const box=el("div","","coin-card sync-card");
+  const head=el("div","","sync-head"), icon=el("img");
+  icon.src="XMR.png";
+  icon.alt="";
+  head.append(icon,el("strong",title));
+  box.append(head);
+  return box;
+}
+function scanProgress(task,{progress,start,target}){
+  const n=["unlock","node","open","scan","verify"].indexOf(progress);
+  if(n<0)return;
+  task.step=n;
+  task.label="Step "+(n+1)+" of 5";
+  task.detail=["Checking session…","Checking node…","Opening local wallet…","Scanning blocks…","Verifying balance…"][n];
+  if(n===3&&Number.isSafeInteger(start)&&Number.isSafeInteger(target))
+    task.detail=start<target?"Scanning blocks "+start.toLocaleString()+" – "+target.toLocaleString():"Checking the latest blocks…";
+  drawScan(task);
+}
+function drawScan(task) {
+  if(task!==scan)return;
+  const box=task.box;
+  const head=box.firstChild;
+  const status=el("span",task.error?"Stopped":task.result?"Complete":task.label,"sync-pill");
+  head.querySelector("span")?.remove();
+  head.append(status);
+  const meter=el("progress");
+  meter.max=5;
+  meter.setAttribute("aria-label","Monero sync steps completed");
+  if(task.step)meter.value=task.step;
+  const detail=el("span",task.detail);
+  const group=el("div","","scan-progress");
+  group.setAttribute("role","status");
+  if(!task.error)group.append(meter);
+  group.append(detail);
+  box.replaceChildren(head,group);
+  if(stage==="locked")main.querySelector(".net")?.after(box);
+  else if(stage==="unlocked")task.update?.();
+}
+async function home(resume = false) {
+  clearSecrets();
+  stage = "init";
+  const current = session;
+  try {
+    const data = await storage();
+    if (session !== current) return;
+    record = data;
+    if (record !== undefined) {
+      if (resume === true) {
+        const view = await exclusive(readView);
+        if (view) view.account.external = (await selection()).external;
+        if (session !== current) return;
+        if (view && expires>Date.now()) return dashboard(view.account,current,view.scanId);
+      }
+      show(
+        "locked",
+        "Wallet locked",
+        overview({}, {}, "locked"),
+      );
+      if(scan){scan.update=null;drawScan(scan)}
+      const pass = input("Wallet password", "pass");
+      const unlock = button(
+        "Unlock",
+        async () => {
+          if (unlock.disabled) return;
+          unlock.disabled = true;
+          try {
+            const result = open(record, pass.value);
+            pass.value = "";
+            const raw = await result;
+            if (current !== session) {
+              raw.fill(0);
+              return;
+            }
+            let account,ticket;
+            const scanId=crypto.randomUUID();
+            try {
+              account = await watch(raw);
+              account.keys = await addresses(raw);
+              account.monero = await publicMonero(raw);
+              account.external = (await selection()).external;
+              account.receive = await receiveProof(raw, account.scripts);
+              if(account.keys.XBT[0][0].address!==account.receive.address)throw Error();
+              if(operator){
+                const {refreshReminder}=await import("./recovery.mjs");
+                await refreshReminder(raw).catch(()=>{});
+              }
+              if(operator && !account.external && current===session){
+                ticket=await scanTicket(raw,account.monero.account).catch(()=>undefined);
+              }
+              const {fingerprint,scripts,keys,monero,receive}=account;
+              const view={id:vaultId(),scanId,account:{fingerprint,scripts,keys,monero,receive},...(ticket?{ticket}:{})};
+              if(operator){
+                expires=await remember(record,raw,()=>current===session&&!document.hidden,view);
+              }else{
+                expires=Date.now()+idleMs;
+                await exclusive(()=>current===session&&chrome.storage.session.set({walletView:view,viewUntil:expires}));
+              }
+            } finally { raw.fill(0); }
+            if (current !== session) return;
+            dashboard(account, current,scanId);
+          } catch {
+            if (current === session) {
+              clearSecrets();
+              await home();
+              status.textContent =
+                "Could not unlock. Check the password and wallet data.";
+            }
+          }
+        },
+        "primary",
+      );
+      actions(unlock);
+      main.append(el("p","Locks after 20 idle minutes unless an approved swap is active. Lock now or exit the browser to stop automatic signing. The local helper prepares Monero scans at unlock.","info"));
+      pass.onkeydown = (e) => {
+        if (e.key === "Enter") unlock.click();
+      };
+    } else {
+      show(
+        "home",
+        "Set up your wallet",
+        el(
+          "p",
+          "Manage Bitcoin Blake2b, Bitcoin, Litecoin and Monero. Connect an external wallet on the DEX for ETH and USDC on Arc.",
+        ),
+        el("p", "Have pen and paper ready. You’ll write down 24 recovery words and retype them before choosing a password.", "backup-note"),
+        el("p", entropyNote, "info"),
+      );
+      actions(
+        button("Create wallet", create, "primary"),
+        button("Restore wallet", () => phraseForm(false)),
+      );
+    }
+  } catch {
+    show(
+      "error",
+      "Wallet storage unavailable",
+      el("p", "Setup stopped. Check this browser profile before retrying."),
+    );
+  }
+}
+
+function recoveryInfo(version) {
+  const paths = accountPaths(version);
+  const details = el("details");
+  details.append(
+    el("summary", "Recovery paths" + (version === 1 ? " (legacy preview)" : "")),
+    el("p", "For XBT in Shrike, choose single signature and Native SegWit (P2WPKH). Use the 24 English BIP39 words with a blank passphrase. The extension password only unlocks this device."),
+    ...["XBT", "BTC", "LTC"].map(c => el("p", c + " · " + paths[c])),
+    el("p","Managed XMR uses Paperclip Monero v1. Restore the same 24 words in Paperclip and sync from block 3,827,800. A separate linked Monero wallet needs its own backup."),
+    el("p", "Receive uses /0/index and change uses /1/index. Keep separate backups for external wallets and active swap records."),
+  );
+  return details;
+}
+
+function swapBackups(current,operator=false) {
+  const details = el("details");
+  details.append(
+    el("summary", operator?"Swap backups":"Swap backups · test network"),
+    el("p", "The 24 words restore wallet keys. Save a new encrypted file after each step to preserve "+
+      (operator?"private drafts and peer messages":"test swap records")+". This file excludes seed words and external wallets."),
+    el("p", operator
+      ? "Use the newest verified file with the same wallet and recovery paths in an empty profile. Restored swaps are view-only. The file may omit later transactions."
+      : "Restore only the latest file, after restoring the same wallet and recovery paths on a fresh profile. Import never replaces existing records or sends a transaction."),
+  );
+  const pass = input("Confirm wallet password", operator?"private-journal-password":"journal-password", details);
+  if(operator)pass.parentElement.hidden=true;
+  const file = el("input");
+  file.type = "file";
+  file.accept = ".pcswap";
+  const label = el("label", "Choose a backup to restore");
+  label.append(file);
+  const note = el("p", "", "notice");
+  note.setAttribute("role", "status");
+  async function transfer(restore) {
+    if (current !== session || save.disabled) return;
+    if ((!operator&&!pass.value) || (restore && !file.files.length)) {
+      note.textContent = operator?"Choose a backup file.":"Enter the wallet password" + (restore ? " and choose a file." : ".");
+      return;
+    }
+    save.disabled = load.disabled = file.disabled = true;
+    let raw;
+    try {
+      const unlocking = operator?sessionRaw(record,true):open(record, pass.value);
+      pass.value = "";
+      raw = await unlocking;
+      if (current !== session) return;
+      const journal = await import("./recovery.mjs");
+      if (current !== session) return;
+      if (restore) {
+        const count = await journal.importJournal(raw, file.files[0],operator);
+        note.textContent = "Restored records · " + count + ". No transactions sent." +
+          (operator ? " View only. Chain history has not been checked." : "");
+      } else {
+        const blob = await journal.exportJournal(raw,operator);
+        if (current !== session) return;
+        const link = el("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = (operator?"paperclip-private-":"paperclip-test-") + Date.now() + ".pcswap";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+        note.textContent = "Download requested. Keep this encrypted file offline.";
+      }
+    } catch (error) {
+      note.textContent = error.message === "No swap records" ? "No swap records to back up." :
+        restore ? "Import failed. Check the password, wallet, file and empty journal." :
+        "Export failed. Check your password and saved records.";
+    } finally {
+      raw?.fill(0);
+      file.value = "";
+      save.disabled = load.disabled = file.disabled = false;
+    }
+  }
+  const save = button("Export encrypted backup", () => transfer(false));
+  const load = button("Restore backup", () => transfer(true));
+  details.append(save, label, load, note);
+  details.ontoggle = () => {
+    if (!details.open) pass.value = file.value = note.textContent = "";
+  };
+  return details;
+}
+
+function depositCheck(account,current) {
+  const box = el("details");
+  box.append(el("summary","Verify an existing XBT deposit"),
+    el("p","Sends the transaction ID and output number to the verification node. Checks your address locally after six confirmations. Only check existing deposits."));
+  const field=input("Transaction ID and output number", "deposit-output",box);
+  field.type="text";
+  field.placeholder="txid:0";
+  const result=el("p");
+  result.setAttribute("role","status");
+  const verify=button("Check output",async e=>{
+    if (!e.isTrusted || current!==session || document.hidden || verify.disabled) return;
+    const match=/^([a-f0-9]{64}):(0|[1-9][0-9]{0,4})$/.exec(field.value.trim());
+    if(!match || Number(match[2])>=65536) {
+      result.textContent="Enter a 64-character transaction ID, a colon and a zero-based output number.";
+      return;
+    }
+    const point={type:"xbt-output",txid:match[1],index:Number(match[2])};
+    verify.disabled=field.disabled=true;
+    result.textContent="Checking the private XBT node…";
+    try {
+      if (!await chrome.permissions.request({permissions:["nativeMessaging"]}) || current!==session) throw Error();
+      const snapshot=await chrome.runtime.sendNativeMessage("xyz.paperclip.dex_wallet",point);
+      const {checkDeposit}=await import("./trusted-input.mjs");
+      const match=account.keys.XBT.flat().find(a=>a.script===snapshot.XBT?.script);
+      const {amount,depth,height}=checkDeposit(point,match?.script??receiveScript(account.receive),snapshot);
+      if (current!==session) return;
+      const value=String(amount/100000000n)+"."+String(amount%100000000n).padStart(8,"0");
+      result.textContent=value+" XBT unspent at block "+height+" · "+depth+" confirmations. Funding paused.";
+      const {pending,peerEvents}=await chrome.storage.session.get(["pending","peerEvents"]);
+      if(!pending?.offer||pending.expires<=Date.now()||current!==session)return;
+      try{
+        const id=pending.offer.id;
+        const {checkFunding}=await import("./trusted-input.mjs");
+        const quote=await checkFunding(point,match.script,snapshot,pending,peerEvents[id]);
+        const key="sent-XBT-"+point.txid+":"+point.index;
+        const state=await chrome.storage.local.get(key);
+        const latest=await chrome.storage.session.get("pending");
+        if(current!==session)return;
+        if(state[key]||JSON.stringify(latest.pending)!==JSON.stringify(pending)||Date.now()>=quote.expires)throw Error();
+        const fmt=n=>String(n/100000000n)+"."+String(n%100000000n).padStart(8,"0");
+        result.textContent+=" Offer …"+id.slice(-8)+" needs "+fmt(quote.debit)+
+          " XBT including estimated fees for "+fmt(quote.receive)+
+          (quote.recipient?" "+(quote.asset==="ETH"?"ETH on Ethereum":"USDC on Arc")+" before gas to "+quote.recipient+". ":
+            " "+quote.asset+" after claim. ")+
+          (quote.fits?"This output covers the estimate.":"Insufficient funds or change below the minimum.");
+        setTimeout(()=>{if(current===session&&result.textContent.includes(id.slice(-8)))result.textContent="Estimate expired. Check again."},quote.expires-Date.now());
+      }catch{if(current===session)result.textContent+=" Could not confirm eligibility for the selected offer."}
+    }catch{
+      result.textContent="Could not verify an unspent XBT output for this address. Check the output, confirmations and private node.";
+    }finally{
+      verify.disabled=field.disabled=false;
+    }
+  });
+  field.oninput=()=>{result.textContent=""};
+  box.append(verify,result);
+  return box;
+}
+function dashboard(account, current,scanId) {
+  const panel = overview();
+  const attach=coinActions(account,()=>session===current&&stage==="unlocked"&&!document.hidden,
+    coin=>latest.balances[coin]);
+  attach(panel);
+  const replace = (next) => {
+    // A native read can finish while a transfer or address panel is open.
+    // Keep its controls, address selection and any unsent input intact.
+    panel.querySelector(".net").replaceWith(next.querySelector(".net"));
+    const fields=".asset .amount,.asset .asset-details";
+    const amounts=next.querySelectorAll(fields);
+    panel.querySelectorAll(fields).forEach((node,i)=>node.replaceWith(amounts[i]));
+    updateXmrRow();
+    panel.querySelector(".coin-manager")?.dispatchEvent(new Event("balance"));
+    panel.querySelector(".coin-card")?.dispatchEvent(new Event("balance"));
+  };
+  const details = el("details");
+  let lastXmr,latest={balances:{},rates:{}};
+  const info = el("p", "", "notice");
+  info.setAttribute("role", "status");
+  details.append(
+    el("summary", "External wallets and sources"),
+    el("p", "Checks the first 20 receive and 20 change addresses per coin. The USD balance excludes pending funds, immature mining rewards and locked XMR. Sends use one output with six confirmations or a mature BTC or XBT reward. Public servers can link these scripts to your IP."),
+    el("p", "Connect MetaMask or another EVM wallet on the DEX for ETH and USDC (Arc). Those funds stay outside this wallet and its total."),
+    el("p", "Sync XMR checks your primary address and keeps scanning 100 subaddresses past the last one used. Only unlocked XMR counts toward the total. If you choose a separate wallet in Connections, keep its own backup."),
+    el("p", "XBT uses the latest amount-matched swap in the last 24 hours, then XBT.live. Other USD estimates use CoinGecko, with XBT.live as a backup for BTC. Quotes expire after 15 minutes. Unpriced assets are excluded."),
+  );
+  show("unlocked", "Wallet unlocked", panel, info);
+  const menu=el("section","","tool-page");
+  menu.hidden=true;
+  const menuList=el("div","","tool-list");
+  const heading=el("h2","Wallet tools");
+  const back=button("Back",goBack,"tool-back");
+  const openTools=button("Wallet tools",()=>{
+    panel.hidden=info.hidden=true;
+    menu.hidden=false;
+    back.focus();
+  });
+  let selected,trigger,quickReturn=false;
+  function goBack(){
+    if(quickReturn){
+      quickReturn=false;
+      selected.open=false;
+      selected.hidden=true;
+      selected=null;
+      menuList.hidden=false;
+      heading.textContent="Wallet tools";
+      menu.hidden=true;
+      panel.hidden=info.hidden=false;
+      swaps.focus();
+      return;
+    }
+    if(selected){
+      selected.open=false;
+      selected.hidden=true;
+      selected=null;
+      menuList.hidden=false;
+      heading.textContent="Wallet tools";
+      trigger.focus();
+    }else{
+      menu.hidden=true;
+      panel.hidden=info.hidden=false;
+      openTools.focus();
+    }
+  }
+  menu.onkeydown=e=>{if(e.key==="Escape"){e.preventDefault();goBack()}};
+  menu.append(back,heading,menuList);
+  main.append(menu);
+  function tool(title,description,open){
+    const row=button("",()=>open(row),"tool-link");
+    row.append(el("strong",title),el("span",description));
+    menuList.append(row);
+    return row;
+  }
+  function register(page,description){
+    const summary=page.querySelector("summary");
+    const title=summary.textContent;
+    summary.hidden=page.hidden=true;
+    menu.append(page);
+    return tool(title,description,row=>{
+      trigger=row;
+      selected=page;
+      menuList.hidden=true;
+      heading.textContent=title;
+      page.hidden=false;
+      page.open=true;
+      back.focus();
+    });
+  }
+  tool("Connections","Electrum servers, node RPC and balance refresh",()=>location.replace("settings.html"));
+  const recovery=recoveryInfo(record.version);
+  recovery.prepend(el("p","Master fingerprint · "+account.fingerprint,"identifier"));
+  register(recovery,"Account fingerprint and derivation paths");
+  register(details,"EVM wallets, price feeds and balance rules");
+  const tools = el("div", "", "wallet-tools");
+  let activity;
+  if(operator){
+    const reminder=el("aside","","swap-reminder");
+    reminder.id="swap-attention";
+    reminder.hidden=true;
+    reminder.setAttribute("role","status");
+    const review=button("",async e=>{
+        if(!e.isTrusted||session!==current)return;
+        if(activity){swaps.click();return}
+        status.textContent="Loading swap history…";
+      },"quiet");
+    const copy=el("span");
+    copy.append(el("strong"),el("small"));
+    review.setAttribute("aria-label","Review swap activity");
+    review.append(el("b","!"),copy,el("span","›"));
+    reminder.append(review);
+    panel.prepend(reminder);
+    chrome.storage.session.get("swapIndicator").then(data=>{
+      if(current===session)showReminder(data.swapIndicator);
+    });
+  }
+  tools.append(el("h2","Assets"));
+  panel.querySelector(".net").after(tools);
+  {
+    const receive = el("details");
+    receive.id = "xbt-receive";
+    receive.append(el("summary","Original XBT address proof · index 0"),
+      el("p","Bitcoin Blake2b only. BTC uses the same address prefix. Keep this wallet empty until the swap checks pass."),
+      el("code",account.receive.address,"receive-address"),
+      el("p","Native SegWit · " + account.receive.path),
+      el("p","The wallet signed a local ownership check. The file below contains only the public address, derivation path, public key and signature."));
+    receive.append(button("Save public address proof", e => {
+      if (!e.isTrusted || current !== session || document.hidden) return;
+      const file = new Blob([JSON.stringify(account.receive)], {type:"application/json"});
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(file);
+      a.download = "paperclip-xbt-receive.json";
+      a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+    }));
+    register(receive,"Save a signed public address proof");
+    if(operator)register(depositCheck(account,current),"Check a transaction output against your node");
+  }
+  let lastRead=0,lastPrice=0,previousXmr,lastScan=0,scanError="",prompt;
+  const xmrRow=panel.querySelector('[aria-label="XMR details"]')?.closest(".asset");
+  const problem=el("div","","xmr-problem");
+  problem.setAttribute("role","status");
+  problem.hidden=true;
+  tools.after(problem);
+  function updateXmrRow(){
+    if(!operator||!xmrRow)return;
+    const amount=xmrRow.querySelector(".amount");
+    if(previousXmr&&(scan||scanError)){
+      const time=new Date(previousXmr.checked).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+      amount.replaceChildren(el("strong",formatXmr(previousXmr.amount,12),"quantity"),
+        el("span",(scan?"Syncing":"Last known")+" · "+time,"asset-name"));
+    }else if(scan)amount.replaceChildren(el("span","Scanning…","asset-name"));
+    else if(!lastXmr){
+      const action=button(scanError?"Retry sync":"Sync balance",()=>sync.click(),"xmr-read");
+      action.disabled=sync.disabled;
+      amount.replaceChildren(action);
+    }
+  }
+  function reportScanError(message){
+    scanError=message;
+    if(info.textContent.startsWith("XMR scanned"))info.textContent="";
+    lastXmr=undefined;
+    delete latest.balances.XMR;
+    problem.textContent=message;
+    problem.hidden=false;
+    replace(overview(latest.balances,latest.rates,"done",latest.paused,lastRead||Date.now()));
+  }
+  // The helper's scan permit can expire while another operation holds the
+  // wallet open. Reissue only for this unlock, without extending its lifetime.
+  async function prepareScan(){
+    const {walletView:v,xmrSync:s}=await chrome.storage.session.get(["walletView","xmrSync"]);
+    if(v?.scanId!==scanId)throw Error();
+    if(v.ticket?.scan&&Date.now()-v.ticket.created<600000&&s?.error!=="ticket")return;
+    const raw=await sessionRaw(record);
+    let ticket;
+    try{ticket=await scanTicket(raw,account.monero.account)}
+    finally{raw.fill(0)}
+    if(!ticket)throw Error();
+    await exclusive(async()=>{
+      const view=await readView();
+      if(current!==session||view?.scanId!==scanId)throw Error();
+      await chrome.storage.session.set({walletView:{...view,ticket}});
+    });
+  }
+  async function refreshBalances(automatic=false,restoreOnly=false) {
+    if (refresh.disabled || current!==session) return;
+    refresh.disabled = true;
+    if(!restoreOnly&&!lastRead){
+      info.textContent = "";
+      if(!lastXmr)replace(overview({}, {}, "busy"));
+    }
+    try {
+      const access = {permissions: ["nativeMessaging"]};
+      if (!await chrome.permissions.contains(access) && (automatic || !await chrome.permissions.request(access))) throw Error();
+      const {servers} = await chrome.storage.local.get("servers");
+      if (current !== session) return;
+      const endpoints={...defaults,...servers};
+      const result=operator
+        ? await dashboardBalances(account,endpoints,scanId,restoreOnly?"restore":automatic?"auto":"manual")
+        : await readBalances(account.scripts,endpoints,lastXmr,account.keys);
+      if(!result||current!==session)return;
+      if(!result.cached)await Promise.all(Object.keys(account.keys).map(coin=>
+        rememberUsed(account,coin,result.balances[coin]?.used).catch(()=>{})));
+      if (current !== session) return;
+      if(lastXmr)result.balances.XMR=lastXmr;
+      else delete result.balances.XMR;
+      latest=result;
+      lastRead=result.checked??Date.now();
+      lastPrice=result.quoted??lastRead;
+      replace(overview(result.balances, result.rates, "done", result.paused,lastRead));
+      if(/^(No balances returned|Balance update unavailable|Allow the local helper)/.test(info.textContent))info.textContent="";
+      if (Object.values(result.balances).every(b => !b || b.unlinked)) {
+        info.textContent = "No balances returned. Check the local Paperclip helper and server settings.";
+      }
+    } catch {
+      if (current !== session) return;
+      if(!lastXmr&&!lastRead)replace(overview());
+      info.textContent = automatic?"Balance update unavailable. Retrying automatically.":"Allow the local Paperclip helper to read balances.";
+    } finally {
+      refresh.disabled = false;
+    }
+  }
+  const refresh=button("Refresh balances",()=>refreshBalances(),"primary");
+  async function startScan(automatic=false){
+      sync.disabled=true;
+      problem.hidden=true;
+      lastScan=Date.now();
+      let task,reason="Allow the local helper in Connections to sync Monero.";
+      try{
+        const access={permissions:["nativeMessaging"]};
+        if(!await chrome.permissions.contains(access)&&(automatic||!await chrome.permissions.request(access)))throw Error();
+        reason="Wallet or Monero settings changed. Reopen the wallet to sync.";
+        if((await selection()).external!==account.external||current!==session||Date.now()>=expires)throw Error();
+        if(operator){
+          reason="Could not refresh Monero scan access. Check the local helper and retry.";
+          if(!account.external)await prepareScan();
+          if(current!==session||Date.now()>=expires)return;
+          reason="Monero sync did not start. Reopen the wallet and retry.";
+          const started=await chrome.runtime.sendMessage({type:"xmr-sync",automatic,scanId});
+          if(!started)throw Error();
+          return;
+        }
+        task=scan={box:syncCard("Monero sync"),account:account.monero.account,
+          external:account.external,update:showScan,label:"Reading wallet",detail:"Keep this popup open."};
+        drawScan(task);
+        const onProgress=event=>scanProgress(task,event);
+        if(!account.external)onProgress({progress:"unlock"});
+        const result=await moneroBalance({account:account.monero.account,onProgress});
+        if(!result.amount||!Number.isSafeInteger(result.height))throw Error();
+        task.result=result;
+        task.step=5;
+        task.detail="Scan complete. Unlock to view balances.";
+        drawScan(task);
+      }catch(e){
+        const error=operator?reason:account.external?"Check the linked wallet in Connections.":e.message==="No scan session"?
+          "The local helper was unavailable at unlock. Allow it in Connections, then lock and unlock once.":
+          "Could not scan. Test the Monero connection and check the local helper.";
+        if(task&&scan===task){
+          scan.error=true;scan.detail=error;drawScan(scan);
+        }else if(current===session)reportScanError(error);
+      }finally{
+        if(!scan&&current===session){sync.disabled=false;updateXmrRow()}
+      }
+  }
+  const sync=button("Sync XMR",()=>{
+    if(current!==session||sync.disabled)return;
+    const box=prompt=syncCard("Sync Monero");
+    problem.hidden=true;
+    box.append(el("p",(account.external?
+      "Read the balance from your linked wallet.":
+      "Check your primary address and up to 100 subaddresses beyond the last one used.")+
+      (operator?" You can close this popup. Keep the browser open and the wallet unlocked.":" Keep this popup open.")));
+    const cancel=button("Cancel",()=>{
+      box.remove();prompt=null;sync.disabled=false;problem.hidden=!scanError;updateXmrRow();
+    },"quiet");
+    const run=button("Start scan",()=>{
+      if(run.disabled)return;
+      run.disabled=cancel.disabled=true;
+      box.remove();prompt=null;
+      return startScan();
+    },"primary");
+    sync.disabled=true;
+    const buttons=el("div","","coin-buttons");
+    buttons.append(run,cancel);box.append(buttons);panel.querySelector(".wallet-tools").after(box);
+    run.focus();
+    box.scrollIntoView({block:"nearest"});
+  });
+  function showScan(){
+    if(current!==session||!scan)return;
+    if(scan.account!==account.monero.account||scan.external!==account.external){scan=null;return}
+    prompt?.remove();prompt=null;
+    problem.hidden=true;
+    if(!scan.result&&!scan.error){
+      sync.disabled=true;
+      updateXmrRow();
+      scan.box.classList.add("scanning");
+      tools.after(scan.box);
+      return;
+    }
+    sync.disabled=false;
+    scan.box.remove();
+    const finished=scan;
+    scan=null;
+    if(finished.error)reportScanError(finished.detail);
+    else{
+      scanError="";
+      if(!operator&&!account.external&&Array.isArray(finished.result.used)){
+        const usedKey="xmr-index-"+account.monero.account+"-used";
+        const used=finished.result.used.filter(i=>Number.isInteger(i)&&i>=0&&i<Math.min(maxSubaddress,finished.result.scanned??account.monero.addresses.length));
+        navigator.locks.request(usedKey,async()=>{
+          const before=(await chrome.storage.local.get(usedKey))[usedKey]||[];
+          await chrome.storage.local.set({[usedKey]:[...new Set([...before,...used])]});
+        }).catch(()=>{if(current===session)info.textContent="Scan complete. Address history could not be saved."});
+      }
+      latest.balances.XMR=lastXmr=finished.result;
+      replace(overview(latest.balances,latest.rates,"done",latest.paused,lastRead||Date.now()));
+      info.textContent=finished.historyError?"Scan complete. Address history could not be saved.":"XMR scanned to block "+lastXmr.height.toLocaleString()+".";
+    }
+  }
+  updateXmrRow();
+  let showRecords;
+  const swaps=button("Swaps",()=>{
+    if(!showRecords||!activity||current!==session)return;
+    openTools.click();activity.click();
+    quickReturn=true;
+    showRecords();
+  });
+  swaps.disabled=true;
+  if(operator){
+    tools.classList.add("wallet-dock");
+    const icon=(action,path,label)=>{
+      const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+      const shape=document.createElementNS(svg.namespaceURI,"path");
+      svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");
+      shape.setAttribute("d",path);svg.append(shape);
+      if(label){
+        action.setAttribute("aria-label",action.textContent);
+        action.textContent=label;
+      }
+      action.prepend(svg);
+    };
+    icon(refresh,"M20 5v6h-6M4 19v-6h6M5 9a7.6 7.6 0 0 1 14.8 1M19 15a7.6 7.6 0 0 1-14.8-1","Refresh");
+    icon(sync,"M3 12h4l3-8 4 16 3-8h4");
+    icon(swaps,"M4 8h16l-4-4M20 16H4l4 4");
+    icon(openTools,"M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z","Tools");
+    tools.append(refresh,sync,swaps,openTools);
+  }else tools.append(refresh,sync,openTools);
+  const lock = button("Lock now", lockNow);
+  lock.id = "lock-now";
+  document.querySelector(".network-strip").append(lock);
+  if(!operator&&scan){scan.update=showScan;showScan()}
+  {
+    if(operator){
+      const slot=el("div");
+      import("./operator-panel.mjs").then(({panel})=>{
+        showRecords=panel(slot,account,record,
+          ()=>session===current&&stage==="unlocked"&&!document.hidden&&window===top,
+          {el,input,button});
+        activity=register(slot.firstElementChild,"Review saved offers and settlement progress");
+        swaps.disabled=false;
+        if(location.hash==="#activity"&&current===session){openTools.click();activity.click()}
+      }).catch(()=>menuList.append(el("p","Swap records unavailable.")));
+    }
+    register(swapBackups(current,operator),"Export or restore an encrypted swap file");
+  }
+  // Keep open forms in place. Background reads never request permissions or
+  // extend the unlock period, and a slow native read cannot overlap the next.
+  const {signal}=balanceWatch=new AbortController();
+  let reading=false,nextRead,restored=false;
+  const visible=()=>!signal.aborted&&current===session&&stage==="unlocked"&&
+    !document.hidden&&!panel.hidden&&panel.isConnected&&Date.now()<expires;
+  async function update(){
+    if(reading||signal.aborted)return;
+    reading=true;
+    clearTimeout(nextRead);
+    try{
+      if(!visible()||refresh.disabled)return;
+      const {autoRefresh=true,autoXmr=false}=await chrome.storage.local.get(["autoRefresh","autoXmr"]);
+      const restoreOnly=operator&&!autoRefresh&&!restored&&!lastRead;
+      restored=true;
+      if(!autoRefresh&&!autoXmr&&!restoreOnly)return;
+      if(!await chrome.permissions.contains({permissions:["nativeMessaging"]})){
+        if(visible()&&(autoRefresh||autoXmr))info.textContent="Allow the local helper in Connections to refresh automatically.";
+        return;
+      }
+      if(!visible()||refresh.disabled)return;
+      await Promise.all([
+        (restoreOnly||autoRefresh&&(Date.now()-lastRead>=balanceInterval||Date.now()-lastPrice>=priceInterval))&&refreshBalances(true,restoreOnly),
+        autoXmr&&!sync.disabled&&Date.now()-lastScan>=120000&&startScan(true)
+      ]);
+    }catch{
+      if(visible())info.textContent="Could not update balances. Retrying automatically.";
+    }finally{
+      reading=false;
+      if(!signal.aborted)nextRead=setTimeout(update,10000);
+    }
+  }
+  signal.addEventListener("abort",()=>clearTimeout(nextRead),{once:true});
+  window.addEventListener("focus",update,{signal});
+  document.addEventListener("visibilitychange",update,{signal});
+  if(operator){
+    let changed=false;
+    const restore=s=>{
+      if(signal.aborted||current!==session||Date.now()>=expires)return;
+      if(!s||s.id!==scanId||s.external!==account.external){
+        if(scan){scan.box.remove();scan=null;sync.disabled=false}
+        previousXmr=undefined;
+        if(lastXmr||scanError){
+          lastXmr=undefined;scanError="";problem.hidden=true;
+          delete latest.balances.XMR;
+          replace(overview(latest.balances,latest.rates,"done",latest.paused,lastRead||Date.now()));
+        }
+        updateXmrRow();
+        return;
+      }
+      previousXmr=s.result?{amount:s.result.amount,checked:s.checked??s.at}:s.previous;
+      lastScan=s.error==="ticket"&&!changed?0:s.at;
+      if(!s.result&&lastXmr){
+        lastXmr=undefined;
+        delete latest.balances.XMR;
+        replace(overview(latest.balances,latest.rates,"done",latest.paused,lastRead||Date.now()));
+      }
+      const task=scan??={box:syncCard("Monero sync"),account:account.monero.account,
+        external:account.external,update:showScan};
+      task.result=s.result;
+      task.historyError=s.historyError;
+      task.error=s.error;
+      if(s.error){
+        task.detail=account.external?"Check the linked Monero wallet in Connections.":
+          s.error==="ticket"?"Monero scan access expired. Retry to refresh access.":
+          s.error==="daemon"?"Monero node unavailable. Test Monero in Connections or retry later.":
+          s.error==="wallet"?"The local Monero wallet could not finish scanning. Retry in a moment.":
+          "Monero scan interrupted. Check the local helper and retry.";
+      }else if(!s.result){
+        return scanProgress(task,s);
+      }
+      drawScan(task);
+    };
+    const observe=(changes,area)=>{
+      if(area==="session"&&changes.xmrSync){changed=true;restore(changes.xmrSync.newValue)}
+    };
+    chrome.storage.onChanged.addListener(observe);
+    signal.addEventListener("abort",()=>chrome.storage.onChanged.removeListener(observe),{once:true});
+    chrome.storage.session.get("xmrSync").then(({xmrSync})=>{if(!changed)restore(xmrSync)}).finally(update);
+  }else update();
+}
+
+function create() {
+  entropy = generate();
+  const grid = el("div", "", "words");
+  words(entropy).forEach((word, i) => {
+    const item = el("span", word);
+    item.prepend(el("small", String(i + 1)));
+    grid.append(item);
+  });
+  show(
+    "backup",
+    "Write down these 24 words",
+    el(
+      "p",
+      "Keep the numbered list on paper, offline. Anyone with these words can recreate this wallet. Avoid screenshots. Leaving this popup discards setup.",
+    ),
+    grid,
+    el("p", entropyNote, "info"),
+  );
+  const label = el(
+    "label",
+    "I wrote down all 24 words in order and stored them offline.",
+  );
+  const check = el("input");
+  check.type = "checkbox";
+  label.prepend(check);
+  main.append(label);
+  const next = button(
+    "Hide words and verify",
+    () => {
+      if (check.checked) phraseForm(true);
+    },
+    "primary",
+  );
+  next.disabled = true;
+  check.onchange = () => (next.disabled = !check.checked);
+  actions(next, button("Cancel", home));
+}
+
+function phraseForm(creating) {
+  show(
+    creating ? "verify" : "restore",
+    creating ? "Retype all 24 words" : "Restore your wallet",
+    el("p", "Type the words in order from your paper backup. Pasting is disabled."),
+  );
+  const grid = el("div", "", "phrase");
+  main.append(grid);
+  const fields = Array.from({ length: 24 }, (_, i) => {
+    const field = input("Word " + (i + 1), "word-" + (i + 1), grid);
+    field.maxLength = 10;
+    field.autocomplete = "new-password";
+    field.onpaste = (e) => e.preventDefault();
+    field.onbeforeinput = (e) => {
+      if (e.inputType.startsWith("insertFrom")) e.preventDefault();
+    };
+    return field;
+  });
+  let hideTimer;
+  function reveal(value) {
+    clearTimeout(hideTimer);
+    for(const field of fields)field.type=value?"text":"password";
+    toggle.textContent=value?"Hide typed words":"Show typed words";
+    toggle.setAttribute("aria-pressed",String(value));
+    if(value)hideTimer=setTimeout(()=>reveal(false),30000);
+  }
+  const toggle=button("Show typed words",()=>reveal(fields[0].type==="password"));
+  toggle.setAttribute("aria-pressed","false");
+  grid.before(toggle);
+  const old = el("input");
+  if (!creating) {
+    old.type = "checkbox";
+    old.id = "legacy";
+    const label = el("label", "This wallet was created in preview 0.6 or earlier (XBT account 1, BTC account 0).");
+    label.prepend(old);
+    main.append(label);
+  }
+  const verify = button(creating ? "Verify backup" : "Verify all words", () => {
+    reveal(false);
+    const entries = fields.map(field => field.value.trim().toLowerCase());
+    const expected = creating ? words(entropy) : null;
+    try {
+      const invalid = entries.findIndex(word => !knownWord(word));
+      if (invalid !== -1) {
+        status.textContent = "Check word " + (invalid + 1) + " against your paper backup.";
+        fields[invalid].value = "";
+        fields[invalid].focus();
+        return;
+      }
+      if (creating && entries.some((word, i) => word !== expected[i])) {
+        status.textContent = "Those words did not match. Check the order and try again.";
+        return;
+      }
+      if (!creating) {
+        try {
+          entropy = recover(entries);
+        } catch {
+          status.textContent = "Invalid recovery phrase. Check the words and their order.";
+          return;
+        }
+      }
+      fields.forEach(field => { field.value = ""; });
+      password(creating ? "All 24 backup words verified." : "Recovery phrase accepted.",
+        !creating && old.checked ? 1 : 2);
+    } finally {
+      expected?.fill("");
+      entries.fill("");
+    }
+  }, "primary");
+  fields.forEach((field, i) => {
+    field.onkeydown = (e) => {
+      if (e.key === "Enter") {
+        if (i < fields.length - 1) fields[i + 1].focus();
+        else verify.click();
+      }
+    };
+  });
+  actions(verify, button("Cancel", home));
+  fields[0].focus();
+}
+
+function password(message, version) {
+  const current = session;
+  show(
+    "password",
+    "Protect this wallet",
+    el(
+      "p",
+      message +
+        " Choose a unique password with at least 16 characters. It cannot replace your paper backup.",
+    ),
+  );
+  main.append(recoveryInfo(version));
+  const pass = input("New wallet password", "pass"),
+    confirm = input("Repeat password", "repeat");
+  pass.autocomplete = confirm.autocomplete = "new-password";
+  const save = button(
+    "Encrypt and lock",
+    async () => {
+      if (save.disabled) return;
+      if (pass.value.trim().length < 16 || pass.value !== confirm.value) {
+        status.textContent =
+          "Use at least 16 characters and match both entries.";
+        return;
+      }
+      save.disabled = true;
+      let check;
+      try {
+        const locked = await seal(entropy, pass.value, version);
+        if (current !== session) return;
+        const result = open(locked, confirm.value);
+        pass.value = confirm.value = "";
+        check = await result;
+        if (current !== session) return;
+        if (check.some((v, k) => v !== entropy[k])) throw Error();
+        await storage(locked);
+        await home();
+        status.textContent = "Encrypted wallet saved on this device.";
+      } catch {
+        await home();
+        status.textContent =
+          "Could not save. An existing wallet cannot be overwritten.";
+      } finally {
+        check?.fill(0);
+      }
+    },
+    "primary",
+  );
+  actions(save, button("Cancel", home));
+}
+if(location.pathname==="/wallet.html"){
+  document.getElementById("wallet-home").onclick=()=>{
+    if(location.hash)history.replaceState(null,"",location.pathname);
+    home(true);
+    window.scrollTo(0,0);
+  };
+}
+home(true);

@@ -1,0 +1,474 @@
+import {claimGasRequest} from "./operator-fees.mjs";
+// Private taker. The site supplies a signed advertisement only. All exchange
+// keys, recipient checks and the encrypted transcript stay in the extension.
+import {secp256k1 as ec,sha256} from "./crypto-lib.js";
+import {keccak_256} from "./monero-lib.mjs";
+import {layout} from "./vault.mjs";
+import {concat,hex,unhex} from "./transaction.mjs";
+import {deriveOperatorKeys,walletScript} from "./engine.mjs";
+import {reviewMarket} from "./trusted-input.mjs";
+import {operatorSession,operatorOffers} from "./recovery.mjs";
+import {channel} from "./broadcast.mjs";
+import {openEvent} from "./envelope.mjs";
+import {sealMessage,sealArcBid,seconds} from "./relay.mjs";
+import {hasOfferTime,operatorBid,inspectOperator,operatorRefundReply,encode,decode,proofHash,proven,utxoProtocol,matchesProtocol} from "./peer.mjs";
+import {isUtxoChain,confirmationAllowance} from "./preflight.mjs";
+
+const check=(ok)=>{if(!ok)throw Error("Invalid private swap state")};
+// Private build gate. No runtime flag, page message or remote response can arm it.
+export const armed=false;
+export const fundedUtxo=true;
+export const privateEvm=true;
+const evmAsset=asset=>asset==="ETH"||asset==="USDC";
+function settlementPair(a){
+  return a?.kind===7&&[1,2,9].includes(a.protocol)&&a.lock>=21600&&
+    (isUtxoChain(a.pay)&&evmAsset(a.get)||isUtxoChain(a.get)&&evmAsset(a.pay));
+}
+function settlementSession(s){
+  const a=s.approved,d=s.settlementAccount;
+  return !!(privateEvm&&settlementPair(a)&&d&&d.address===a.destination&&
+    d.chain===([a.get,a.pay].includes("ETH")?1:5042)&&
+    /^0x[0-9a-f]{40}$/.test(d.address)&&/^0x[0-9a-f]{40}$/.test(d.external)&&
+    d.address!==d.external&&Number.isInteger(d.index)&&d.index>=0&&d.index<2147483648);
+}
+// Only local drafts derived from a verified maker offer may use this lane.
+// Never grandfather an older draft or a private simulator session.
+export function canApprove(s){
+  if(s?.historyOnly)return false;
+  if(armed)return true;
+  const a=s?.approved;
+  return !!(fundedUtxo&&s?.verifiedOffer===true&&!s.historyOnly&&
+    (s.route==="nostr-peer"||(!s.route&&(s.stage==="draft"||s.stage==="draft cancelled"&&settlementSession(s))))&&
+    a?.network==="main"&&a.offer===s.offer&&
+    (a.kind===5&&direct(a)&&matchesProtocol(a.get,a.pay,a.protocol)||settlementSession(s))&&
+    a.depth===6&&a.unit===2&&
+    !a.flexible&&a.lock>=16800&&a.lock<=345600&&
+    (s.messages[0].bound===true||stockSession(s))&&s.messages[0].id===a.offer&&s.messages[0].signer===a.maker);
+}
+const stockSession=s=>s.messages[0].bound===false&&s.approved.stockBid===s.messages[1].id&&
+  s.messages[1].src===s.approved.taker&&s.messages[1].dst===s.approved.maker&&
+  s.messages[1].bound===true&&(direct(s.approved)||settlementSession(s));
+const expectedType=s=>(direct(s.approved)?{2:"07",4:"09",5:"0a"}:{2:"12",3:"13"})[s.messages.length];
+function matchesReply(s,m){
+  const type=expectedType(s);
+  return !!type&&m.signer===s.approved.maker&&m.payload.startsWith(type+"0a1c"+s.messages[1].id)&&
+    (m.bound||fundedUtxo&&s.route==="nostr-peer"&&s.verifiedOffer&&stockSession(s))&&
+    !s.messages.some(old=>old.id===m.id||old.payload===m.payload);
+}
+function sendDeadline(s){
+  if(s.stage==="draft")return Math.min(s.approved.expires,s.deadline);
+  if(s.stage==="refund reply")return Math.min(s.deadline+600,s.outbox.created_at+600);
+  return s.deadline;
+}
+const text=s=>new TextEncoder().encode(s);
+const string=b=>new TextDecoder("utf-8",{fatal:true}).decode(b);
+const pub=k=>ec.getPublicKey(k);
+const commitment=p=>"0x"+hex(keccak_256(ec.Point.fromBytes(p).toBytes(false).slice(1)));
+const escrow="0x7df19ad2321ad2da0f20e9c1d51378d9eb100ea6";
+const direct=a=>utxoProtocol(a.get,a.pay)!==null;
+function evmPayer(a){
+  const paying=["ETH","USDC"].includes(a.pay);
+  check(a.kind===7&&isUtxoChain(paying?a.get:a.pay)&&
+    (paying||["ETH","USDC"].includes(a.get)));
+  return paying;
+}
+// Reserve six confirmations, the escrow release margins and two minutes
+// for submission. The maker's published deadline is for confirmation.
+export function fundingCutoff(deadline,firstTimeout,coin="XBT"){
+  const confirmation=confirmationAllowance(coin),margin=3600;
+  return Math.min(deadline,firstTimeout-2*margin)-confirmation-120;
+}
+export function sendBy(s){
+  const arc=s.arc;
+  if(isUtxoChain(s.approved.pay)&&["ETH","USDC"].includes(s.approved.get)&&
+    Number.isSafeInteger(arc?.deadline)&&Number.isSafeInteger(arc.start)&&Number.isSafeInteger(arc.duration))
+    return fundingCutoff(arc.deadline,arc.start+arc.duration,s.approved.pay);
+}
+const summary=s=>({offer:s.offer,pay:s.approved.pay,asset:s.approved.get,stage:s.stage,expires:sendDeadline(s),bid:s.messages[1].id,
+  approvals:canApprove(s),monitorUntil:(s.deadline+4*s.approved.lock+86400)*1000,gasRequested:!!s.approved.gasRequest,
+  ...(s.historyOnly?{historyOnly:true}:{}),
+  revision:s.revision,event:s.outbox?.id,route:s.route,send:s.approved.send,receive:s.approved.receive,disclosed:!!s.disclosed,
+  destination:s.approved.destination,recipient:direct(s.approved)?null:s.settlementAccount?.external??s.approved.destination,
+  settlementAccount:s.settlementAccount,ownerPending:s.ownerPending?.hash,notice:s.ownerNotice?.event.id,
+  evmHash:s.disclosed?.hash??s.ownerPending?.hash,evmStart:s.arc?.start,duration:s.arc?.duration,
+  transfer:s.transferPending?.action,transferHash:s.transferPending?.hash,feePaid:s.transferHistory?.fee?.hash,
+  withdrawal:s.transferHistory?.withdraw?.hash,noticeStatus:s.ownerNotice?.delivery?.status,
+  payout:s.ownerPayout?.status,payoutHash:s.ownerPayout?.txid,lockDeadline:s.arc?.deadline,sendBy:sendBy(s),
+  releaseHash:s.ownerHistory?.release?.hash,claimHash:s.ownerSettlement?.settlement,
+  anchored:!!s.xbtAnchor,
+  pendingAction:s.ownerPending?.review.plan.action,
+  makerLock:direct(s.approved)?s.btcLock?.txid:s.lock,makerVout:s.btcLock?.vout,
+  funding:s.funding?.txid||(s.pendingTx?.plan?.kind==="funding"?s.pendingTx.txid:undefined),
+  replyUntil:["awaiting claim","awaiting escrow"].includes(s.stage)?s.deadline+s.approved.lock:undefined,
+  localFundingOnly:s.stage==="funding signed"&&s.pendingTx?.plan?.kind==="funding"&&!s.funding,
+  fundingVout:s.funding?.vout,fundingProof:s.fundingProof,makerProof:s.makerProof,refund:s.refundHash,
+  txid:s.settlement||(["claim","recovery","refund","swipe"].includes(s.pendingTx?.plan?.kind)?s.pendingTx.txid:undefined),
+  receipt:s.receipt});
+export async function usingKeys(raw,s,fn){
+  const keys=await deriveOperatorKeys(raw,s.nonce,s.offer);
+  try{return await fn(keys)}finally{for(const key of Object.values(keys))key.fill(0)}
+}
+async function outgoing(s,k,payload){
+  const {maker,taker}=s.approved;
+  const seal=payload.startsWith("11")?sealArcBid:sealMessage;
+  const {mid,event}=await seal(k.identity,unhex(maker,33),payload,seconds());
+  s.messages.push({id:mid,src:taker,dst:maker,payload,bound:true});
+  s.outbox=event;
+}
+function evmBid(a,k){
+  const pk=pub(k.share);
+  const paying=evmPayer(a);
+  const proof=ec.sign(proofHash(paying?"kbsl":"kbsf",pk,a.offer),k.share,
+    {prehash:false,lowS:true,format:"compact"});
+  if(a.gasRequest!==undefined)check(!paying&&isUtxoChain(a.pay)&&a.gasRequest===claimGasRequest(a.get));
+  return encode(17,1,unhex(a.offer,28),600,a.receive,a.send,paying?null:text(a.destination),
+    k.view,concat(pk,proof),text("nostr"),a.gasRequest??null);
+}
+export async function draftBid(raw,pending,event,replaceRevision){
+  if(privateEvm&&settlementPair(pending.offer)){
+    return navigator.locks.request("paperclip-evm-index",()=>saveDraft(raw,pending,event,replaceRevision));
+  }
+  return saveDraft(raw,pending,event,replaceRevision);
+}
+async function saveDraft(raw,pending,event,replaceRevision){
+  pending=structuredClone(pending);
+  event=structuredClone(event);
+  const {fill,maker,recipient,depth}=await reviewMarket(pending,event);
+  const now=seconds();
+  check(hasOfferTime(fill.expires,now));
+  const msg=await openEvent(event,unhex(channel,32),now);
+  check(msg.signer===maker&&msg.id===fill.id);
+  const s={network:"main-v1-"+layout(raw),revision:0,offer:fill.id,stage:"draft",
+    messages:[{...msg,src:maker}],nonce:hex(crypto.getRandomValues(new Uint8Array(32)))};
+  if(replaceRevision!==undefined){
+    const old=await operatorSession(raw,fill.id);
+    check(fundedUtxo&&(direct(fill)||privateEvm&&settlementPair(fill))&&old?.revision===replaceRevision&&old.stage==="draft"&&
+      !old.historyOnly&&!old.route&&!old.receipt&&!old.pendingTx&&!old.funding&&old.outbox&&
+      old.messages.length===2&&old.approved.maker===maker&&
+      (old.deadline<=now||!old.verifiedOffer||old.approved.receive!==fill.receive||old.settlementAccount&&isUtxoChain(old.approved.pay)&&!old.approved.gasRequest));
+    if(old.settlementAccount){
+      check(old.settlementAccount.external===recipient&&!old.transferPending);
+      s.settlementAccount=old.settlementAccount;
+    }
+    s.revision=old.revision;
+  }
+  return usingKeys(raw,s,async keys=>{
+    const utxo=direct(fill);
+    const evm=privateEvm&&settlementPair(fill);
+    if(fundedUtxo&&(utxo||evm)){
+      const {compatible}=await import("./operator-capability.mjs");
+      s.verifiedOffer=await compatible(pending.offer,event,maker,now,evm,fill.receive);
+      if(replaceRevision!==undefined)check(s.verifiedOffer);
+    }
+    if(evm&&s.verifiedOffer){
+      const {settlementAddress}=await import("./operator-evm-account.mjs");
+      const chain=[fill.pay,fill.get].includes("ETH")?1:5042;
+      let index=s.settlementAccount?.index;
+      if(index===undefined){
+        index=0;
+        for(const id of await operatorOffers(raw)){
+          const d=(await operatorSession(raw,id)).settlementAccount;
+          if(d?.chain===chain)index=Math.max(index,d.index+1);
+        }
+      }
+      const address=await settlementAddress(raw,chain,index);
+      check(!s.settlementAccount||s.settlementAccount.address===address);
+      s.settlementAccount={chain,index,address,external:recipient};
+    }
+    const a=s.approved={...fill,network:"main",offer:fill.id,maker,depth,
+      taker:hex(pub(keys.identity)),maxRate:100000,stockBid:null,
+      destination:utxo?(await walletScript(raw,fill.get)).slice(4):s.settlementAccount?.address??recipient};
+    if(s.settlementAccount&&isUtxoChain(a.pay))a.gasRequest=claimGasRequest(a.get);
+    await outgoing(s,keys,utxo?operatorBid(a,s.messages[0],keys,now):evmBid(a,keys));
+    if(s.verifiedOffer&&!msg.bound)a.stockBid=s.messages[1].id;
+    s.deadline=s.outbox.created_at+600;
+    check(Date.now()<pending.expires&&hasOfferTime(fill.expires,s.outbox.created_at));
+    await operatorSession(raw,s.offer,s);
+    return summary(s);
+  });
+}
+export async function resumeDrafts(raw,offer){
+  const rows=[];
+  for(const id of offer?[offer]:await operatorOffers(raw)){
+    const s=await operatorSession(raw,id);
+    if(s.xmrVersion===1){
+      if(privateEvm){
+        const {moneroRow}=await import("./operator-xmr-auto.mjs");
+        rows.push(await moneroRow(s));
+      }
+      else {
+        const {moneroSummary}=await import("./operator-xmr.mjs");
+        rows.push(moneroSummary(s));
+      }
+      continue;
+    }
+    await usingKeys(raw,s,async k=>{
+      const a=s.approved;
+      check(hex(pub(k.identity))===a.taker&&a.network==="main"&&a.offer===id);
+      if(direct(a))check(await walletScript(raw,a.get)==="0014"+a.destination);
+      const payload=direct(a)?operatorBid(a,s.messages[0],k,s.deadline-600):evmBid(a,k);
+      check(payload===s.messages[1].payload);
+    });
+    if(direct(s.approved)&&s.messages.length>=3){
+      const {lock}=await inspectOperator(s.approved,s.messages);
+      // Keep the existing encrypted journal field for every maker chain.
+      check(!s.btcLock||(s.btcLock.txid===lock.txid&&s.btcLock.vout===lock.vout));
+      s.btcLock={txid:lock.txid,vout:lock.vout};
+    }
+    const row=summary(s);
+    if(fundedUtxo&&s.route==="nostr-peer"&&globalThis.chrome?.storage?.session){
+      const {automatic,savedApproval}=await import("./operator-auto.mjs");
+      const permit=await automatic(s);
+      if(permit?.paused){
+        // Retain the original permission while paused, without advertising
+        // an active signing path to the panel or the polling loop.
+        row.autoPaused=true;
+        row.pausedGrant={id:permit.id,until:permit.grant.until};
+      }
+      else if(permit){row.autoUntil=permit.grant.until;row.autoId=permit.id}
+      else if(s.resumeApproval&&await savedApproval(s))row.resumePending=true;
+    }
+    rows.push(row);
+  }
+  return rows;
+}
+
+// Transport is deliberately separate. Never act on an unbound peer, repeated
+// envelope or a replacement bid. A lock notice is only a request for evidence.
+export async function receivePeer(raw,id,event){
+  const s=await operatorSession(raw,id),now=seconds();
+  check(["awaiting maker","awaiting claim","awaiting escrow","awaiting release"].includes(s?.stage));
+  return usingKeys(raw,s,async k=>{
+    const a=s.approved,bid=s.messages[1].id;
+    check(s.stage!=="refund reply");
+    const msg=await openEvent(event,k.identity,now);
+    check(matchesReply(s,msg)&&msg.sent>=s.deadline-660&&hex(pub(k.identity))===a.taker);
+    if(s.messages.length===2)check(now<s.deadline);
+    s.messages.push({...msg,src:a.maker,dst:a.taker,received:now});
+    delete s.outbox;
+    s.receipt="Authenticated maker reply";
+    if(direct(a)){
+      check(await walletScript(raw,a.get)==="0014"+a.destination);
+      const t=await inspectOperator(a,s.messages);
+      s.btcLock={txid:t.lock.txid,vout:t.lock.vout};
+      if(s.messages.length===3){
+        await outgoing(s,k,await operatorRefundReply(a,s.messages,k));
+        await inspectOperator(a,s.messages);
+        s.stage="refund reply";
+      }else{
+        check(t.claim);
+        s.stage=t.release?"released":"lock evidence";
+      }
+    }else if(s.messages.length===3){
+      const paying=evmPayer(a),asset=paying?a.pay:a.get;
+      const f=decode(msg.payload,18,paying?"bbbbbi":"b-bbb",false);
+      check(hex(f[1])===bid&&string(f[5]).toLowerCase()===escrow&&
+        ec.utils.isValidSecretKey(f[3])&&hex(f[3])!==hex(k.view));
+      const other=proven(f[4],paying?"kbsf":"kbsl",id),own=pub(k.share);
+      check(hex(other)!==hex(own));
+      const joint=ec.Point.fromBytes(other).add(ec.Point.fromBytes(own));
+      check(!joint.is0());
+      s.joint=hex(joint.toBytes(true));
+      const claimer=paying?string(f[2]).toLowerCase():a.destination;
+      check(/^0x[0-9a-f]{40}$/.test(claimer)&&BigInt(claimer)>0n&&!f[6]&&
+        (!paying||claimer!==a.destination));
+      s.arc={chain:asset==="ETH"?1:5042,claimer,atoms:Number(paying?a.send:a.receive),duration:a.lock,
+        claim:commitment(paying?other:own),refund:commitment(paying?own:other),nonce:"0x"+bid.padStart(64,"0")};
+      if(paying)s.arc.owner=a.destination;
+      s.stage=paying?"escrow review":"awaiting escrow";
+    }else{
+      check(!evmPayer(a)&&s.stage==="awaiting escrow"&&s.messages.length===4);
+      const f=decode(msg.payload,19,"bbiiibi");
+      const owner=string(f[2]).toLowerCase(),start=Number(f[3])-a.lock,deadline=Number(f[7]);
+      check(hex(f[1])===bid&&/^0x[0-9a-f]{40}$/.test(owner)&&BigInt(owner)>0n&&owner!==a.destination&&
+        f[6].length===32&&Number.isSafeInteger(start)&&start>=s.deadline-660&&start<=now+60&&
+        f[4]-f[3]===BigInt(a.lock)&&f[5]-f[4]===BigInt(a.lock)&&
+        deadline>start+1800&&deadline<=start+a.lock-7200);
+      Object.assign(s.arc,{owner,start,deadline});
+      s.lock="0x"+hex(f[6]);
+      s.stage="lock evidence";
+    }
+    await operatorSession(raw,id,s);
+    return summary(s);
+  });
+}
+
+// Only the wallet can authorize a specific ciphertext and journal revision.
+// Persist the exact event before I/O. Only its original authorization can retry.
+export async function deliver(raw,id,approval,live){
+  const s=await operatorSession(raw,id);
+  check(!s?.historyOnly&&s?.outbox&&["draft","refund reply"].includes(s.stage));
+  const deadline=sendDeadline(s);
+  check(seconds()<deadline);
+  const route=approval?.route??"private-peer";
+  if(route==="private-peer")live=()=>true;
+  check(["private-peer","nostr-peer"].includes(route)&&(!s.route||s.route===route));
+  if(route==="nostr-peer")check(canApprove(s)&&typeof live==="function"&&approval.event===s.outbox.id&&approval.revision===s.revision&&
+    approval.offer===id&&approval.expires>Date.now()&&approval.expires<=Date.now()+60000&&live());
+  if(approval?.xbtAnchor){
+    check(route==="nostr-peer"&&s.stage==="draft"&&!s.xbtAnchor&&s.approved.get==="XBT"&&settlementSession(s)&&evmPayer(s.approved));
+    s.xbtAnchor=approval.xbtAnchor;
+  }
+  s.route=route;
+  s.receipt="Delivery uncertain";
+  s.stage=s.stage==="draft"?"awaiting maker":"awaiting claim";
+  await operatorSession(raw,id,s);
+  if(approval?.onQueued)await approval.onQueued(s);
+  check(live()&&seconds()<deadline&&(route==="private-peer"||approval.expires>Date.now()));
+  const {ack}=await native({type:route,event:s.outbox,...(route==="nostr-peer"?{approval:s.outbox.id}:{})});
+  check(ack===s.outbox.id);
+  s.receipt="Relay acknowledged";
+  await operatorSession(raw,id,s);
+  return summary(s);
+}
+
+// Only replay the already committed envelope, never generate a replacement.
+export async function retryEnvelope(raw,s,event,live){
+  const expiry=s.stage==="awaiting maker"?s.deadline:
+    s.stage==="awaiting claim"?Math.min(s.deadline+600,s.outbox.created_at+600):0;
+  check(canApprove(s)&&s.route==="nostr-peer"&&s.receipt==="Delivery uncertain"&&
+    event===s.outbox.id&&seconds()<expiry&&live());
+  const {ack}=await native({type:s.route,event:s.outbox,approval:event});
+  check(ack===event&&live());
+  s.receipt="Relay acknowledged";
+  await operatorSession(raw,s.offer,s);
+}
+// Never take evidence URLs or RPC methods from a Nostr envelope or the site.
+const native=msg=>chrome.runtime.sendNativeMessage("xyz.paperclip.dex_wallet",msg);
+export async function refreshPeer(raw,id,route="private-peer"){
+  const s=await operatorSession(raw,id);
+  check(["awaiting maker","awaiting claim","awaiting escrow","awaiting release"].includes(s?.stage));
+  check(["nostr-peer","private-peer"].includes(route)&&(s.route??"private-peer")===route);
+  const since=Math.max(seconds()-(route==="nostr-peer"?172800:3590),s.deadline-660);
+  const {events,complete}=await native({type:route,since});
+  check(Array.isArray(events)&&events.length<=(route==="nostr-peer"?256:96));
+  const expected=expectedType(s);
+  check(expected);
+  const found=await usingKeys(raw,s,async k=>{
+    for(const event of events){
+      try{
+        const m=await openEvent(event,k.identity,seconds());
+        // Every reply starts with field 1, the exact 28-byte bid ID.
+        if(matchesReply(s,m))return event;
+      }catch{}
+    }
+  });
+  if(found)return receivePeer(raw,id,found);
+  check(route!=="nostr-peer"||complete===true);
+  return summary(s);
+}
+// Serialize each port so a failed read cannot be confused with a later reply.
+// Never put a submission or wallet operation on these read-only ports.
+const streams=new Map();
+function streamRead(msg){
+  const key=msg.type+msg.source;
+  if(!streams.has(key))streams.set(key,[]);
+  const lanes=streams.get(key);
+  if(lanes.length<3&&!lanes.some(l=>!l.pending))lanes.push({pending:0,tail:Promise.resolve()});
+  const lane=lanes.reduce((a,b)=>a.pending<=b.pending?a:b);
+  lane.pending++;
+  const result=lane.tail.then(()=>new Promise((resolve,reject)=>{
+    clearTimeout(lane.timer);
+    const first=!lane.port;
+    const port=lane.port??=chrome.runtime.connectNative("xyz.paperclip.dex_wallet");
+    const timeout=setTimeout(fail,15000);
+    function finish(){
+      clearTimeout(timeout);
+      port.onMessage.removeListener(receive);
+      port.onDisconnect.removeListener(fail);
+    }
+    function fail(){
+      finish();lane.port=null;
+      port.disconnect();
+      reject(Error("RPC read unavailable"));
+    }
+    function receive(reply){
+      if(!reply||!Object.hasOwn(reply,"result"))return fail();
+      finish();
+      lane.timer=setTimeout(()=>{lane.port=null;port.disconnect()},10000);
+      resolve(reply);
+    }
+    port.onMessage.addListener(receive);
+    port.onDisconnect.addListener(fail);
+    try{port.postMessage(first?{evmReadStream:msg}:msg)}catch{fail()}
+  }));
+  lane.tail=result.catch(()=>{}).finally(()=>{lane.pending--});
+  return result;
+}
+export function reader(source,chain=5042){
+  check(chain===1||chain===5042);
+  return async(method,...params)=>{
+    const msg={type:chain===1?"eth-read":"arc-read",source,method,params};
+    const reply=await (privateEvm&&chrome.runtime.connectNative?streamRead(msg):native(msg));
+    check(reply&&Object.hasOwn(reply,"result"));
+    return reply.result;
+  };
+}
+export async function checkEvmProviders(chain){
+  const {finalizedSnapshot}=await import("./evidence/finalized.mjs");
+  return finalizedSnapshot(chain,[reader(0,chain),reader(1,chain)],async()=>true);
+}
+// An explicit balance check never requests signing, reveals a secret or
+// authorizes funding. Both providers must agree at the same finalized block.
+export async function checkPayerBalance(raw,id,revision,live){
+  const s=await operatorSession(raw,id),a=s.approved;
+  const chain=a.pay==="ETH"?1:5042;
+  check(s.revision===revision&&s.stage==="escrow review"&&a.network==="main"&&evmPayer(a)&&
+    (a.pay==="USDC"||a.pay==="ETH")&&s.arc.chain===chain&&s.arc.owner===a.destination&&
+    /^0x[a-f0-9]{40}$/.test(a.destination)&&Number.isSafeInteger(s.arc.atoms)&&
+    s.arc.atoms>0&&BigInt(s.arc.atoms)===BigInt(a.send));
+  const {finalizedSnapshot}=await import("./evidence/finalized.mjs");
+  check(live());
+  const snapshot=await finalizedSnapshot(chain,[reader(0,chain),reader(1,chain)],provider=>{
+    check(live());
+    return provider.request({method:"eth_getBalance",params:[a.destination,"latest"]});
+  });
+  check(live()&&/^0x(?:0|[1-9a-f][0-9a-f]{0,63})$/.test(snapshot.result));
+  return {height:snapshot.height,coversPrincipal:BigInt(snapshot.result)>=BigInt(a.send)*10000000000n};
+}
+// Check gas before committing funds and before revealing a swap secret. Neither
+// reader receives claim calldata. MetaMask still controls the actual gas fee.
+export async function checkArcGas(address,chain=5042){
+  check(/^0x[a-f0-9]{40}$/.test(address));
+  const read=[reader(0,chain),reader(1,chain)];
+  const {finalizedSnapshot}=await import("./evidence/finalized.mjs");
+  const [balance,...prices]=await Promise.all([
+    finalizedSnapshot(chain,read,p=>p.request({method:"eth_getBalance",params:[address,"latest"]})),
+    ...read.map(r=>r("eth_gasPrice"))
+  ]);
+  const values=[balance.result,...prices];
+  check(values.every(x=>/^0x(?:0|[1-9a-f][0-9a-f]{0,63})$/.test(x)));
+  const price=prices.map(BigInt).reduce((a,b)=>a>b?a:b);
+  check(price>0n&&BigInt(balance.result)>=2n*180000n*price);
+}
+// Rebuild the lock from the encrypted transcript. Results are informational,
+// never a cached permission to sign. Refresh again before any future spend.
+export async function checkMakerLock(raw,id,spend){
+  const s=await operatorSession(raw,id);
+  check(["lock evidence","funding signed","funding submitted","awaiting release","released","claim signed","claim submitted","awaiting escrow release","recoverable","recovery signed","recovery submitted"].includes(s?.stage));
+  if(s.approved.get==="USDC"||s.approved.get==="ETH"){
+    const {finalizedSwap}=await import("./evidence/finalized.mjs");
+    const {default:arcAbi,ethAbi}=await import("./evidence/abi.mjs");
+    const chain=s.approved.get==="ETH"?1:5042;
+    check(!evmPayer(s.approved)&&s.arc.chain===chain&&s.arc.claimer===s.approved.destination);
+    const snapshot=await finalizedSwap(s.arc,chain===1?ethAbi:arcAbi,[reader(0,chain),reader(1,chain)],s.lock,spend,s.disclosed?.hash);
+    check(snapshot.result.deadlines.every((v,i)=>v===s.arc.start+(i+1)*s.arc.duration));
+    return {asset:s.approved.get,coin:s.approved.pay,height:snapshot.height,stage:snapshot.result.stage,deadlines:snapshot.result.deadlines,
+      swap:snapshot.result.id,now:snapshot.result.now,
+      refundReveal:snapshot.result.refundReveal,settlement:snapshot.result.settlement,
+      outcome:snapshot.result.outcome,remaining:s.arc.deadline-snapshot.result.now};
+  }
+  const {a:chain,lock,refund}=await inspectOperator(s.approved,s.messages);
+  const {witnessOutput}=await import("./trusted-input.mjs");
+  const {remainingLock}=await import("./monitor.mjs");
+  const snap=await native({type:chain.toLowerCase()+"-output",txid:lock.txid,index:lock.vout});
+  const n={...snap[chain],observed:snap.observed};
+  const header=unhex(n.origin,chain==="XBT"?164:80);
+  unhex(n.block,32);
+  check(chain==="XBT"?n.headerVerified===true:n.block===hex(sha256(sha256(header)).reverse()));
+  const proof={coin:chain,raw:n.raw,pos:n.pos,branch:n.branch,height:n.height,
+    tip:n.hash,at:n.height-n.depth+1,root:hex(header.slice(36,68).reverse())};
+  witnessOutput(chain,lock,proof,n);
+  return {asset:chain,height:n.height,depth:n.depth,floor:n.floor,remaining:remainingLock(
+    refund.sequence,n.depth,n.parentMtp,n.tipMtp),unit:s.approved.unit};
+}

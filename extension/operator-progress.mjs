@@ -1,0 +1,369 @@
+// Display data only. Never pass the encrypted transcript or a wallet key to the view.
+const txid=id=>typeof id==="string"&&/^(?:0x)?[0-9a-f]{64}$/.test(id);
+const short=id=>id.slice(0,9)+"…"+id.slice(-7);
+export function missedFunding(row,now=Date.now()){
+  return ["lock evidence","funding signed","funding submitted"].includes(row.stage)&&
+    Number.isSafeInteger(row.sendBy)&&now>=row.sendBy*1000;
+}
+// The send cutoff prevents a new lock. An existing submission still needs confirmation.
+const closedBeforeSubmission=(row,now)=>row.stage!=="funding submitted"&&missedFunding(row,now);
+export function automation(row,now=Date.now()){
+  if(row.historyOnly||closedBeforeSubmission(row,now))return "";
+  if(row.autoPaused)return "paused";
+  if(!row.autoUntil)return "";
+  return row.autoUntil>now?"active":"paused";
+}
+
+// Presentation only. Never retire a journal, release an input or stop a
+// recovery check based on a bid deadline or a locally signed transaction.
+export function inactiveBid(row,now=Date.now()){
+  if(row.historyOnly||row.transfer||row.returnOnly||row.ownerPending||row.pendingAction||
+     row.disclosed||row.fundingProof||row.xmrTxid||row.lock||row.settlement||row.txid||
+     row.receipt==="Submission uncertain"||row.receipt==="Electrum acknowledged"||
+     row.funding&&!row.localFundingOnly)return "";
+  // A paying EVM account may still hold the deposit. Legacy receiving
+  // accounts may also have been pre-funded for gas.
+  if(row.settlementAccount&&!row.withdrawal&&
+    (["ETH","USDC"].includes(row.pay)||!row.gasRequested))return "";
+  if(["lock evidence","funding signed"].includes(row.stage)&&
+     (row.stage!=="funding signed"||row.localFundingOnly)&&
+     row.sendBy>0&&missedFunding(row,now))return "Funding window closed";
+  if(["awaiting claim","awaiting escrow"].includes(row.stage)&&
+     Number.isSafeInteger(row.replyUntil)&&row.replyUntil>0&&row.replyUntil*1000<=now)return "Reply window closed";
+  if(["awaiting maker","refund reply","needs contract"].includes(row.stage)&&
+     Number.isSafeInteger(row.expires)&&row.expires>0&&row.expires*1000<=now)return "Bid expired";
+  return "";
+}
+
+export function swapIndicator(rows,complete,now=Date.now()){
+  let active=0,attention=!complete;
+  for(const row of rows){
+    const stage=row.stage;
+    if(inactiveBid(row,now))continue;
+    const running=automation(row,now)==="active";
+    const finished=["draft cancelled","owner refunded","recovered",row.asset+" received"].includes(stage);
+    if(!row.transfer&&(!row.returnOnly||row.evmComplete)&&!running&&(finished||stage==="draft"))continue;
+    const waiting=["awaiting maker","awaiting claim","awaiting escrow"].includes(stage)&&
+      !row.returnOnly&&!row.transfer&&row.receipt!=="Submission uncertain"&&row.receipt!=="Delivery uncertain"&&
+      !(row.monitorUntil<=now)&&!(stage==="awaiting maker"&&row.expires*1000<=now);
+    if(row.historyOnly||row.autoPaused||stage==="counterparty swipe"||(!running&&!waiting))attention=true;
+    else active++;
+  }
+  return {active,attention};
+}
+
+const utxo=coin=>["XBT","BTC","LTC"].includes(coin);
+const ownerPayout=row=>["ETH","USDC"].includes(row.pay)&&utxo(row.asset)&&row.stage==="owner "+row.asset+" recoverable";
+
+function automaticTitle(row,first){
+  if(row.transfer==="fee")return "Checking the fee payment";
+  if(row.transfer)return "Checking the wallet transfer";
+  if(ownerPayout(row))return "Collecting "+row.asset;
+  if(row.stage===row.asset+" received")
+    return ["ETH","USDC"].includes(row.pay)&&utxo(row.asset)&&!row.feePaid?"Settling the coordination fee":"Finishing settlement";
+  return ({
+    "draft cancelled":"Returning unused funds",
+    "funding signed":"Rechecking the signed lock","refund reply":"Preparing the refund reply","escrow review":"Checking the escrow payment",
+    "lock evidence":"Verifying the "+first+" lock","owner locked":row.noticeStatus?"Verifying "+row.asset+" funding":"Notifying the maker",
+    "owner submission uncertain":"Verifying the EVM transaction",
+    "awaiting escrow release":"Checking escrow release",released:"Claiming "+first,
+    "refund ready":"Preparing the refund","swipe ready":"Preparing the timeout payout",
+    recoverable:"Checking recovery","owner refunded":"Returning unused funds",recovered:"Finishing recovery"
+  })[row.stage];
+}
+const titles={
+  draft:"Review swap","awaiting maker":"Waiting for maker","needs contract":"Preparing contract",
+  negotiated:"Terms agreed","contract notice":"Sharing contract details",
+  "monero lock prepared":"XMR lock prepared","monero lock submitted":"XMR lock submitted",
+  "monero sweep prepared":"XMR transfer prepared","monero sweep submitted":"XMR transfer submitted",
+  "awaiting monero lock":"Waiting for XMR lock","evm payout":"Finishing settlement",
+  "evm unused deposit":"Checking unused balance","counterparty swipe":"Counterparty claimed the timed-out lock",
+  recovered:"Funds recovered","draft cancelled":"Bid cancelled","owner refunded":"Funds refunded"
+};
+export function stageTitle(stage,coin){
+  if(titles[stage])return titles[stage];
+  return stage.replace(/^(evm|chain) /,coin+" ").replace("refundSpend","refund payout")
+    .replace("swipe","timeout payout").replace("withdraw ","withdrawal ").replace(/^./,c=>c.toUpperCase());
+}
+
+function moneroProgress(row){
+  const {stage,pay,asset,xmrTxid,xmrDepth,confirmations,chainIds={},evmIds={}}=row;
+  const first=pay==="XMR"?asset:pay;
+  const chain=utxo(first),lock=row.lock??chainIds.lock??evmIds.lock;
+  const sweep=row.sweepId??(stage.startsWith("monero sweep")||Number.isSafeInteger(confirmations)?row.payout:undefined);
+  const closed=stage==="draft cancelled",swiped=stage==="counterparty swipe";
+  const recovered=stage==="recovered"||stage==="owner refunded";
+  const complete=closed||(recovered||stage===asset+" received")&&(chain||row.evmComplete!==false);
+  const refund=recovered||swiped||row.outcome==="refunded"||/^(chain|evm) (refund|swipe)/.test(stage)||
+    !!sweep&&pay==="XMR";
+  const names=closed?["Closed"]:["Bid",first+" lock","XMR lock",refund?"Recovery":"Claim",refund?"Recovered":"Received"];
+  const lockVerified=txid(lock)&&(chain?row.lockDepth>=6:!!evmIds.lock||!!row.settlement||stage==="evm lock confirmed"||pay==="XMR"&&txid(xmrTxid));
+  const xmrVerified=txid(xmrTxid)&&xmrDepth>=10;
+  const claimed=txid(row.settlement)||txid(sweep)||complete&&!closed;
+  const firstDone=lockVerified||txid(xmrTxid);
+  const index=closed||stage==="draft"||stage==="awaiting maker"?0:
+    complete||sweep||/^evm (payout|fee|withdraw)/.test(stage)?4:
+    refund||xmrVerified||claimed||/^chain claim|^evm (release|claim)/.test(stage)?3:
+    firstDone||stage==="awaiting monero lock"||stage.startsWith("monero lock")?2:1;
+  const uncertain=row.receipt?.endsWith("uncertain")&&!complete;
+  let title=stageTitle(stage,first);
+  if(uncertain)title=row.receipt;
+  else if(!complete&&!refund){
+    if(index===1&&txid(lock))title="Verifying the "+first+" lock";
+    else if(index===1&&row.noticeCount===1&&!row.noticePending&&pay==="XMR")title="Waiting for the "+first+" lock";
+    else if(index===2&&stage==="monero lock submitted"&&xmrDepth===undefined)title="Waiting for release";
+    else if(index===2&&txid(xmrTxid))title="Verifying the XMR lock";
+    else if(index===2&&stage!=="monero lock prepared")title=pay==="XMR"?"Preparing the XMR lock":"Waiting for XMR lock";
+    else if(index===3&&stage==="contract notice")title=row.noticePending?"Sending release":"Waiting for the maker to claim";
+    else if(index===3&&stage==="monero lock submitted")title="Waiting for release";
+    else if(stage==="monero sweep submitted")title="Confirming XMR transfer";
+    else if(stage===asset+" received")title="Finishing settlement";
+  }
+  const locks=[];
+  function add(name,id,status,vout){
+    if(txid(id)&&!locks.some(l=>l.id===id))locks.push({name,id,status,vout});
+  }
+  const count=n=>n+(n===1?" confirmation":" confirmations");
+  const vout=chain?(pay==="XMR"?row.lockIndex:0):undefined;
+  add(first+" lock",lock,lockVerified?(chain?count(row.lockDepth):"Finalized"):
+    stage==="chain lock pending"?"Check submission":"Awaiting confirmation",vout);
+  add("XMR lock",xmrTxid,Number.isSafeInteger(xmrDepth)?count(xmrDepth):"Awaiting confirmation");
+  for(const [key,label] of Object.entries({claim:"claim",refund:"refund",refundSpend:"refund payout",swipe:"timeout payout"})){
+    const id=chainIds[key];
+    add(first+" "+label,id,row.payout===id?"Confirmed":stage==="chain "+key+" pending"?"Check submission":"Submitted");
+  }
+  for(const [key,label] of Object.entries({release:"release",claim:"claim",refund:"refund",fee:"fee",withdraw:"transfer"}))
+    add(first+" "+label,evmIds[key],"Finalized");
+  add(first+(refund?" refund":" claim"),row.settlement,"Finalized");
+  add(first+" transaction",row.evmPending,stage.endsWith(" pending")?"Check submission":"Submitted");
+  add("XMR transfer",sweep,Number.isSafeInteger(confirmations)?count(confirmations):
+    stage==="monero sweep prepared"?"Prepared":"Awaiting confirmation");
+  add(first+" payout",row.payout,complete||swiped?"Confirmed":"Checking");
+  const depth=index===2&&txid(xmrTxid)?xmrDepth:index===4&&txid(sweep)?confirmations:undefined;
+  const meter=!complete&&Number.isSafeInteger(depth)&&depth>=0&&depth<10?
+    {label:index===2?"XMR lock confirmations":"XMR transfer confirmations",depth}:undefined;
+  const target=chain&&index===1&&!firstDone&&txid(lock)?{coin:first,txid:lock,index:vout}:
+    chain&&/^chain (claim|refund|refundSpend|swipe) submitted$/.test(stage)?
+      {coin:first,txid:chainIds[stage.split(" ")[1]],index:0}:undefined;
+  return {names,title,index,complete,warning:swiped||!!uncertain||refund&&!complete,locks,meter,target,
+    checked:closed?[true]:[index>0,lockVerified,xmrVerified,claimed,complete]};
+}
+
+export function progress(row,now=Date.now()){
+  const {stage,asset,pay,funding,receipt}=row;
+  const mode=automation(row,now);
+  if(row.monero)return moneroProgress(row);
+  const payingEvm=pay==="ETH"||pay==="USDC";
+  const first=payingEvm?pay:asset,second=payingEvm?asset:pay;
+  const direct=first!=="ETH"&&first!=="USDC";
+  const expired=stage==="draft"&&row.expires*1000<=now;
+  const recovery=["recoverable","recovery signed","recovery submitted","recovered"].includes(stage);
+  const timeout=/^(refund (ready|signed|submitted)|timeout waiting|swipe )/.test(stage);
+  const settled=stage==="recovered"||stage===asset+" received"||stage==="draft cancelled"||stage==="owner refunded";
+  const complete=settled&&!mode&&!row.transfer;
+  const noticePending=row.noticeStatus==="uncertain"&&stage==="owner locked";
+  const uncertain=receipt==="Submission uncertain"||receipt==="Delivery uncertain";
+  const names=stage==="draft cancelled"?["Closed"]:stage==="owner refunded"?["Bid",first+" lock","Refunded"]:
+    ["Bid",first+" lock",second+" lock",recovery?"Recovery":timeout?"Timeout":"Claim",recovery?"Recovered":"Received"];
+  const index=settled?names.length-1:["draft","awaiting maker"].includes(stage)?0:
+    ["refund reply","awaiting claim","awaiting escrow","escrow review","lock evidence"].includes(stage)||row.pendingAction==="lock"?1:
+    ["funding signed","funding submitted","owner locked"].includes(stage)?2:
+    ownerPayout(row)?4:3;
+  const maker=row.makerProof;
+  const verified=payingEvm&&!!row.makerLock||row.makerLock&&maker?.txid===row.makerLock&&maker.asset===first&&
+    Number.isSafeInteger(maker.at)&&Number.isSafeInteger(maker.height)&&maker.height>0&&
+    (!direct||Number.isSafeInteger(maker.depth)&&maker.depth>=6);
+  const closed=closedBeforeSubmission(row,now);
+  const title=row.historyOnly?"Backup · "+stage:closed?"Funding window closed":mode==="paused"?"Checking saved transaction":expired?"Bid window expired":
+    row.preview?"Checking "+asset+" funding":noticePending?"Waiting for the "+asset+" lock":uncertain&&!complete?receipt:
+    (mode==="active"&&automaticTitle(row,first))||row.transfer&&"Check the pending transfer"||
+    ownerPayout(row)&&"Collect your "+asset||({
+    draft:row.settlementAccount&&(payingEvm||!row.gasRequested)?"Check funding":"Review swap","awaiting maker":"Waiting for the maker","refund reply":"Review refund terms",
+    "awaiting claim":"Waiting for claim details","awaiting escrow":"Waiting for escrow",
+    "escrow review":"Review the escrow payment","lock evidence":verified?first+" lock checked":"Verify the "+first+" lock",
+    "owner locked":row.noticeStatus?"Check "+asset+" funding":"Send the lock confirmation",
+    "owner released":"Waiting for the maker to claim","owner submission uncertain":"Check the EVM transaction",
+    "owner refunded":"Escrow refunded","draft cancelled":"Cancelled",
+    "funding signed":second+" lock signed","funding submitted":"Checking "+second+" funding",
+    "awaiting release":"Waiting for "+first+" release","awaiting escrow release":"Check the escrow status",
+    "refund ready":"Review "+first+" refund","refund signed":first+" refund prepared","refund submitted":"Checking "+first+" refund",
+    "timeout waiting":"Waiting for the second "+first+" deadline","swipe ready":"Review "+first+" timeout payout",
+    "swipe signed":first+" payout signed","swipe submitted":"Checking "+first+" payout",
+    released:first+" claim available",recoverable:"Review "+second+" recovery",recovered:second+" recovered"
+  })[stage]||stage.charAt(0).toUpperCase()+stage.slice(1);
+  const proof=row.fundingProof;
+  const released=payingEvm&&txid(row.releaseHash)&&txid(funding);
+  const evidenced=!!funding&&proof?.txid===funding&&Number.isSafeInteger(proof.depth)&&proof.depth>=6&&Number.isSafeInteger(proof.at);
+  const warning=closed||mode==="paused"||!complete&&(expired||recovery||uncertain||timeout);
+  if(stage==="draft cancelled")return {names,title,index,complete,warning,locks:[],checked:[true]};
+  if(stage==="owner refunded")return {names,title,index,complete,warning,
+    locks:[{name:first+" lock",id:row.makerLock,status:"Finalized"},{name:"Refund",id:row.txid,status:"Finalized"}],
+    checked:[true,true,true]};
+  const locks=[
+    {name:first+" lock",id:row.makerLock,vout:row.makerVout,
+      status:row.makerLock?(recovery?"Refund verified":settled?"Claim verified":
+        verified?(direct?maker.depth+" confirmations":"Finalized"):(direct?"From contract":"Maker reported")):"Waiting",
+      observed:verified?maker?.at:undefined},
+    {name:second+" lock",id:funding??row.preview?.txid,vout:row.preview?.index??(funding?row.fundingVout??0:undefined),
+      status:row.preview?"Checking confirmations":!funding?"Waiting":released?"Verified at release":evidenced?proof.depth+" confirmations":stage==="funding signed"?"Signed locally":
+        stage==="funding submitted"?(uncertain?"Check submission":"Awaiting confirmation"):"Check settlement",
+      observed:evidenced?proof.at:undefined}
+  ];
+  if(row.releaseHash)locks.push({name:first+" release",id:row.releaseHash,status:"Finalized"});
+  if(row.claimHash)locks.push({name:first+" claim",id:row.claimHash,status:"Finalized"});
+  if(row.payoutHash)locks.push({name:second+" payout",id:row.payoutHash,
+    status:row.payout==="confirmed"?"Confirmed":row.payout==="signed"?"Signed locally":"Check confirmation"});
+  if(row.refund)locks.push({name:first+" refund",id:row.refund,status:"Confirmed"});
+  if(row.txid)locks.push({name:recovery?second+" recovery":timeout&&stage.startsWith("refund ")?first+" refund":
+    timeout||row.refund&&direct?first+" timeout payout":first+" claim",id:row.txid,
+    status:settled?"Confirmed":uncertain?"Check submission":stage.endsWith(" signed")?"Signed locally":"Awaiting confirmation"});
+  return {names,title,index,complete,warning,locks,
+    checked:[index>0,!!verified,!!evidenced||released,settled||txid(row.claimHash),complete]};
+}
+
+// Counts are for the open detail only. Never use them as proof or journal them.
+export function previewLock(row,script,reply,now=Date.now()){
+  if(row.stage!=="owner locked"||row.asset!=="XBT"||!["USDC","ETH"].includes(row.pay)||
+    row.historyOnly||row.funding||!row.anchored||!reply||reply.script!==script||reply.amount!==row.receive||
+    !/^[1-9][0-9]*$/.test(reply.amount)||!/^0014[0-9a-f]{40}$/.test(script))return;
+  return candidateView(row,reply,reply,now);
+}
+
+// findPayerOutput has matched the raw transaction to the journal's exact
+// script and amount. A separate native read must agree on the outpoint.
+export function previewCandidate(row,point,reply,now=Date.now()){
+  if(row.stage!=="owner locked"||!["BTC","LTC"].includes(row.asset)||!["USDC","ETH"].includes(row.pay)||
+    row.historyOnly||row.funding||row.anchored||!Number.isSafeInteger(point?.height)||point.height<=0||
+    !(reply?.count>0))return;
+  return candidateView(row,point,reply,now);
+}
+
+function candidateView(row,point,reply,now){
+  const view={...row,preview:{txid:point.txid,index:point.index}};
+  const target=confirmationTarget(view);
+  if(target&&confirmationCount(target,reply,now)!==undefined)return view;
+}
+
+export function confirmationTarget(row){
+  if(row.historyOnly||row.autoPaused&&row.stage!=="lock evidence")return;
+  const {stage,pay,asset}=row;
+  let coin,id,index=0;
+  if(row.monero){
+    const target=moneroProgress(row).target;
+    if(!target)return;
+    ({coin,txid:id,index}=target);
+  }else if(stage==="owner locked"&&row.preview){
+    coin=asset;id=row.preview.txid;index=row.preview.index;
+  }else if(stage==="funding submitted"){
+    coin=pay;id=row.funding;
+  }else if(stage==="lock evidence"&&!missedFunding(row)){
+    coin=asset;id=row.makerLock;index=row.makerVout;
+  }else if(["claim submitted","refund submitted","swipe submitted","recovery submitted"].includes(stage)){
+    coin=stage==="recovery submitted"?pay:asset;id=row.txid;
+  }else if(ownerPayout(row)&&["submitted","acknowledged"].includes(row.payout)){
+    coin=asset;id=row.payoutHash;
+  }
+  if(utxo(coin)&&txid(id)&&id.length===64&&
+      Number.isSafeInteger(index)&&index>=0&&index<65536)return {coin,txid:id,index};
+}
+
+export function confirmationCount(target,reply,now=Date.now()){
+  if(reply&&reply.coin===target.coin&&reply.txid===target.txid&&reply.index===target.index&&
+      !reply.error&&Number.isSafeInteger(reply.observed)&&reply.observed<=now+5000&&now-reply.observed<60000&&
+      Number.isSafeInteger(reply.count)&&reply.count>=0&&reply.count<10000000)return reply.count;
+}
+
+export function renderProgress(row,{el,button}){
+  const {names,title,index,complete,warning,locks,checked,meter:saved}=progress(row);
+  const card=el("section","","swap-progress"+(warning?" attention":complete?" settled":""));
+  card.setAttribute("aria-label","Swap progress");
+  if(!row.historyOnly&&row.stage!=="counterparty swipe"&&!complete&&!row.autoPaused&&row.stage!=="draft"&&!closedBeforeSubmission(row))card.classList.add("in-flight");
+  const head=el("div"),track=el("ol");
+  head.append(el("strong",title),el("small",complete?"Complete":"Step "+(index+1)+" of "+names.length));
+  names.forEach((name,i)=>{
+    const step=el("li","",i===index&&!complete?"current":checked[i]?"done":i<index?"unchecked":"");
+    if(i<index&&!checked[i])step.title="No local confirmation saved";
+    step.append(el("span","","step-marker"),el("span",name));
+    if(i===index)step.setAttribute("aria-current","step");
+    track.append(step);
+  });
+  card.append(head,track);
+  if(!row.historyOnly&&row.stage==="owner locked"&&row.noticeStatus==="uncertain"&&!row.preview){
+    card.append(el("small","Your "+row.pay+" lock is confirmed. Relay receipt pending. "+(automation(row)==="active"?
+      "Paperclip is checking for the maker’s "+row.asset+".":"Check the maker’s "+row.asset+" before continuing.")+" Don’t send another deposit.","proof-note"));
+  }
+  const target=confirmationTarget(row);
+  if(target||saved){
+    const meter=el("div","","swap-depth"),line=el("div"),bar=el("progress");
+    const label=saved?.label??target.coin+" confirmations";
+    bar.max=saved?10:6;
+    bar.setAttribute("aria-label",label);
+    bar.hidden=!saved;
+    if(saved)bar.value=saved.depth;
+    line.append(el("span",label),el("b",saved?saved.depth+" of "+bar.max:"Checking…"));
+    line.setAttribute("aria-live","polite");
+    meter.append(line,bar);
+    card.append(meter);
+  }
+  if(checked.some((ok,i)=>i<index&&!ok)){
+    card.append(el("small","Dashed steps have no saved confirmation."+(complete||row.historyOnly||row.autoUntil?"":" Check settlement before continuing."),"proof-note"));
+  }
+  const transactions=el("details","","swap-menu");
+  const titleLine=el("summary","Transactions");
+  titleLine.append(el("span",String(locks.filter(lock=>txid(lock.id)).length)));
+  transactions.append(titleLine);
+  for(const lock of locks){
+    const valid=txid(lock.id),item=el(valid?"details":"div","","lock-row");
+    const line=el(valid?"summary":"div");
+    line.append(el("b",lock.name),el("span",lock.status));
+    if(target&&lock.id===target.txid)line.lastChild.classList.add("depth-status");
+    item.append(line);
+    if(valid){
+      line.append(el("small",short(lock.id)));
+      const code=el("code",lock.id,"receive-address");
+      const copy=button("Copy transaction ID",async e=>{
+        if(!e.isTrusted)return;
+        try{await navigator.clipboard.writeText(lock.id);copy.textContent="Copied"}
+        catch{copy.textContent="Select the ID above to copy"}
+      },"quiet");
+      if(Number.isInteger(lock.vout))item.append(el("small","Output "+lock.vout));
+      if(lock.observed)item.append(el("small",(lock.id===target?.txid?"Last proof · "+lock.status+" · ":"Checked ")+new Date(lock.observed).toLocaleString()));
+      item.append(code,copy);
+    }
+    transactions.append(item);
+  }
+  card.append(transactions);
+  return card;
+}
+
+// Update in place so expanded transaction IDs and user focus survive polling.
+export function confirmationReader(card,row,live){
+  const target=confirmationTarget(row),meter=card.querySelector(".swap-depth");
+  if(!target||!meter)return;
+  const value=meter.querySelector("b"),bar=meter.querySelector("progress");
+  const status=card.querySelector(".depth-status"),original=status?.textContent;
+  let reading=false;
+  return async initial=>{
+    if(reading||!live())return;
+    reading=true;
+    let count;
+    try{
+      if(initial)count=confirmationCount(target,initial);
+      else if(await chrome.permissions.contains({permissions:["nativeMessaging"]})&&live()){
+        const reply=await chrome.runtime.sendNativeMessage("xyz.paperclip.dex_wallet",
+          {type:"swap-confirmations",...target});
+        count=confirmationCount(target,reply);
+      }
+    }catch{}finally{reading=false}
+    if(!live()||!card.isConnected)return;
+    bar.hidden=count===undefined;
+    if(count===undefined){
+      value.textContent="Unavailable";
+      if(status)status.textContent=row.makerProof?.txid===target.txid?"Count unavailable":original;
+      return;
+    }
+    bar.value=Math.min(count,bar.max);
+    value.textContent=count<bar.max?count+" of "+bar.max:count+(row.makerProof?.txid===target.txid||row.preview&&!row.autoUntil?" · Confirmed":" · Checking proof");
+    if(status)status.textContent=count===0?"In mempool":count+(count===1?" confirmation":" confirmations");
+  };
+}

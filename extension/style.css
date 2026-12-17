@@ -1,0 +1,27 @@
+*{box-sizing:border-box}body{max-width:580px;margin:40px auto;padding:20px;background:#faf7ef;color:#102840;font:15px/1.5 system-ui}.popup{width:355px;margin:0;font-size:14px}header,section div,.line{display:flex;align-items:center;gap:10px}header{font-size:20px;font-weight:800}img{width:32px}p,small{color:#465970}section{background:#fffef9;border:1px solid #dbded5;border-radius:14px;padding:15px;margin:12px 0}section div{justify-content:space-between;margin:7px 0}b{overflow-wrap:anywhere;text-align:right;min-width:0;max-width:71%}button,input{padding:11px;border:1px solid #dbded5;border-radius:9px;font:inherit}button{cursor:pointer;background:#102840;color:white;font-weight:650}button:hover,#save{background:#ff702e;color:#102840}input{flex:1;min-width:0}label{font-weight:700}#status,small{font-weight:600;color:#9a3609}.popup button{width:100%;margin:3px 0}
+.popup:has(#review.live-offer){padding-block:8px;max-width:100%}
+.popup:has(#review.live-offer) button:not(#settings,#wallet-home){padding-block:7px}
+.popup:has(#review.live-offer) #review{font-size:13px}
+.popup:has(#review.live-offer) #summary{margin:8px 0;padding:9px 12px}
+.popup:has(#review.live-offer) #summary div{margin:2px 0}
+.popup:has(#review.live-offer) #review :is(p,h2){margin:5px 0}
+#rehearse{background:#ff702e;color:#102840}
+#sign-test p{font-size:12px;line-height:1.4}
+#rehearse:disabled{opacity:.7}
+#servers select{float:right;background:#f5f2e9;color:#102840;border:1px solid #dbded5;padding:6px;font:inherit;font-size:13px;border-radius:8px}
+#servers label{display:inline-block;padding:5px 0}
+#servers input[readonly]{background:#faf7ef;color:#465970}
+#servers small,details code{overflow-wrap:anywhere}
+@media(min-width:600px){body.popup{width:520px;margin:32px auto}}
+#payment{width:min(329px,calc(100vw - 20px));max-height:calc(100vh - 16px);border:1px solid #dbded5;border-radius:16px;background:#faf7ef;color:#102840;padding:14px;font-size:13px}
+#payment::backdrop{background:#071b30b3}
+#payment h2,#payment p{margin:0 0 6px}
+#payment section{padding:6px 10px;margin:8px 0}
+#payment section div{margin:4px 0;font-variant-numeric:tabular-nums}
+#payment label{display:block;margin:12px 0 6px}
+#payment summary{cursor:pointer;color:#983611;font-weight:bold}
+#payment #scripts div{display:block}
+#payment #scripts b{display:block;text-align:left;max-width:none;font:12px/1.4 monospace}
+#payment #cancel-test{color:#102840;background:transparent;border:1px solid #a8b3ba}
+#payment #approve-test:disabled{background:#dfe2e1;color:#485866;cursor:default}
+#payment #approve-test:enabled{background:#ff702e;color:#102840}

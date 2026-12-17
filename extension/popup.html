@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><title>Paperclip DEX Wallet · Beta</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="portfolio.css" />
+  <link rel="stylesheet" href="wallet-theme.css" />
+  <script src="servers.js" defer></script>
+  <script src="calc.js" defer></script>
+  <script src="offer.js" defer></script>
+  <script src="popup.js" defer></script>
+  <body class="popup">
+    <header><button id="wallet-home" type="button" aria-label="Wallet home" title="Wallet home"><img src="mark.svg" alt="">Paperclip DEX Wallet <span>Beta</span></button><button id="settings" title="Connections">Connections</button></header>
+    <div class="network-strip"><strong>Mainnet</strong>Private beta</div>
+    <div id="welcome" hidden>
+      <h2>Your wallet, on this device</h2>
+      <p>Create a new wallet or restore your 24-word Paperclip backup. Keep your recovery words offline.</p>
+    </div>
+    <main id="setup" hidden></main>
+    <div id="status" role="alert"></div>
+    <article id="review" hidden>
+    <h2>Review estimate</h2>
+    <div id="review-route" hidden></div>
+    <p id="message" role="status">
+      Select an offer on Paperclip DEX to review it here.
+    </p>
+    <section id="summary" hidden></section>
+    <div id="sign-test" hidden>
+      <button id="rehearse">Check signatures locally</button>
+      <button id="practice" hidden>Simulate payment</button>
+      <p role="status" id="result">Uses temporary keys. No bid or payment will be sent.</p>
+    </div>
+    <p id="read-only">Review only. No deposits or payments. Network fees excluded.</p>
+    <section id="private-bid" hidden>
+      <label id="match-account" hidden><input type="checkbox" id="address-ok"> The network and address match my wallet</label>
+      <label>DEX wallet password<input id="bid-password" type="password" maxlength="256" autocomplete="off"></label>
+      <button id="draft">Review bid</button>
+      <p id="draft-result" role="status"></p>
+    </section>
+    <button id="discard" hidden>Close review</button></article>
+    <button id="wallet" hidden>Set up wallet</button>
+    <button id="open-dex" hidden>Open Paperclip DEX</button>
+    <dialog id="payment" aria-labelledby="payment-title">
+      <h2 id="payment-title">Payment simulation</h2>
+      <p>Simulation only. A disposable key signs a fictional input. No bid or payment leaves this device.</p>
+      <section id="breakdown"></section>
+      <details id="technical"><summary>Transaction details</summary><section id="scripts"></section></details>
+      <label><input type="checkbox" id="confirm-test" /> I checked the amounts and fees</label>
+      <button id="approve-test" disabled>Approve simulation</button>
+      <button id="cancel-test">Cancel</button>
+    </dialog>
+  </body>
+</html>

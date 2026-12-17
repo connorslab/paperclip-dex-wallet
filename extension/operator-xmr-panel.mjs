@@ -1,0 +1,345 @@
+import {renderProgress,stageTitle} from "./operator-progress.mjs";
+import {feePreview} from "./operator-fees.mjs";
+
+const names={XMR:"XMR",BTC:"BTC",LTC:"LTC",XBT:"XBT",ETH:"ETH",USDC:"USDC (Arc)"};
+const units=coin=>coin==="XMR"?12:8;
+const atoms=value=>{
+  if(typeof value!=="string"||!/^(0|[1-9][0-9]{0,77})$/.test(value))throw Error("Invalid amount");
+  return BigInt(value);
+};
+function amount(value,digits){
+  const n=atoms(value).toString().padStart(digits+1,"0");
+  return (n.slice(0,-digits)+"."+n.slice(-digits)).replace(/\.?0+$/,"");
+}
+const address=value=>typeof value==="string"&&/^0x[0-9a-fA-F]{40}$/.test(value)&&BigInt(value)>0n;
+// The parent supplies its trusted click, wallet session and swap lock wrappers.
+// Never retain raw wallet material between review and approval.
+export function renderMonero({row,account,body,status,run,act,el,field,button,returnToList,enabled,watchDraft,watchProgress,detail}){
+  const {pay,asset,stage,historyOnly,settlementAccount:wallet}=row;
+  const draft=stage==="draft",payer=pay==="XMR",other=payer?asset:pay;
+  const network=other==="ETH"?"Ethereum":other==="USDC"?"Arc":null;
+  const returning=row.returnOnly===true;
+  const inFlight=returning&&["evm withdraw pending","evm withdraw submitted"].includes(stage);
+  const settled=stage==="recovered"||stage===asset+" received"||stage==="owner refunded";
+  const finished=stage==="draft cancelled"||returning&&row.evmComplete===true||settled&&(!network||row.evmComplete!==false);
+  const attention=stage==="counterparty swipe";
+  const active=!historyOnly&&!finished&&!attention&&row.autoUntil>Date.now();
+  const xmrDraft=draft&&payer&&!returning&&!active&&!historyOnly&&enabled;
+  const beforeAcceptance=!returning&&(draft||stage==="awaiting maker");
+  const pastDeadline=()=>beforeAcceptance&&!(row.expires*1000>Date.now());
+  const expired=pastDeadline();
+  const menu=title=>{
+    const box=el("details","","swap-menu");
+    box.append(el("summary",title));
+    body.append(box);
+    return box;
+  };
+  const note=(text,warn=false)=>el("p",text,warn?"approval-warning":"settle-note");
+  if(!body.querySelector(".swap-heading")){
+    const heading=el("div","","swap-heading");
+    heading.append(el("h3",names[pay]+" → "+names[asset]),
+      button("‹ Swaps",e=>{if(e.isTrusted)returnToList(row)},"swap-back"));
+    body.append(heading);
+  }
+  const returned=returning&&finished&&row.receipt==="EVM transaction finalized";
+  const title=returning?(finished?(returned?"Balance returned":"Expired bid closed"):
+    inFlight?(stage.endsWith("submitted")?"Return submitted":"Return pending"):"Bid expired"):stageTitle(stage,other);
+  const compact=draft||expired||returning||stage==="draft cancelled";
+  const card=compact?el("section","","swap-progress"+(finished?" settled":expired||returning&&!active?" attention":"")):
+    renderProgress(row,{el,button});
+  if(compact){
+    const head=el("div");
+    head.append(el("strong",expired?"Bid expired":title),
+      el("small",historyOnly?"View only":finished?"Closed":active?"Automatic":"Monero"));
+    card.append(head);
+  }
+  body.append(card);
+  watchProgress?.(card);
+  const values=el("div","","swap-values");
+  if(returning){
+    if(!network||!wallet||payer===(asset==="XMR")){
+      body.append(note("Could not verify the return account.",true));
+      return;
+    }
+    const coin=other+" on "+network;
+    const explanation=returned?"The unused "+coin+" was returned to the saved address.":
+      finished?"The bid expired. No return transaction was recorded for "+coin+".":
+      inFlight?"The bid expired. The wallet prepared a return of the unused "+coin+" to the saved address.":
+      "This bid expired without a swap. Any unused "+coin+" can go back to the saved address.";
+    body.append(note(explanation));
+  }else if(!expired){
+    for(const [caption,quantity,coin] of [["You pay",row.send,pay],["Receive before fees",row.receive,asset]]){
+      const leg=el("div","","token-leg"),token=el("span","","token-label"),icon=el("img");
+      icon.src=coin+".png";icon.alt="";
+      token.append(icon,names[coin]);
+      leg.append(el("small",caption),el("strong",amount(quantity,units(coin))),token);
+      values.append(leg);
+    }
+    body.append(values);
+  }
+  const review=el("section","","lock-scope swap-terms");
+  review.hidden=true;
+  body.append(review);
+  if(historyOnly)body.append(note("Restored record. Later payments may be missing. Check both chains before sending any funds.",true));
+  else if(attention)body.append(note("The counterparty spent the timed-out lock. Check both chains and your latest backup before taking further action.",true));
+  else if(active){
+    const live=el("section","","swap-live");
+    live.append(el("strong",returning?"Automatic return approved":"Automatic settlement approved"),
+      el("p",inFlight?"The wallet checks for confirmation automatically.":
+        returning?"The wallet automatically returns any balance left after the network fee.":
+        "Keep the browser open and the wallet unlocked for settlement or recovery."),
+      el("small","Approved until "+new Date(row.autoUntil).toLocaleString()));
+    const scope=el("section","","swap-active");
+    scope.append(live);
+    body.append(scope);
+  }else if(!finished&&!expired&&!enabled)body.append(note("Review only. Swap approvals are off.",true));
+  if(row.receipt&&(returning?inFlight:compact||row.receipt.endsWith("uncertain")))body.append(note(row.receipt.replace(/^EVM /,network+" "),row.receipt.endsWith("uncertain")));
+  const info=network&&menu("Settlement account · "+network);
+  function accountDetails(d){
+    if(d.chain!==(other==="ETH"?1:5042))return;
+    if(address(d.address))field("Settlement address",d.address,info);
+    if(address(d.external))field(returning?"Return address":payer?"External payout address":"External funding address",d.external,info);
+  }
+  if(info){
+    info.hidden=!wallet||xmrDraft;
+    if(wallet)accountDetails(wallet);
+  }
+  const records=menu("Swap details and recovery");
+  if(row.receipt&&!compact&&!row.receipt.endsWith("uncertain"))records.append(note(row.receipt));
+  for(const [label,value] of [["Bid ID",row.bid],["Offer ID",row.offer]]){
+    if(value)field(label,value,records);
+  }
+  records.append(note("Keep your recovery words and the latest encrypted swap backup. Restored swaps are view only."));
+  if(historyOnly||finished||attention||!enabled||active&&(!beforeAcceptance||!network))return;
+
+  const monitor=typeof watchDraft==="function"&&(!!network||xmrDraft);
+  let watching=monitor&&!!network&&(beforeAcceptance||returning);
+  let expiryTimer,reading=0,waiting=watching&&!active&&(returning||draft),checkFees,approval;
+  let nextXmrRead=0,checkXmrBalance=false;
+  // Expiry can change the kind of approval without changing the journal revision.
+  // Retire the old controls, then let the freshly read row select the next view.
+  function retireBid(){
+    ++reading;
+    waiting=false;
+    clearTimeout(expiryTimer);
+    checkFees?.remove();
+    approval?.remove();
+    values.remove();
+    review.replaceChildren();
+    review.hidden=true;
+    card.querySelector("strong").textContent="Bid expired";
+    card.querySelector("ol")?.remove();
+    card.classList.remove("in-flight");
+    card.classList.add("attention");
+    if(xmrDraft&&info)info.hidden=true;
+    status.textContent=network&&monitor&&detail?"Checking the saved bid…":"Bid expired. Reopen the saved swap to refresh.";
+  }
+  const showQuote=async(raw,current,automatic=false)=>{
+    const request=++reading;
+    const live=()=>request===reading&&current()&&review.isConnected;
+    if(!live())return;
+    if(pastDeadline())return retireBid();
+    if(xmrDraft){
+      nextXmrRead=Infinity;
+      checkFees.disabled=true;
+    }
+    if(!automatic||review.hidden)status.textContent=returning?"Checking the unused balance…":"Checking balances and fee limits…";
+    try{
+      const {quoteMonero,approveMonero}=await import("./operator-xmr-auto.mjs");
+      if(!live())return;
+      const quote=await quoteMonero(raw,row,account);
+      if(!live())return;
+      if(pastDeadline())return retireBid();
+      const {chain,xmrFee,id,until}=quote;
+      const expires=beforeAcceptance?Math.min(until,row.expires*1000):until;
+      if(!id||!Number.isSafeInteger(until)||!Number.isSafeInteger(expires)||expires<=Date.now()||
+        (chain.returnOnly??false)!==returning||!returning&&!atoms(xmrFee)||chain.offer!==row.offer||chain.bid!==row.bid)throw Error();
+      clearTimeout(expiryTimer);
+      let used=false;
+      function expire(){
+        expiryTimer=setTimeout(()=>{
+          if(used||!review.isConnected)return;
+          if(pastDeadline())return retireBid();
+          approval?.remove();
+          if(xmrDraft&&info)info.hidden=true;
+          checkFees.hidden=false;
+          checkFees.textContent=returning?"Review return again":"Review fees again";
+          review.replaceChildren(el("small","Quote expired. "+checkFees.textContent+"."));
+        },Math.max(0,expires-Date.now()));
+      }
+      const costs=el("div","","swap-limits");
+      function cost(label,value,coin,digits=units(coin)){
+        const line=el("div",label,"approval-line");
+        line.append(el("b",amount(value,digits)+" "+names[coin]));
+        costs.append(line);
+      }
+      if(network){
+        // A resumed swap can already have its principal locked.
+        const missing=atoms(chain.required)-atoms(chain.available);
+        if(atoms(chain.shortfall)!==(missing>0n?missing:0n)||chain.asset!==other||
+          chain.chain!==(other==="ETH"?1:5042)||chain.owner!==!payer||
+          !address(chain.address)||!address(chain.external)||chain.address.toLowerCase()===chain.external.toLowerCase()||
+          wallet&&(wallet.address!==chain.address||wallet.chain!==chain.chain||wallet.external!==chain.external))
+          throw Error();
+      }
+      const charge=returning?0n:network&&payer?feePreview(pay,row.send).amount:atoms(chain.charge);
+      if(charge)cost("Coordination fee · 2%",String(charge),pay,network&&!payer?18:units(pay));
+      if(!returning)cost("Max XMR fee per transfer",xmrFee,"XMR");
+      // Once a balance has been quoted, a partial or missing refresh must
+      // never unlock claim-gas funding or approval.
+      if(xmrDraft&&("xmrRequired" in quote||"xmrAvailable" in quote||"xmrShortfall" in quote))checkXmrBalance=true;
+      if(checkXmrBalance){
+        const required=atoms(quote.xmrRequired),available=atoms(quote.xmrAvailable);
+        const shortfall=atoms(quote.xmrShortfall);
+        if(required!==atoms(row.send)+charge+atoms(xmrFee)||
+          shortfall!==(required>available?required-available:0n))throw Error();
+        cost("Spendable XMR",quote.xmrAvailable,"XMR");
+        cost("Total required incl. fees",quote.xmrRequired,"XMR");
+        if(shortfall){
+          cost("XMR shortfall",quote.xmrShortfall,"XMR");
+          if(info)info.hidden=true;
+          if(monitor){
+            waiting=true;
+            if(!watching){
+              watching=true;
+              watchDraft(refresh,0);
+            }
+          }
+          review.hidden=false;
+          review.replaceChildren(costs,el("p","Only unlocked XMR is spendable. "+
+            (waiting?"The wallet rechecks automatically.":"Check again when more XMR is available.")));
+          checkFees.textContent="Check balance again";
+          status.textContent="";
+          expire();
+          return;
+        }
+      }
+      if(info&&info.hidden){
+        if(!info.querySelector("code"))accountDetails(chain);
+        info.hidden=false;
+      }
+      if(returning){
+        const balance=atoms(chain.available),fee=atoms(chain.maxTotalFee),net=atoms(chain.returnAmount);
+        if(!fee||chain.principal!=="0"||chain.charge!=="0"||chain.required!=="0"||
+          chain.total!==chain.maxTotalFee||chain.networkFee!==chain.total||
+          net!==(balance>fee?balance-fee:0n)||chain.index!==wallet.index)throw Error();
+        cost("Confirmed balance",chain.available,other,18);
+        if(balance||inFlight)cost("Max network fee",chain.maxTotalFee,other,18);
+        if(!net&&!inFlight){
+          review.hidden=false;
+          review.replaceChildren(costs,el("p",balance?"Nothing remains after reserving the maximum network fee.":
+            "No confirmed balance to return."));
+          checkFees.textContent="Check balance again";
+          status.textContent="";
+          expire();
+          return;
+        }
+        if(!inFlight)cost("Estimated return",chain.returnAmount,other,18);
+      }else if(network){
+        cost("Max gas per transaction",chain.maxTotalFee,other,18);
+        cost("Total gas budget",chain.networkFee,other,18);
+        if(atoms(chain.shortfall)>0n){
+          waiting=watching&&draft;
+          cost("Confirmed balance",chain.available,other,18);
+          cost("Deposit needed",chain.shortfall,other,18);
+          review.hidden=false;
+          const reason=payer?"Fund the claim gas. ":"";
+          const hint=waiting?"Balance updates automatically. Wait for confirmation before sending more.":
+            "Check the balance again after the deposit confirms.";
+          review.replaceChildren(costs,el("p",reason+"Send only "+other+" on "+network+". "+hint));
+          field("Settlement address · "+network,chain.address,review);
+          checkFees.textContent="Check balance again";
+          status.textContent="";
+          expire();
+          return;
+        }
+        if(!payer)cost(draft?"Maximum debit":"Full swap limit",chain.total,other,18);
+      }else{
+        // Payout and recovery fees come out of the lock. Only the funding
+        // fee and the coordination charge increase the initial debit.
+        const funding=atoms(chain.fundingFee);
+        if(chain.coin!==other||chain.feeAsset!==pay||atoms(chain.total)!==atoms(row.send)+charge+funding)
+          throw Error();
+        if(!payer)cost("Lock fee",chain.fundingFee,other);
+        cost(payer?"Max payout fee":"Max recovery fees",chain.payoutLimit,other);
+        if(!payer)cost("Maximum debit",chain.total,pay);
+      }
+      if(!returning&&payer&&!checkXmrBalance)cost("Max XMR debit",String(atoms(row.send)+charge+atoms(xmrFee)),"XMR");
+      const deadline=el("small","Quote valid until "+new Date(expires).toLocaleTimeString());
+      waiting=false;
+      review.hidden=false;
+      if(returning){
+        review.replaceChildren(costs);
+        field("Return address · "+network,chain.external,review);
+        review.append(el("p",inFlight?"Resume checking the existing return. The wallet may resend the same signed transaction.":
+          "Approve returning the unused balance after network fees. This will not place a new bid."),deadline);
+      }else review.replaceChildren(costs,el("p",(draft?"Approve this bid and automatic settlement. ":"Resume automatic settlement. ")+
+        "Paperclip can sign and send locks, payouts and refunds for this swap only."),
+        el("p","Paperclip saves an encrypted backup before sending funds. Settlement resumes after unlock within the approved limits. Keep the browser open.","swap-session"),deadline);
+      status.textContent="";
+      checkFees.hidden=true;
+      const label=returning?(inFlight?"Resume return":"Approve return"):draft?"Approve swap":"Resume automatic settlement";
+      approval=run(label,async(key,current)=>{
+        const valid=()=>current()&&review.isConnected&&request===reading&&Date.now()<expires;
+        if(used||!valid())return returning?"Quote expired. Review return again.":"Quote expired. Review fees again.";
+        used=true;
+        await approveMonero(key,row,account,quote,valid);
+        return returning?"Automatic return approved.":"Swap approved. Keep the browser open for automatic settlement.";
+      });
+      approval.classList.add("approve-swap");
+      expire();
+    }catch{
+      if(!live())return;
+      if(pastDeadline())return retireBid();
+      clearTimeout(expiryTimer);
+      if(xmrDraft&&info)info.hidden=true;
+      review.replaceChildren();
+      status.textContent="Could not verify balances and fees. "+(waiting?"Retrying automatically.":
+        "Check the local wallet connection and try again.");
+    }finally{
+      if(xmrDraft&&request===reading){
+        // Focus events can wake the parent watcher between its regular ticks.
+        nextXmrRead=Date.now()+30000;
+        checkFees.disabled=false;
+      }
+    }
+  };
+  if(row.resumePending&&!active&&!expired&&watchDraft&&detail){
+    const start=Date.now();
+    status.textContent="Restoring approved settlement…";
+    watchDraft(async(raw,live)=>{
+      const {resumeDrafts}=await import("./operator-peer.mjs");
+      const [latest]=await resumeDrafts(raw,row.offer);
+      if(!live()||!review.isConnected||latest?.offer!==row.offer||latest.bid!==row.bid)return;
+      if(latest.autoId||!latest.resumePending||latest.revision!==row.revision)
+        return detail(latest,returnToList);
+      if(Date.now()-start>=45000&&!checkFees){
+        status.textContent="Automatic resume is still pending. Retrying in the background.";
+        checkFees=act("Review saved limits",showQuote);
+      }
+    },0);
+    return;
+  }
+  if(!expired&&!active)checkFees=act(returning?"Review return":"Review fees",showQuote);
+  async function refresh(raw,live){
+    if(!live()||!review.isConnected)return;
+    if(pastDeadline()){
+      retireBid();
+      if(!network||!detail)return;
+      try{
+        const {resumeDrafts}=await import("./operator-peer.mjs");
+        if(!live())return;
+        const [latest]=await resumeDrafts(raw,row.offer);
+        if(!live()||!review.isConnected)return;
+        if(latest?.offer===row.offer&&latest.bid===row.bid&&latest.monero&&
+          (latest.returnOnly===true||latest.stage!==stage||latest.revision!==row.revision)){
+          status.textContent="";
+          detail(latest,returnToList);
+        }else status.textContent="Waiting for the saved bid to refresh.";
+      }catch{
+        if(live()&&review.isConnected)status.textContent="Could not refresh the saved bid. Retrying automatically.";
+      }
+    }else if(waiting&&Date.now()>=nextXmrRead)await showQuote(raw,live,true);
+  }
+  if(watching)watchDraft(refresh,0);
+}

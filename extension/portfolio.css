@@ -1,0 +1,76 @@
+.popup { width: 380px; padding: 14px 16px; }
+.popup header { font-size: 17px; margin-bottom: 10px; }
+.popup header img { width: 26px; }
+.popup #settings { margin: 0 0 0 auto; width: auto; color: #344d63; background: transparent; border: none; padding: 6px; font-size: 12px; }
+.popup #settings:hover { text-decoration: underline; }
+.popup #status:not(:empty) { font-size: 12px; padding: 5px 0; }
+.popup .actions { display: flex; gap: 7px; }
+.popup .actions button { font-size: 13px; padding: 9px 6px; }
+.popup main label { font-size: 13px; display: block; }
+.popup main input:not([type=checkbox]) { display: block; width: 100%; margin: 4px 0; padding: 8px; }
+.popup .primary { background:#ff702e; color:#102840; }
+.popup button:disabled { opacity: .65; cursor: wait; }
+#setup:has(.portfolio) h1 { position:absolute; clip-path:inset(50%); height:1px; width:1px; overflow:hidden; }
+.portfolio { font-variant-numeric: tabular-nums; margin-bottom: 10px; }
+.net { display:grid; padding:17px 20px; color:#fffaf0; background:#102840; border-radius: 16px; gap:3px; }
+.caption { font-weight: 650; font-size: 13px; color:#fef4df; }
+.total { font-size: 34px; line-height:1.2; letter-spacing:-1px; overflow-wrap:anywhere; }
+.coverage { color:#d6e4ee; font-size:12px; }
+.assets { list-style:none; margin:10px 0 0; padding:0 16px; border:1px solid #dbded5; border-radius:14px; background:#fffef9; }
+.asset { display:flex; align-items:center; gap:11px; padding:10px 0; }
+.asset + .asset { border-top:1px solid #e5e4dc; }
+.asset-icon { width:30px; height:30px; object-fit:contain; }
+.symbol,.amount { display:grid; line-height:1.35; font-size:14px; }
+.amount { margin-left:auto; text-align:right; overflow-wrap:anywhere; min-width:0; }
+.symbol { flex-shrink:0; }
+.asset-name,.masked { color:#53677b; font-size:12px; }
+.masked { letter-spacing:2px; }
+.popup .net { padding:11px 15px; gap:0; }
+.popup .asset { padding:6px 0; }
+.popup .assets { padding:0 12px; }
+.popup .asset-icon { width:26px; height:26px; }
+.popup .total { font-size:30px; }
+.popup .symbol,.popup .amount { font-size:13px; }
+.popup .asset-name { font-size:12px; }
+.popup .info, .popup details { font-size:12px; margin:5px 0; }
+#setup details { color:#465970; font-size:13px; }
+#setup summary { cursor:pointer; color:#944213; font-weight:650; }
+#setup .notice { font-size:12px; line-height:1.4; margin:7px 0; color:#465970; }
+#setup .notice:empty { display:none; }
+#setup .identifier { font-size:12px; margin:5px 0; color:#52667a; }
+#setup details label { margin:8px 0; }
+#setup details input[type=checkbox] { vertical-align:middle; }
+#setup details input[type=text] { font-family:monospace; }
+#setup .lookup { word-break:break-word; }
+.portfolio .asset{flex-wrap:wrap;gap:8px}
+.portfolio .asset.chosen{background:#fff5e9}
+.coin-buttons,.coin-head{display:flex;align-items:center;gap:6px}
+.coin-head{justify-content:space-between;margin-bottom:8px}
+.coin-head strong{font-size:18px}
+.portfolio button{width:auto;font-size:13px;padding:8px 12px}
+.portfolio .tint,.portfolio .primary{background:#ff762e;color:#102840;border:none}
+.portfolio .quiet{background:#fffef9;color:#102840}
+.portfolio button:hover{background:#f8dfca;color:#102840}
+.portfolio .asset .coin-buttons{margin-left:5px}
+.coin-card{margin-top:12px;border:1px solid #dbded5;border-radius:14px;background:#fffef9;padding:16px;font-size:14px;overflow-wrap:anywhere}
+.coin-card .network-hint{color:#943309;font-size:13px;margin:4px 0 12px}
+.coin-card .receive-address{display:block;padding:12px;background:#f5f2e9;border:1px solid #dbded5;border-radius:9px;color:#102840;user-select:all;overflow-wrap:anywhere;margin:7px 0 10px;font:14px/1.45 monospace}
+.coin-card .coin-buttons button{flex:1}
+.coin-card label{font-size:13px;display:block;margin:8px 0}
+.coin-card input:not([type=checkbox]){width:100%;display:block;margin:4px 0}
+.coin-card input[type=checkbox]{width:auto;display:inline;vertical-align:middle}
+.coin-card button:disabled{opacity:.55;cursor:default}
+.coin-card details{margin-top:12px}
+.coin-card button+button{margin-left:5px}
+.popup .actions button{width:auto}
+@media(max-width:540px){
+  .portfolio.managing .assets{display:none}
+  .portfolio.managing .net{display:none}
+  .portfolio.managing .coin-card{margin-top:0}
+  .portfolio .asset{display:grid;grid-template-columns:28px 1fr auto}
+  .portfolio .asset .coin-buttons{grid-column:2/4;margin:0}
+  .portfolio .asset .coin-buttons button{flex:1;padding:6px 8px;margin:0}
+  .coin-card{padding:12px}
+  .popup .actions{flex-wrap:wrap}
+  .popup .actions button{padding:8px;font-size:12px}
+}
