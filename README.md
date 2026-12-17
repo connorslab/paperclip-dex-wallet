@@ -44,7 +44,7 @@ Wallet creation, restore, address rotation, background Monero scans and connecti
 
 ### Reproduce the offline checks
 
-The [browser workflow](https://github.com/connorslab/paperclip-dex-wallet/actions/workflows/browsers.yml?query=branch%3Amain) tests disposable profiles on Windows, macOS and Ubuntu. The browser checks exercise the packaged screens, vault restore, Monero signing and view-only wallets, subaddress derivation, encrypted cache restore and BasicSwap proofs. Firefox first installs the original ZIP, then uses a temporary copy with a test launcher. No test scripts ship in the ZIPs.
+The [browser workflow](https://github.com/connorslab/paperclip-dex-wallet/actions/workflows/browsers.yml?query=branch%3Amain) tests disposable profiles on Windows, macOS and Ubuntu. The browser checks cover all 28 payment directions at minimum, partial and full sizes. They also exercise the packaged screens, vault restore, Monero signing and view-only wallets, subaddress derivation, encrypted cache restore and BasicSwap proofs. Firefox first installs the original ZIP, then uses a temporary copy with a test launcher. No test scripts ship in the ZIPs.
 
 With Node 24, Python 3.12 and Firefox installed, use an isolated Python environment and run these commands from the checkout.
 

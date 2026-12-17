@@ -17,8 +17,21 @@ check = """typeof globalThis.paperclip?.dispatch === "function" &&
  (!location.pathname.endsWith("/settings.html") ||
    (document.querySelectorAll("#check-route option").length === 14 &&
     document.getElementById("xmr-mode").value === "default" &&
-    document.getElementById("XBT").value === "mempool.guide")) &&
+    document.getElementById("XBT")?.value === "mempool.guide")) &&
  [...document.images].every(i=>!i.complete||i.naturalWidth)"""
+
+# The browser package must carry the complete XMR engine without an OS bridge.
+with zipfile.ZipFile(package) as archive:
+    files = set(archive.namelist())
+    assert {"browser-xmr/monero.mjs", "browser-xmr/worker.mjs",
+            "browser-joint/settlement.mjs", "xmr-dleag.mjs"} <= files
+    for name in files:
+        assert not name.endswith((".exe",".cmd",".bat",".dll",".sh",".ps1",".py"))
+        if name.endswith((".js",".mjs",".html",".json")):
+            data = archive.read(name)
+            for token in (b"nativeMessaging", b"connectNative", b"sendNativeMessage",
+                          b"desktop helper", b"WSL2 components", b"Linux components"):
+                assert token not in data, name
 
 def chromium():
     from playwright.sync_api import sync_playwright
@@ -112,6 +125,7 @@ def firefox():
                 pages[url.split("#")[0].rsplit("/", 1)[1]] = handle
         for name in screens:
             browser.switch_to.window(pages[name+".html"])
+            print("Check",name,flush=True)
             url = WebDriverWait(browser, 120).until(lambda d: d.current_url if "#" in d.current_url else False)
             status = unquote(url.split("#",1)[1])
             if status != "passed":
