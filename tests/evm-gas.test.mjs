@@ -5,7 +5,7 @@ import {registerHooks} from "node:module";
 import {evm} from "../extension/browser-relays/evm.mjs";
 import {feePreview,claimGasRequest} from "../extension/operator-fees.mjs";
 import {gasMarket,gasFees,claimFunding,feeEstimate,redeemEstimate,fundingHold,
-  payerFunding,checkReviewedGas} from "../extension/operator-evm-gas.mjs";
+  payerFunding,checkReviewedGas,fundingStillFits} from "../extension/operator-evm-gas.mjs";
 
 const hex=n=>"0x"+n.toString(16);
 const address="0x"+"11".repeat(20),external="0x"+"22".repeat(20);
@@ -42,7 +42,7 @@ const hook=registerHooks({resolve(name,ctx,next){
 }});
 const {fundingQuote}=await import("../extension/operator-evm.mjs");
 const {planReceiverClaim}=await import("../extension/operator-receiver.mjs");
-const {payerCost}=await import("../extension/operator-auto-evm.mjs");
+const {payerCost,evmQuote}=await import("../extension/operator-auto-evm.mjs");
 const {quoteXmrEvm}=await import("../extension/operator-xmr-evm-steps.mjs");
 test.after(()=>hook.deregister());
 
@@ -130,6 +130,43 @@ for(const chain of [1,5042]){
       assert.equal(fitted.rate,m.minimum);
       fixture.readers=pair(chain);
     }
+  });
+  test(chain+" gas changes during review keep the exact deposit and approval ceilings",async()=>{
+    const base=cap/5n,tip=cap/100n,balance=123n;
+    for(const coin of ["XBT","LTC","BTC"]){
+      const s=session(chain,true,coin);
+      fixture.readers=pair(chain,{base,tip,balance});
+      const shown=await fundingQuote(null,s),consent=payerCost(s,shown);
+      for(const shift of [-1n,1n,base/4n,-base/4n]){
+        const now={base:base+shift,tip,balance};
+        fixture.readers=pair(chain,now);
+        const fresh=await fundingQuote(null,s);
+        assert.notEqual(fresh.shortfall,shown.shortfall);
+        assert.ok(fundingStillFits(shown,fresh));
+        fixture.readers=pair(chain,{...now,balance:balance+shown.shortfall});
+        const cost=await evmQuote(null,s,consent);
+        for(const k of ["total","gasLimit","networkFee"])assert.ok(BigInt(cost[k])<=BigInt(consent[k]));
+        assert.equal(cost.charge,consent.charge);
+      }
+      for(const change of [{unsettled:true},{available:balance+1n},{chain:0},{address:external},
+        {principal:shown.principal+1n},{fee:shown.fee+1n},{shortfall:0n}])
+        assert.equal(fundingStillFits(shown,{...shown,...change}),false);
+      for(const high of [base*2n,base*2n+1n]){
+        fixture.readers=pair(chain,{base:high,tip,balance});
+        assert.equal(fundingStillFits(shown,await fundingQuote(null,s)),false);
+        fixture.readers=pair(chain,{base:high,tip,balance:shown.required});
+        await assert.rejects(evmQuote(null,s,consent));
+      }
+    }
+  });
+  test(chain+" falling refund reserve cannot increase signing authority after deposit",async()=>{
+    const s=session(chain,true,"XBT"),base=cap/3n;
+    fixture.readers=pair(chain,{base,tip:0n});
+    const shown=await fundingQuote(null,s),consent=payerCost(s,shown);
+    fixture.readers=pair(chain,{base,tip:1n,price:base-100000n,balance:shown.required});
+    const cost=await evmQuote(null,s,consent);
+    assert.equal(cost.gasLimit,consent.gasLimit);
+    assert.ok(BigInt(cost.total)<=shown.required);
   });
   test(chain+" assisted claim uses the shortfall and rejects an unaffordable bid",async()=>{
     const s=session(chain,false,"BTC");

@@ -36,7 +36,7 @@ export function fitPayerGas(fees,budget,minimum){
   return {...fees,maxFeePerGas:String(budget),maxTotalFee:String(budget*units)};
 }
 
-export async function fundingQuote(raw,s,approvedTotal){
+export async function fundingQuote(raw,s,approvedTotal,approvedGasLimit){
   const {address,chain,external}=await account(raw,s);
   const readers=readersFor(chain),paying=["ETH","USDC"].includes(s.approved.pay);
   const [market,balance,checks]=await Promise.all([
@@ -70,7 +70,8 @@ export async function fundingQuote(raw,s,approvedTotal){
       String(bid[10])===s.approved.gasRequest&&new TextDecoder().decode(bid[6])===address);
   }
   const budget=approvedTotal!==undefined&&approvedTotal<available?approvedTotal:available;
-  const {rate,gas:held}=payerFunding(market,budget-principal-fee);
+  const maxRate=approvedGasLimit===undefined?undefined:approvedGasLimit/market.gas;
+  const {rate,gas:held}=payerFunding(market,budget-principal-fee,maxRate);
   const preview=feeEstimate(chain,market.price);
   const drip=claimFunding(chain,market.base,market.tip);
   let assistance=0n;

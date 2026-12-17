@@ -133,7 +133,7 @@ export async function fundingConsent(s,row,q){
     payoutLimit:payoutCap(row),...cost};
 }
 
-export async function lockQuote(raw,row,account,depositTotal){
+export async function lockQuote(raw,row,account,deposit){
   const s=await operatorSession(raw,row.offer);
   check(current(s,row)&&row.stage==="draft"&&!s.route&&row.event===s.outbox.id);
   const id=await identity(s);
@@ -142,7 +142,7 @@ export async function lockQuote(raw,row,account,depositTotal){
   let gasLimit;
   if(s.settlementAccount){
     const {evmQuote}=await import("./operator-auto-evm.mjs");
-    const cost=await evmQuote(raw,s,depositTotal);
+    const cost=await evmQuote(raw,s,deposit);
     if(["ETH","USDC"].includes(row.pay))return {...cost,id,payoutLimit,until:Date.now()+60000};
     gasLimit=cost.gasLimit;
   }
@@ -161,7 +161,7 @@ export async function approveSwap(raw,row,account,quote,live,expires){
       quote.bid===row.bid&&quote.revision===row.revision&&row.expires*1000===quote.until&&
       ["ETH","USDC"].includes(row.pay)&&["XBT","BTC","LTC"].includes(row.asset));
   }
-  const next=await lockQuote(raw,row,account,quote.login?quote.total:undefined);
+  const next=await lockQuote(raw,row,account,quote.login?quote:undefined);
   check(next.id===quote.id&&next.input===quote.input&&next.feeScript===quote.feeScript&&
     next.charge===quote.charge&&next.payoutLimit===quote.payoutLimit&&
     BigInt(next.gasLimit??0)<=BigInt(quote.gasLimit??0)&&BigInt(next.total)<=BigInt(quote.total)&&

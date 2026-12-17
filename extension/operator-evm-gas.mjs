@@ -79,13 +79,24 @@ export function fundingHold(m,owner,rate=m.ceiling){
 
 // Fit a deposit against both the total executable gas and the independent
 // refund floor. A small deposit cannot lower the rate below current needs.
-export function payerFunding(m,budget){
+export function payerFunding(m,budget,maxRate=m.ceiling){
   const other=2n*m.gas+42000n,all=other+m.gas;
   const floor=feeEstimate(m.chain,m.price).refund*scale;
-  let rate=m.ceiling;
+  check(maxRate>=m.minimum);
+  let rate=min(m.ceiling,maxRate);
   if(budget!==undefined){
     const fits=min(budget/all,(budget-floor)/other);
     if(fits>=m.minimum)rate=min(rate,fits);
   }
   return {rate,gas:other*rate+max(floor,m.gas*rate),networkFee:all*rate};
+}
+
+// A new block can change the suggested ceiling without changing what the
+// reviewed deposit can cover. Keep both the transfer and signing caps fixed.
+export function fundingStillFits(reviewed,fresh){
+  if(fresh.unsettled||reviewed.unsettled||fresh.shortfall<=0n||reviewed.shortfall<=0n||
+     reviewed.chain!==fresh.chain||reviewed.address!==fresh.address||
+     reviewed.principal!==fresh.principal||reviewed.fee!==fresh.fee||
+     reviewed.available!==fresh.available||reviewed.rate<fresh.market.minimum)return false;
+  return payerFunding(fresh.market,reviewed.gas,reviewed.rate).gas<=reviewed.gas;
 }

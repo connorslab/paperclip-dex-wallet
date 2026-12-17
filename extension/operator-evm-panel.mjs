@@ -4,6 +4,7 @@ import {formatEther,getAddress} from "./evidence/ethers.js";
 import {operatorSession} from "./recovery.mjs";
 import {feePreview} from "./operator-fees.mjs";
 import {receiveCard} from "./receive-card.mjs";
+import {fundingStillFits} from "./operator-evm-gas.mjs";
 import {fundingQuote,planAction,executeAction,checkStatus,cancelDraft} from "./operator-evm.mjs";
 
 const when=value=>new Date(value*1000).toLocaleString();
@@ -215,7 +216,7 @@ export function showSettlement(r,ui){
     const key="deposit-"+hex(sha256(new TextEncoder().encode(d.chain+"/"+d.address)));
     const pending="Waiting for confirmation. Do not send another payment.";
     const footer=()=>step.append(button("Back to swap",back,"settle-back"));
-    if(!q.shortfall){
+    if(!q.shortfall&&!q.unsettled){
       hint.textContent="Funding confirmed. Review the swap before sending your bid.";
       let initial=true;
       reviewSwap(step,async(raw,live)=>{
@@ -224,7 +225,7 @@ export function showSettlement(r,ui){
         if(s?.stage!=="draft"||s.revision!==r.revision)throw Error();
         const fresh=await fundingQuote(raw,s);
         if(!live())return true;
-        if(!fresh.shortfall)return false;
+        if(!fresh.shortfall&&!fresh.unsettled)return false;
         showQuote(fresh);
         return true;
       });
@@ -235,25 +236,25 @@ export function showSettlement(r,ui){
     const draw=async()=>{
       const store=chrome.storage.local;
       let waiting=(await store.get(key))[key];
-      if(waiting&&q.available>=BigInt(waiting)){
+      if(waiting&&!q.unsettled&&q.available>=BigInt(waiting)){
         await navigator.locks.request(key,async()=>{
           if((await store.get(key))[key]===waiting)await store.remove(key);
         });
         waiting=null;
       }
-      if(!q.shortfall||!hint.isConnected)return;
+      if((!q.shortfall&&!q.unsettled)||!hint.isConnected)return;
       const expiry=r.expires*1000;
-      if(gasOnly){
-        hint.textContent="Your deposit covers the trade. Waiting for gas to fit the remaining balance. Do not send another payment.";
-      }else if(waiting||q.unsettled){
+      if(waiting||q.unsettled){
         title.textContent="Checking deposit";
         amountBox.querySelector("span").textContent="Awaiting confirmation";
         hint.textContent=pending;
+      }else if(gasOnly){
+        hint.textContent="Your deposit covers the trade. Waiting for gas to fit the remaining balance. Do not send another payment.";
       }
       else{
         const {payoutCap,fundingConsent}=await import("./operator-auto.mjs");
         if(!hint.isConnected)return;
-        split("Gas limit per transaction",q.gas*(eth?145000n:180000n)/(eth?477000n:582000n));
+        split("Gas limit per transaction",q.market.gas*q.rate);
         const limit=el("div","Payout fee limit","approval-line");
         limit.append(el("b",amount(payoutCap(r))+" "+r.asset));detailBox.append(limit);
         hint.textContent="After your wallet confirms the deposit, Paperclip sends this bid over public Nostr and handles locks, claims and refunds automatically.";
@@ -274,18 +275,18 @@ export function showSettlement(r,ui){
             hint.textContent="Rechecking balance and gas…";
             const fresh=await fundingQuote(raw,s);
             if(!live())return;
-            if(fresh.unsettled||fresh.shortfall!==q.shortfall||fresh.available!==q.available||
-               fresh.chain!==d.chain||fresh.address!==d.address||Date.now()>=expiry){
+            if(fresh.chain!==d.chain||fresh.address!==d.address||Date.now()>=expiry)return back();
+            if(!fundingStillFits(q,fresh)){
               await showQuote(fresh,true);
               return;
             }
             message("");
-            const consent=await fundingConsent(s,r,fresh);
+            const consent=await fundingConsent(s,r,q);
             if(!live())return;
             hint.textContent="Check your external wallet to approve the deposit.";
             requested=true;
             const answer=await chrome.runtime.sendMessage({type:"fund-settlement",key,consent,chain:d.chain,
-              from:d.external,to:d.address,value:String(fresh.shortfall),required:String(fresh.required),
+              from:d.external,to:d.address,value:String(q.shortfall),required:String(q.required),
               expires:Math.min(Date.now()+60000,expiry)});
             if(!live())return;
             if(answer==="invalid")hint.textContent="Could not verify this funding request. Reopen the wallet from the DEX tab. No transfer requested.";
@@ -320,8 +321,8 @@ export function showSettlement(r,ui){
         const inFlight=!!(await store.get(key))[key]||fresh.unsettled||fresh.available>=fresh.principal+fresh.fee;
         if(!live())return;
         const wasWaiting=!step.querySelector(".deposit-approve");
-        if(!fresh.shortfall||fresh.available!==q.available||inFlight!==wasWaiting||
-           (!inFlight&&fresh.required!==q.required))showQuote(fresh);
+        if((!fresh.shortfall&&!fresh.unsettled)||fresh.unsettled!==q.unsettled||fresh.available!==q.available||inFlight!==wasWaiting||
+           (!inFlight&&!fundingStillFits(q,fresh)))showQuote(fresh,!inFlight&&!wasWaiting);
       });
       step.append(time);footer();
       setTimeout(()=>{if(hint.isConnected)back()},Math.max(0,expiry-Date.now()));

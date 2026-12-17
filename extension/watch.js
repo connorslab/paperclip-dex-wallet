@@ -32542,10 +32542,11 @@ zoo`.split("\n"));
     const reserve = owner ? feeEstimate(chain2, price).refund * scale2 : claimFunding(chain2, base2, tip);
     return max(gas2 * rate, reserve);
   }
-  function payerFunding(m, budget2) {
+  function payerFunding(m, budget2, maxRate = m.ceiling) {
     const other = 2n * m.gas + 42000n, all = other + m.gas;
     const floor = feeEstimate(m.chain, m.price).refund * scale2;
-    let rate = m.ceiling;
+    check18(maxRate >= m.minimum);
+    let rate = min(m.ceiling, maxRate);
     if (budget2 !== void 0) {
       const fits = min(budget2 / all, (budget2 - floor) / other);
       if (fits >= m.minimum) rate = min(rate, fits);
@@ -35356,7 +35357,7 @@ zoo`.split("\n"));
     check28(budget2 >= (minimum ?? cap2 / 2n + BigInt(fees2.maxPriorityFeePerGas)));
     return { ...fees2, maxFeePerGas: String(budget2), maxTotalFee: String(budget2 * units4) };
   }
-  async function fundingQuote(raw, s, approvedTotal) {
+  async function fundingQuote(raw, s, approvedTotal, approvedGasLimit) {
     const { address: address7, chain: chain2, external } = await account5(raw, s);
     const readers = readersFor(chain2), paying = ["ETH", "USDC"].includes(s.approved.pay);
     const [market, balance, checks] = await Promise.all([
@@ -35391,7 +35392,8 @@ zoo`.split("\n"));
       check28(["BTC", "XBT", "LTC"].includes(s.approved.pay) && s.approved.gasRequest === claimGasRequest(s.approved.get) && String(bid[10]) === s.approved.gasRequest && new TextDecoder().decode(bid[6]) === address7);
     }
     const budget2 = approvedTotal !== void 0 && approvedTotal < available3 ? approvedTotal : available3;
-    const { rate, gas: held2 } = payerFunding(market, budget2 - principal - fee4);
+    const maxRate = approvedGasLimit === void 0 ? void 0 : approvedGasLimit / market.gas;
+    const { rate, gas: held2 } = payerFunding(market, budget2 - principal - fee4, maxRate);
     const preview2 = feeEstimate(chain2, market.price);
     const drip = claimFunding(chain2, market.base, market.tip);
     let assistance = 0n;
@@ -36325,10 +36327,10 @@ zoo`.split("\n"));
     if (!paying) check30(a.gasRequest === claimGasRequest(asset));
     return { a, d, paying, asset };
   }
-  async function evmQuote(raw, s, depositTotal) {
+  async function evmQuote(raw, s, deposit2) {
     const { a, d, paying, asset } = terms7(s);
-    const approved2 = depositTotal === void 0 ? void 0 : amount4(depositTotal);
-    const q = await fundingQuote(raw, s, approved2);
+    const approved2 = deposit2 === void 0 ? void 0 : amount4(deposit2.total);
+    const q = await fundingQuote(raw, s, approved2, deposit2 === void 0 ? void 0 : amount4(deposit2.gasLimit));
     check30(q.address === d.address && q.chain === d.chain && q.shortfall === 0n);
     if (!paying) return { gasLimit: a.gasRequest };
     if (approved2 !== void 0) check30(!q.unsettled && q.available >= approved2 && q.required <= approved2);
@@ -36775,7 +36777,7 @@ zoo`.split("\n"));
       ...cost
     };
   }
-  async function lockQuote(raw, row2, account7, depositTotal) {
+  async function lockQuote(raw, row2, account7, deposit2) {
     const s = await operatorSession(raw, row2.offer);
     check32(current5(s, row2) && row2.stage === "draft" && !s.route && row2.event === s.outbox.id);
     const id5 = await identity(s);
@@ -36783,7 +36785,7 @@ zoo`.split("\n"));
     let gasLimit;
     if (s.settlementAccount) {
       const { evmQuote: evmQuote2 } = await Promise.resolve().then(() => (init_operator_auto_evm(), operator_auto_evm_exports));
-      const cost = await evmQuote2(raw, s, depositTotal);
+      const cost = await evmQuote2(raw, s, deposit2);
       if (["ETH", "USDC"].includes(row2.pay)) return { ...cost, id: id5, payoutLimit, until: Date.now() + 6e4 };
       gasLimit = cost.gasLimit;
     }
@@ -36808,7 +36810,7 @@ zoo`.split("\n"));
       const { swapUnlock: swapUnlock2 } = await session5().get("swapUnlock");
       check32(quote2.login === String(swapUnlock2?.iv) && quote2.offer === row2.offer && quote2.event === row2.event && quote2.bid === row2.bid && quote2.revision === row2.revision && row2.expires * 1e3 === quote2.until && ["ETH", "USDC"].includes(row2.pay) && ["XBT", "BTC", "LTC"].includes(row2.asset));
     }
-    const next = await lockQuote(raw, row2, account7, quote2.login ? quote2.total : void 0);
+    const next = await lockQuote(raw, row2, account7, quote2.login ? quote2 : void 0);
     check32(next.id === quote2.id && next.input === quote2.input && next.feeScript === quote2.feeScript && next.charge === quote2.charge && next.payoutLimit === quote2.payoutLimit && BigInt(next.gasLimit ?? 0) <= BigInt(quote2.gasLimit ?? 0) && BigInt(next.total) <= BigInt(quote2.total) && BigInt(next.networkFee) <= BigInt(quote2.networkFee) && valid());
     const { swapUnlock } = await session5().get("swapUnlock");
     check32(swapUnlock && (!quote2.login || quote2.login === String(swapUnlock.iv)) && valid());

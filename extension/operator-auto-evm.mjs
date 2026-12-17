@@ -24,10 +24,10 @@ function terms(s){
   return {a,d,paying,asset};
 }
 
-export async function evmQuote(raw,s,depositTotal){
+export async function evmQuote(raw,s,deposit){
   const {a,d,paying,asset}=terms(s);
-  const approved=depositTotal===undefined?undefined:amount(depositTotal);
-  const q=await fundingQuote(raw,s,approved);
+  const approved=deposit===undefined?undefined:amount(deposit.total);
+  const q=await fundingQuote(raw,s,approved,deposit===undefined?undefined:amount(deposit.gasLimit));
   check(q.address===d.address&&q.chain===d.chain&&q.shortfall===0n);
   // Assisted bids commit the maker gas ceiling in field 10. The claim
   // planner still requires a real, finalized credit before disclosure.
