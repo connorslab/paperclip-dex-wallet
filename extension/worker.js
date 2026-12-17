@@ -285,7 +285,7 @@ function handleDex(msg,sender,reply){
       return true;
     }
     // A swap may hold the unlock longer than the scan ticket lifetime.
-    // Refresh only the helper ticket. Never extend viewUntil or a swap grant.
+    // Refresh only the scan ticket. Never extend viewUntil or a swap grant.
     if(!external&&Date.now()-view.ticket.created>=600000){
       const renewed=await globalThis.paperclip.dispatch({type:"monero",op:"renew-scan",account,scan:view.ticket.scan}).catch(()=>null);
       if(!renewed?.scan){await record(job,{error:"ticket"});return true}

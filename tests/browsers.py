@@ -13,7 +13,11 @@ assert target in ("chromium", "firefox")
 package = root / "dist" / f"paperclip-dex-wallet-{target}.zip"
 screens = ("settings", "popup", "wallet")
 check = """typeof globalThis.paperclip?.dispatch === "function" &&
- !/[�□ÃÂ]/.test(document.body.innerText) &&
+ !/[�□ÃÂ]|desktop helper|WSL2|Linux components/i.test(document.body.innerText) &&
+ (!location.pathname.endsWith("/settings.html") ||
+   (document.querySelectorAll("#check-route option").length === 14 &&
+    document.getElementById("xmr-mode").value === "default" &&
+    document.getElementById("XBT").value === "mempool.guide")) &&
  [...document.images].every(i=>!i.complete||i.naturalWidth)"""
 
 def chromium():

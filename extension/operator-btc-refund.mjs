@@ -19,7 +19,7 @@ const p2wsh = script => "0020" + hex(sha256(script));
 const same = (a, b) => hex(a) === hex(b);
 const hashType = chain => chain === "XBT" ? 0x21 : 1;
 
-// The native helper verifies the extended XBT header. Bitcoin and Litecoin
+// The extension verifies the extended XBT header. Bitcoin and Litecoin
 // both identify their blocks by SHA256d (Litecoin PoW is checked natively).
 function verifiedHeader(chain, n) {
   check(isUtxoChain(chain) && n.chain === chain);

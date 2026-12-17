@@ -1,4 +1,4 @@
-// Only the pinned local helper may open the managed wallet. Public daemons
+// The browser worker opens the managed wallet. Public daemons
 // receive chain requests from Monero, never a wallet RPC call or a secret.
 import {open,storage,sessionRaw,unlocked} from "./vault.mjs";
 import {hex} from "./transaction.mjs";
@@ -10,11 +10,6 @@ const message=(op,account,extra={})=>({type:"monero",op,account,...extra});
 const amount=n=>(String(n/1000000000000n)+"."+String(n%1000000000000n).padStart(12,"0")).replace(/\.?0+$/,"");
 const address=/^[48][1-9A-HJ-NP-Za-km-z]{94}$/;
 const hash=/^[a-f0-9]{64}$/;
-async function request(op,account,extra={}){
-  const data=await globalThis.paperclip.dispatch(message(op,account,extra));
-  if(!data||data.error)throw Error();
-  return data;
-}
 export async function selection(){
   const {xmrAccount,xmrConfig}=await chrome.storage.local.get(["xmrAccount","xmrConfig"]);
   const mode=xmrConfig?.mode??(xmrAccount?"linked":"default");
@@ -33,7 +28,7 @@ export async function scanTicket(raw,account){
 }
 export async function moneroBalance({account,onProgress}){
   const {mode,external,xmrAccount,port}=await selection();
-  if(external)return xmrAccount?request("balance",xmrAccount,{port}):{unlinked:true};
+  if(external)return {unlinked:true};
   const {walletView,viewUntil}=await chrome.storage.session.get(["walletView","viewUntil"]);
   if(!walletView?.ticket?.scan||walletView.account.monero.account!==account||
      !Number.isSafeInteger(viewUntil)||viewUntil<=Date.now())throw Error("No scan session");
@@ -65,16 +60,16 @@ function exchange(port,msg,onProgress){
 }
 export async function moneroCard({mode,body,note,live,button,el,close,back,wallet,hint,freshAddress=false}){
   const say=text=>{if(live())note.textContent=text};
-  const fail=()=>say("Could not verify the linked wallet. Check the local Monero wallet RPC, account and available funds.");
-  const {external,mode:server,port:rpcPort,xmrAccount}=await selection();
-  const account=external?xmrAccount:wallet.account;
+  const {external,mode:server}=await selection();
   if(!live())return;
-  hint.textContent=external?"Separate Monero wallet · Account 0":"Monero mainnet · Backed up by your 24 words";
-  const same=async()=>{
-    const current=await selection();
-    return current.mode===server&&(!external||(current.port===rpcPort&&current.xmrAccount===account));
-  };
-  if(!external&&mode==="Receive"){
+  if(external){
+    say("This wallet was linked to a separate account. Choose a Monero server in Connections to use your built-in account. Funds in the original wallet stay there.");
+    return;
+  }
+  const account=wallet.account;
+  hint.textContent="Monero mainnet · Backed up by your 24 words";
+  const same=async()=>(await selection()).mode===server;
+  if(mode==="Receive"){
     const key="xmr-index-"+account;
     const display=async fresh=>{
       // Serialize rotation with the history merge performed by Sync XMR.
@@ -119,64 +114,6 @@ export async function moneroCard({mode,body,note,live,button,el,close,back,walle
     await display(freshAddress);
     return;
   }
-  if(!account){
-    body.append(el("p","Link a dedicated local Monero wallet. Its own backup is required. The extension recovery words cannot restore XMR."));
-    const info=el("details");
-    info.append(el("summary","Local setup"),el("p","Open your separate mainnet wallet in monero-wallet-rpc on 127.0.0.1 port "+rpcPort+" with authentication. Set PAPERCLIP_XMR_WALLET_RPC_LOGIN for the local helper and restart Brave. Never enter the RPC login here. Do not share the wallet used by BasicSwap."));
-    body.append(info,button("Check local wallet",async b=>{
-      b.disabled=true;
-      try{
-        if(!await chrome.permissions.request(access)||!live())throw Error();
-        const r=await request("link",undefined,{port:rpcPort});
-        if(!live()||!hash.test(r.account)||!address.test(r.primary))throw Error();
-        body.replaceChildren(el("p","Confirm this is the primary address of your backed-up Monero wallet (account 0)."),
-          el("code",r.primary,"receive-address"),button("Link this wallet",async()=>{
-            if(!live())return;
-            await chrome.storage.local.set({xmrAccount:r.account});
-            close();
-          },"primary"));
-        say("");
-      }catch{fail()}finally{b.disabled=false}
-    },"primary"));
-    return;
-  }
-  if(external)body.append(button("Unlink wallet",async()=>{
-    await chrome.storage.local.remove("xmrAccount");close();
-  },"quiet"));
-  if(mode==="Receive"){
-    const place=el("div");
-    body.prepend(place);
-    async function receive(fresh){
-      try{
-        const key="xmr-address-"+account;
-        if(!await chrome.permissions.request(access)||!live())return;
-        const record=await navigator.locks.request(key,async()=>{
-          if(!live()||!await same())throw Error();
-          const now=await request("link",undefined,{port:rpcPort});
-          if(now.account!==account||!live())throw Error();
-          const previous=(await chrome.storage.local.get(key))[key];
-          const result=fresh||!previous?await request("receive",account,{port:rpcPort}):
-            await request("existing",account,{port:rpcPort,index:previous.index});
-          if(!address.test(result.address)||result.address[0]!=="8"||
-             !Number.isSafeInteger(result.index)||result.index<1)throw Error();
-          // A restored linked wallet can lag the last index issued here.
-          if(previous&&(fresh?result.index<=previous.index||result.address===previous.address:
-             result.index!==previous.index||result.address!==previous.address))throw Error();
-          if(fresh||!previous)await chrome.storage.local.set({[key]:result});
-          return result;
-        });
-        if(!live())return;
-        const rotate=button("New subaddress",async b=>{
-          b.disabled=true;try{await receive(true)}finally{b.disabled=false}
-        });
-        place.replaceChildren(receiveCard("XMR",record.address,"Account 0 · Subaddress "+record.index,rotate,button,el));
-        say("Keep the Monero wallet backup separately.");
-      }catch{fail()}
-    }
-    if(freshAddress)await receive(true);
-    else place.append(button("Show subaddress",b=>{b.disabled=true;receive(false).finally(()=>b.disabled=false)},"primary"));
-    return;
-  }
   const key="xmr-last-"+account;
   const last=(await chrome.storage.local.get(key))[key];
   if(last){
@@ -207,7 +144,7 @@ export async function moneroCard({mode,body,note,live,button,el,close,back,walle
       if(!await chrome.permissions.request(access)||!live())throw Error();
       const raw=useSession?await sessionRaw(vault,true):await open(vault,pass.value);
       let options;
-      try{options=external?{port:rpcPort}:await managed(raw,server,account)}
+      try{options=await managed(raw,server,account)}
       finally{raw.fill(0);pass.value=""}
       if(!live()||!await same())throw Error();
       port=globalThis.paperclip.stream();
@@ -256,7 +193,7 @@ export async function moneroCard({mode,body,note,live,button,el,close,back,walle
     }catch{
       port?.disconnect();pass.value="";
       b.disabled=to.disabled=qty.disabled=pass.disabled=false;
-      say("Could not sign. Check the extension password, linked Monero wallet, destination and unlocked funds.");
+      say("Could not sign. Check the destination, connection and unlocked funds.");
     }
   },"primary");
   body.append(sign);

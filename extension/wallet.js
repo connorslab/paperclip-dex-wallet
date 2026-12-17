@@ -19,7 +19,7 @@ import {selection,moneroBalance,scanTicket} from "./monero.mjs";
 
 const main = document.querySelector("main"),
   status = document.querySelector("#status");
-const operator = ["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37","0.8.38","0.8.39"].includes(chrome.runtime.getManifest().version);
+const operator = ["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37","0.8.38","0.8.39","0.8.40"].includes(chrome.runtime.getManifest().version);
 const entropyNote =
   "Your browser’s cryptographic random generator creates 256 bits on this device. The 24 words encode those bits and an 8-bit checksum. BIP39 and BIP32 derive the wallet keys. Your password only encrypts the local copy.";
 let entropy,
@@ -268,7 +268,7 @@ async function home(resume = false) {
         "primary",
       );
       actions(unlock);
-      main.append(el("p","Locks after 20 idle minutes unless an approved swap is active. Lock now or exit the browser to stop automatic signing. The local helper prepares Monero scans at unlock.","info"));
+      main.append(el("p","Locks after 20 idle minutes unless an approved swap is active. Lock now or exit the browser to stop automatic signing. Monero scans run inside the extension.","info"));
       pass.onkeydown = (e) => {
         if (e.key === "Enter") unlock.click();
       };
@@ -523,7 +523,7 @@ function dashboard(account, current,scanId) {
       back.focus();
     });
   }
-  tool("Connections","Electrum servers, node RPC and balance refresh",()=>location.replace("settings.html"));
+  tool("Connections","Servers, Monero sync and balance refresh",()=>location.replace("settings.html"));
   const recovery=recoveryInfo(record.version);
   recovery.prepend(el("p","Master fingerprint · "+account.fingerprint,"identifier"));
   register(recovery,"Account fingerprint and derivation paths");
@@ -601,7 +601,7 @@ function dashboard(account, current,scanId) {
     problem.hidden=false;
     replace(overview(latest.balances,latest.rates,"done",latest.paused,lastRead||Date.now()));
   }
-  // The helper's scan permit can expire while another operation holds the
+  // The scan permit can expire while another operation holds the
   // wallet open. Reissue only for this unlock, without extending its lifetime.
   async function prepareScan(){
     const {walletView:v,xmrSync:s}=await chrome.storage.session.get(["walletView","xmrSync"]);
@@ -644,14 +644,14 @@ function dashboard(account, current,scanId) {
       lastRead=result.checked??Date.now();
       lastPrice=result.quoted??lastRead;
       replace(overview(result.balances, result.rates, "done", result.paused,lastRead));
-      if(/^(No balances returned|Balance update unavailable|Allow the local helper)/.test(info.textContent))info.textContent="";
+      if(/^(No balances returned|Balance update unavailable|Allow wallet storage)/.test(info.textContent))info.textContent="";
       if (Object.values(result.balances).every(b => !b || b.unlinked)) {
-        info.textContent = "No balances returned. Check the local Paperclip helper and server settings.";
+        info.textContent = "No balances returned. Check your connection and selected servers.";
       }
     } catch {
       if (current !== session) return;
       if(!lastXmr&&!lastRead)replace(overview());
-      info.textContent = automatic?"Balance update unavailable. Retrying automatically.":"Allow the local Paperclip helper to read balances.";
+      info.textContent = automatic?"Balance update unavailable. Retrying automatically.":"Could not read balances. Check browser permissions and server settings.";
     } finally {
       refresh.disabled = false;
     }
@@ -661,14 +661,14 @@ function dashboard(account, current,scanId) {
       sync.disabled=true;
       problem.hidden=true;
       lastScan=Date.now();
-      let task,reason="Allow the local helper in Connections to sync Monero.";
+      let task,reason="Allow browser storage to sync Monero.";
       try{
         const access={permissions:["unlimitedStorage"]};
         if(!await chrome.permissions.contains(access)&&(automatic||!await chrome.permissions.request(access)))throw Error();
         reason="Wallet or Monero settings changed. Reopen the wallet to sync.";
         if((await selection()).external!==account.external||current!==session||Date.now()>=expires)throw Error();
         if(operator){
-          reason="Could not refresh Monero scan access. Check the local helper and retry.";
+          reason="Could not start the Monero scan. Unlock the wallet and retry.";
           if(!account.external)await prepareScan();
           if(current!==session||Date.now()>=expires)return;
           reason="Monero sync did not start. Reopen the wallet and retry.";
@@ -689,8 +689,8 @@ function dashboard(account, current,scanId) {
         drawScan(task);
       }catch(e){
         const error=operator?reason:account.external?"Check the linked wallet in Connections.":e.message==="No scan session"?
-          "The local helper was unavailable at unlock. Allow it in Connections, then lock and unlock once.":
-          "Could not scan. Test the Monero connection and check the local helper.";
+          "Scan session unavailable. Lock and unlock the wallet to restart it.":
+          "Could not scan. Test the Monero server in Connections.";
         if(task&&scan===task){
           scan.error=true;scan.detail=error;drawScan(scan);
         }else if(current===session)reportScanError(error);
@@ -816,7 +816,7 @@ function dashboard(account, current,scanId) {
       restored=true;
       if(!autoRefresh&&!autoXmr&&!restoreOnly)return;
       if(!await chrome.permissions.contains({permissions:["unlimitedStorage"]})){
-        if(visible()&&(autoRefresh||autoXmr))info.textContent="Allow the local helper in Connections to refresh automatically.";
+        if(visible()&&(autoRefresh||autoXmr))info.textContent="Allow browser storage to refresh automatically.";
         return;
       }
       if(!visible()||refresh.disabled)return;
@@ -866,7 +866,7 @@ function dashboard(account, current,scanId) {
           s.error==="ticket"?"Monero scan access expired. Retry to refresh access.":
           s.error==="daemon"?"Monero node unavailable. Test Monero in Connections or retry later.":
           s.error==="wallet"?"The local Monero wallet could not finish scanning. Retry in a moment.":
-          "Monero scan interrupted. Check the local helper and retry.";
+          "Monero scan interrupted. Test the selected server and retry.";
       }else if(!s.result){
         return scanProgress(task,s);
       }

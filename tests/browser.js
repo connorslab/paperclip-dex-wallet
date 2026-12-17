@@ -6,6 +6,41 @@ async () => {
     const api = globalThis.browser ?? chrome;
     check(api.runtime.id && !api.runtime.getManifest().permissions.includes("nativeMessaging"));
     check(typeof globalThis.paperclip?.dispatch === "function");
+    stage = "market coverage";
+    const {fillAmount,utxoProtocol} = await import("./peer.mjs");
+    const {moneroFill} = await import("./monero-negotiation.mjs");
+    const {evmOfferFill} = await import("./operator-capability.mjs");
+    const {feePreview} = await import("./operator-fees.mjs");
+    const amount = {XBT:4000000n,BTC:200000n,LTC:6000000n,XMR:5000000000n,ETH:2000000n,USDC:500000000n};
+    const evm = c=>c==="ETH"||c==="USDC";
+    let directions=0;
+    for(const pay in amount)for(const get in amount){
+      if(pay===get||evm(pay)&&evm(get))continue;
+      stage = pay+" to "+get;
+      const full=amount[get],payment=amount[pay],minimum=full/4n;
+      const terms={pay,get,variable:true,flexible:false,lock:86400,
+        send:String(payment),receive:String(full),minimum:String(minimum)};
+      for(const requested of [minimum,full/2n,full]){
+        const expected=payment*requested/full;
+        let actual;
+        if(pay==="XMR"||get==="XMR")actual=moneroFill(terms,String(requested)).send;
+        else if(evm(pay)||evm(get))actual=evmOfferFill(terms,String(requested)).send;
+        else {
+          check(utxoProtocol(get,pay));
+          actual=fillAmount(full,payment,minimum,true,requested);
+        }
+        check(BigInt(actual)===expected);
+        const fee=feePreview(pay,String(actual));
+        check(fee.address && fee.amount===(expected+48n)/49n);
+      }
+      for(const invalid of [minimum-1n,full+1n]){
+        let rejected=false;
+        try{fillAmount(full,payment,minimum,true,invalid)}catch{rejected=true}
+        check(rejected);
+      }
+      directions++;
+    }
+    check(directions===28);
     stage = "wallet backup and unlock";
     const vault = await import("./vault.mjs");
     check(!await vault.storage());

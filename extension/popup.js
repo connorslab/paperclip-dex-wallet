@@ -1,7 +1,7 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const manifest=chrome.runtime.getManifest();
-const operator=["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37","0.8.38","0.8.39"].includes(manifest.version);
+const operator=["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37","0.8.38","0.8.39","0.8.40"].includes(manifest.version);
 const heading=$("review").querySelector("h2");
 let reviewTimer,cutoffTimer;
 async function walletHome(){
@@ -366,23 +366,23 @@ async function localDraft(pending,event,monero) {
         const permission={permissions:["unlimitedStorage"]};
         if(!await chrome.permissions.contains(permission)&&!await chrome.permissions.request(permission)){
           pass.value="";
-          result.textContent="Allow access to the local Monero helper to prepare this draft.";
+          result.textContent="Allow browser storage to prepare this draft.";
           save.disabled=evm&&!check.checked;
           return;
         }
       }
-result.textContent="Checking the desktop helper and settlement networks…";
+result.textContent="Checking storage and settlement networks…";
       const {pay,get}=pending.offer;
       const ready=await globalThis.paperclip.dispatch({type:"wallet-readiness",pay,get}).catch(()=>null);
       if(ready?.ready!==true){
         pass.value="";
         const tips={
-          nodes:"Connect the required full nodes. Check the settlement setup guide before funding.",
-          backup:"Allow the desktop helper to save encrypted swap backups.",
-          xmr:"Finish Monero setup in the desktop helper before starting this swap."
+          nodes:"Check the settlement networks in Connections before funding.",
+          backup:"Check browser storage for encrypted swap backups.",
+          xmr:"Select Public RPC with fallback in Connections. Monero swaps need two synced nodes."
         };
         result.textContent=(Object.hasOwn(tips,ready?.reason)?tips[ready.reason]:
-          "Install or update the Paperclip desktop helper, then restart your browser.")+" No bid or payment was sent. ";
+          "Open Connections and check swap setup.")+" No bid or payment was sent. ";
         const help=document.createElement("a");
         help.textContent="Setup guide ↗";
         help.href="https://github.com/connorslab/paperclip-dex-wallet#setup";
@@ -446,7 +446,7 @@ result.textContent="Checking the desktop helper and settlement networks…";
       pass.parentElement.hidden=save.hidden=true;
     }catch{
       if(!hasOfferTime(pending.offer.expires))return cutoff();
-      result.textContent=monero?"Could not open this Monero swap. Check your password and local Monero helper, then refresh the offer.":
+      result.textContent=monero?"Could not open this Monero swap. Check your Monero connection and refresh the offer.":
         "Could not open this swap. Check your password and refresh the offer.";
       save.disabled=evm&&!check.checked;
     }finally{opening=false;raw?.fill(0)}

@@ -1,12 +1,12 @@
-# Paperclip DEX Wallet · Browser preview 0.8.39
+# Paperclip DEX Wallet · Browser preview 0.8.40
 
 **For testing in a fresh, empty browser profile only. This build can sign and broadcast on mainnet. Do not import an existing wallet, deposit funds or use it to manage an active swap.** The invite-only [Paperclip DEX](https://dex.paperclip-xbt.xyz/) uses BasicSwap-compatible orders advertised over Nostr.
 
-The wallet runs in the browser. Key derivation, transaction construction, signing, swap state and Monero scanning run in extension contexts. No desktop helper, native messaging registration, local node, WSL or other wallet process is required for the built-in wallets. Ethereum and Arc funding and payouts still use an external EVM wallet.
+**Monero runs inside both browser extensions.** Each ZIP includes the Monero WebAssembly wallet for address generation, scanning, signing, settlement and recovery. No additional binaries, desktop software or local nodes are required. ETH and Arc use an external EVM wallet for funding and payouts.
 
 ## Setup
 
-Download the browser ZIP and SHA256SUMS from the [browser preview](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.39-preview.1). Compare the SHA-256 digest for your file before loading it.
+Download the browser ZIP and SHA256SUMS from the [browser preview](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.40-preview.1). Compare the SHA-256 digest for your file before loading it.
 
 - **Chromium-based desktop browsers** · Extract paperclip-dex-wallet-chromium.zip to a permanent folder. Open the browser's Extensions manager, enable developer mode, select Load unpacked and choose the folder containing manifest.json. Use a new profile. The Chromium extension ID matches the older desktop build.
 - **Firefox desktop** · In a new test profile, open about:debugging, choose This Firefox, then Load Temporary Add-on and select paperclip-dex-wallet-firefox.zip. This build is unsigned. [Mozilla signing](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/) is required for normal installation. Temporary installations can disappear on restart.
@@ -15,13 +15,13 @@ Create a disposable wallet inside the extension. Keep the recovery words private
 
 ## Connections and privacy
 
-**The screens retain the previous version's wording.** Ignore instructions to install desktop or Linux components, configure RPC files or register a helper. The public Electrum labels still show the original socket names. This build uses the following network services. Check these before enabling balance refresh.
+The public defaults use HTTPS. The extension checks block data locally and uses additional sources during settlement. Read the services below before enabling automatic refresh.
 
 | Activity | Network services |
 | --- | --- |
 | BTC, XBT and LTC default wallet queries | blockstream.info, mempool.guide and litecoinspace.org respectively |
 | Additional settlement checks | mempool.space, mempool.kilombino.com and api.blockcypher.com |
-| Monero | us.node.monero.one and node.sethforprivacy.com. If a witness is unavailable, the two-source check can restart using xmr.marritt.ca as a replacement. Use Default for swaps. |
+| Monero | us.node.monero.one and node.sethforprivacy.com. If a witness is unavailable, the two-source check can restart using xmr.marritt.ca as a replacement. Choose Public RPC with fallback for swaps. |
 | Ethereum and Arc | ethereum-rpc.publicnode.com, ethereum-rpc.polkachu.com, rpc.mainnet.arc.io and arc.drpc.org |
 | Prices | xbt.live and api.coingecko.com |
 | Nostr | relay.primal.net, nos.lol and relay.damus.io |
@@ -34,13 +34,17 @@ The managed wallet uses the same 24-word Paperclip derivation and locally bundle
 
 Keep the browser open and the wallet unlocked during monitoring. Browser shutdown and operating system sleep can interrupt background work. The latest ten verified encrypted recovery copies per backup group are stored in this profile. Export recovery data independently before clearing browser data or uninstalling. The seed alone does not reproduce an active swap journal. Old operating-system-protected drafts cannot be resumed by this build.
 
+## Markets
+
+The 14 markets work in either direction in the offline tests. XBT, BTC and LTC pair with each other and with ETH, Arc USDC and XMR. Monero also pairs with ETH and Arc USDC. There is no direct ETH to Arc USDC market.
+
 ## Test scope
 
 Wallet creation, restore, address rotation, background Monero scans and connection to the invite-only DEX were tested in disposable profiles. Monero send, subaddress receive, funding, lock detection and sweep were exercised on an isolated regression chain using the browser wallet engine. The test changed network configuration for the isolated chain. It did not execute a funded cross-chain mainnet swap. Provider outages, throttling or disagreement can block settlement, including Litecoin checks. Independent review remains outstanding.
 
 ### Reproduce the offline checks
 
-The [browser workflow](https://github.com/connorslab/paperclip-dex-wallet/actions/workflows/browsers.yml?query=branch%3Abrowser-preview-038) tests disposable profiles on Windows, macOS and Ubuntu. The browser checks exercise the packaged screens, vault restore, Monero signing and view-only wallets, subaddress derivation, encrypted cache restore and BasicSwap proofs. Firefox first installs the original ZIP, then uses a temporary copy with a test launcher. No test scripts ship in the ZIPs.
+The [browser workflow](https://github.com/connorslab/paperclip-dex-wallet/actions/workflows/browsers.yml?query=branch%3Amain) tests disposable profiles on Windows, macOS and Ubuntu. The browser checks exercise the packaged screens, vault restore, Monero signing and view-only wallets, subaddress derivation, encrypted cache restore and BasicSwap proofs. Firefox first installs the original ZIP, then uses a temporary copy with a test launcher. No test scripts ship in the ZIPs.
 
 With Node 24, Python 3.12 and Firefox installed, use an isolated Python environment and run these commands from the checkout.
 

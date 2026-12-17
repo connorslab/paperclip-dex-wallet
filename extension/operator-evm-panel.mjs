@@ -146,11 +146,11 @@ export function showSettlement(r,ui){
     if(label==="Check balance and gas")note("Checking gas shares your settlement and external addresses with two public "+chain+" providers.");
     act(label,async(raw,live)=>{
       if(!await chrome.permissions.contains({permissions:["unlimitedStorage"]})){
-        if(!step.querySelector(".allow-helper"))step.append(button("Allow local helper",async e=>{
+        if(!step.querySelector(".allow-helper"))step.append(button("Allow storage",async e=>{
           if(!e.isTrusted||!live())return;
           if(await chrome.permissions.request({permissions:["unlimitedStorage"]})&&live())back();
         },"allow-helper"));
-        return message("Allow the local helper, then recheck funding.");
+        return message("Allow browser storage, then recheck funding.");
       }
       message("Comparing two "+chain+" providers…");
       const s=await operatorSession(raw,offer);
@@ -261,7 +261,7 @@ export function showSettlement(r,ui){
         detailBox.append(el("p","Your external wallet adds its own transfer fee.","settle-note"));
         ui.terms(detailBox);
         if(r.asset==="BTC"||r.asset==="LTC")step.append(el("p",
-          "Your Electrum server sees the "+r.asset+" lock script hash. Escrow refunds are available only in the late refund window."+
+          "Your selected server sees the "+r.asset+" lock script hash. Escrow refunds are available only in the late refund window."+
           (r.asset==="LTC"?" Two public servers also check the Litecoin transaction ID and script hash.":""),"approval-warning"));
         const send=act("Fund & approve swap",async(raw,live)=>{
           let requested=false;
@@ -430,7 +430,7 @@ export function showSettlement(r,ui){
     confirm("Verify transaction");return;
   }
   if(stage==="owner locked"||stage==="owner released"){
-    if(utxo!=="XBT")note("Electrum locates the "+utxo+" lock. The local helper checks it before release. Only a late refund is available.");
+    if(utxo!=="XBT")note("Your server locates the "+utxo+" lock. The wallet checks it before release. Only a late refund is available.");
     const lookup=menu("Transaction lookup");
     const a=optional(utxo+" lock ID · optional"),b=optional("EVM claim hash · optional");
     txt=a.input;hash=b.input;lookup.append(a.box,b.box);

@@ -113,7 +113,7 @@ export function panel(slot,account,record,visible,{el,button},directView){
       if(live())return file;
     }catch{
       if(live()){
-        status.textContent="Couldn’t verify the encrypted backup. Nothing sent in this step. Check the local helper and disk space, then reopen the swap.";
+        status.textContent="Couldn’t verify the encrypted backup. Nothing sent in this step. Check browser storage and free space, then reopen the swap.";
         status.scrollIntoView({block:"nearest"});
       }
     }
@@ -239,7 +239,7 @@ export function panel(slot,account,record,visible,{el,button},directView){
       try{
         if(!current()||!await unlocked(record)||!current())return;
         if(!await chrome.permissions.contains({permissions:["unlimitedStorage"]})){
-          if(current())status.textContent="Allow the local helper in Connections to check funding.";
+          if(current())status.textContent="Allow browser storage to check funding.";
           return;
         }
         if(!current())return;
@@ -347,7 +347,7 @@ export function panel(slot,account,record,visible,{el,button},directView){
         if(controls.querySelector(".resume-settlement:enabled"))return;
         if(!canPoll(row))return;
         if(!await chrome.permissions.contains({permissions:["unlimitedStorage"]})){
-          if(live())note.textContent="Automatic checks need the local helper.";
+          if(live())note.textContent="Automatic checks need browser storage.";
           return;
         }
         if(!live())return;
@@ -515,8 +515,8 @@ export function panel(slot,account,record,visible,{el,button},directView){
     if(row.disclosed)body.append(el("p","The claim secret was shared. Check settlement before retrying.","approval-warning"));
     function run(label,fn){return act(label,async(raw,live)=>{
       if(!await chrome.permissions.contains({permissions:["unlimitedStorage"]})){
-        status.textContent="Allow the local helper to check network data, then review this step again.";
-        const allow=button("Allow local helper",async e=>{
+        status.textContent="Allow browser storage for network checks, then review this step again.";
+        const allow=button("Allow storage",async e=>{
           if(!e.isTrusted||!live())return;
           if(await chrome.permissions.request({permissions:["unlimitedStorage"]})&&live())detail(row,returnToList);
         });
@@ -558,9 +558,9 @@ export function panel(slot,account,record,visible,{el,button},directView){
     }
     function reviewSwap(parent,checkFunding){
       if(row.settlementAccount&&[row.pay,row.asset].includes("LTC"))
-        parent.append(el("p","Litecoin checks share the transaction ID and script hash with two public Electrum servers. Both must agree.","approval-warning"));
+        parent.append(el("p","Litecoin checks share the transaction ID and script hash with two public services. Both must agree.","approval-warning"));
       if(row.settlementAccount&&payingEvm&&["BTC","LTC"].includes(row.asset))
-        parent.append(el("p","Your Electrum server sees the "+row.asset+" lock script hash. Escrow refunds are available only in the late refund window.","settle-note"));
+        parent.append(el("p","Your selected server sees the "+row.asset+" lock script hash. Escrow refunds are available only in the late refund window.","settle-note"));
       parent.append(el("p","Review the fee limits and automatic signing terms before approving this swap.","settle-note"));
       const buttonQuote=act("Review total",loadQuote);
       // The popup's Review bid action already requested this read. No synthetic
@@ -581,7 +581,7 @@ export function panel(slot,account,record,visible,{el,button},directView){
       }
       async function loadQuote(raw,live){
         if(!await chrome.permissions.contains({permissions:["unlimitedStorage"]})){
-          if(live())status.textContent="Allow the local helper in wallet settings first.";return;
+          if(live())status.textContent="Allow browser storage first.";return;
         }
         if(!live())return;
         status.textContent="Checking funds and network fees…";
@@ -833,7 +833,7 @@ export function panel(slot,account,record,visible,{el,button},directView){
         body.append(recovery);
       }
       if(row.pay==="LTC"||row.asset==="LTC"){
-        body.append(el("p","Litecoin checks share the transaction ID and script hash with two public Electrum servers. Both must agree.","approval-warning"));
+        body.append(el("p","Litecoin checks share the transaction ID and script hash with two public services. Both must agree.","approval-warning"));
         identifiers.append(el("p","Litecoin evidence comes from Stack Wallet and petrkr.net. Your selected server also supplies wallet history and handles approved broadcasts."));
       }else identifiers.append(el("p","Checks use trusted nodes and your selected servers. Ethereum and Arc use two public RPCs."));
       const checkButton=run("Check settlement and recovery",raw=>monitor(raw,offer,field?.value.trim()||undefined));

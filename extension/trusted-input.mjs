@@ -1,5 +1,5 @@
 // Operator read-only preflight. Never accept a witness from the site or a peer.
-// Supply authenticated node evidence and the local header-verifying helper's proof.
+// Supply authenticated node evidence and the local header proof.
 import * as preflight from './preflight.mjs';
 import {hex,unhex} from './transaction.mjs';
 import {fundingCoordinator} from './joint-payment.mjs';
