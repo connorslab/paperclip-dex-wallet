@@ -78,7 +78,7 @@ function statusHeight(status) {
   check(integer(status.block_height,1,0x7fffffff) && hash(status.block_hash));
   return status.block_height;
 }
-async function esplora(coin,origin=origins[coin]) {
+export async function esplora(coin,origin=origins[coin]) {
   if(remaining(origin))throw new Unavailable();
   const base=origin+"/";
   const get=async (path,limit)=>{
@@ -200,42 +200,28 @@ async function esplora(coin,origin=origins[coin]) {
   };
 }
 
-function wsURL(endpoint) {
+export function wsURL(endpoint) {
   check(typeof endpoint==="string" && endpoint.length<=300);
   const legacy=/^([a-z0-9.-]+|\[[0-9a-f:]+\]):([1-9]\d{0,4}):s$/.exec(endpoint);
   if (legacy) endpoint="wss://"+legacy[1]+":"+legacy[2]+"/";
   check(/^wss:\/\/(?:[a-z0-9.-]+|\[[0-9a-f:]+\])(?::[1-9]\d{0,4})?(?:\/[a-zA-Z0-9._/-]*)?$/.test(endpoint));
   const url=new URL(endpoint);
-  check(!url.hostname.includes("..") && !url.port.startsWith("0"));
+  check(!url.hostname.includes("..") && !url.port.startsWith("0") && !/(?:^|\/)\.{1,2}(?:\/|$)/.test(endpoint));
   return url.href;
 }
 
-// Redo the whole read against a single verified tip. Custom endpoints and
-// two-source swap witnesses never participate. Invoking broadcast is final.
 export async function walletServer(coin,endpoint,operation) {
-  let attempted=false;
-  async function run(fallback){
-    const net=await (fallback?esplora(coin,btcFallback):connect(coin,endpoint));
-    try{
-      return await operation(net,raw=>{
-        attempted=true;
-        return net.broadcast(raw);
-      },fallback);
-    }finally{net.close()}
-  }
-  try{return await run(false)}
-  catch(e){
-    if(attempted||coin!=="BTC"||endpoint!==defaults.BTC||!(e instanceof Unavailable))throw e;
-    return run(true);
-  }
+  const net=await connect(coin,endpoint);
+  try { return await operation(net,net.broadcast); }
+  finally { net.close(); }
 }
 
 // One socket for the lifetime of a request. No reconnects, provider switching
 // or automatic retries, especially after an uncertain broadcast.
-async function electrum(coin,endpoint) {
+async function electrum(coin,endpoint,publicServer=false) {
   const ws=new WebSocket(wsURL(endpoint));
   ws.binaryType="arraybuffer";
-  let serial=0, stopped=false;
+  let serial=0, stopped=false, stage="socket";
   const pending=new Map();
   const timer=setTimeout(close,45000);
   function close() {
@@ -272,27 +258,40 @@ async function electrum(coin,endpoint) {
       pending.set(0,{reject});
       ws.onopen=()=>{pending.delete(0);resolve();};
     });
-    const protocol=coin==="XBT" ? "1.8" : "1.4";
-    const version=await ask("server.version","Paperclip",protocol);
-    check(Array.isArray(version) && version[1]===protocol);
-    check((await ask("server.features")).genesis_hash===genesis[coin]);
+    stage="protocol";
+    // Public electrs-pruned negotiates 1.8. Private BLAKE2b Fulcrum
+    // implementations can serve full v2 headers at 1.6 or 1.7.
+    const requested=coin!=="XBT"?"1.4":publicServer?"1.8":["1.4","1.8"];
+    const version=await ask("server.version","Paperclip",requested);
+    check(Array.isArray(version) && typeof version[1]==="string");
+    const protocol=version[1];
+    check(Array.isArray(requested)?/^1\.(4(\.[0-3])?|[5-8](\.0)?)$/.test(protocol):protocol===requested);
+    stage="chain";
     const header=h=>ask("blockchain.block.header",h);
+    const [features,split,{height,hex}]=await Promise.all([
+      ask("server.features"),coin==="LTC"?null:header(961640),ask("blockchain.headers.subscribe")
+    ]);
+    check(features.genesis_hash===genesis[coin] && (features.hash_function??"sha256")==="sha256");
     if (coin!=="LTC") {
-      const b=await decode(coin,961640,await header(961640));
+      const b=await decode(coin,961640,split);
       if (coin==="XBT") check(b.digest===fork);
     }
-    const {height,hex}=await ask("blockchain.headers.subscribe");
     check(integer(height,1,0x7fffffff));
     const head=await decode(coin,height,hex);
     if (coin==="LTC") check(Math.abs(Date.now()/1000-head.time)<7200);
     const tip=head.digest;
     const history=key=>ask("blockchain.scripthash.get_history",key);
     return {
-      height,tip,header,history,close,
+      height,tip,header,history,close,protocol,parallel:20,
       async batch(lo,n) {
-        const {hex,count}=await ask("blockchain.block.headers",lo,n);
+        const {hex,headers,count}=await ask("blockchain.block.headers",lo,n);
         const width=coin==="XBT" ? 328 : 160;
         check(integer(count,Math.min(64,n),n));
+        if (headers!==undefined) {
+          check(hex===undefined && Array.isArray(headers) && headers.length===count);
+          for (const item of headers) bytes(item,width/2);
+          return headers;
+        }
         bytes(hex,count*width/2);
         return Array.from({length:count},(_,i)=>hex.slice(i*width,(i+1)*width));
       },
@@ -307,15 +306,22 @@ async function electrum(coin,endpoint) {
       raw:id=>ask("blockchain.transaction.get",id,false),
       broadcast:raw=>ask("blockchain.transaction.broadcast",raw),
       async rate() {
-        const estimate=await ask("blockchain.estimatefee",6), relay=await ask("blockchain.relayfee");
+        const [estimate,relay]=await Promise.all([ask("blockchain.estimatefee",6),ask("blockchain.relayfee")]);
         check(Number.isFinite(estimate) && Number.isFinite(relay));
         return Math.round(Math.max(estimate,relay)*1e8);
       }
     };
-  } catch (e) { close(); throw e; }
+  } catch (e) {
+    close();
+    throw Object.assign(new Error("Electrum connection failed"),{stage});
+  }
 }
 
 export function connect(coin,endpoint) {
   check(Object.hasOwn(defaults,coin));
-  return endpoint===defaults[coin] ? esplora(coin) : electrum(coin,endpoint);
+  // Existing saved public selections retain their identifiers. Custom WSS
+  // connections always go directly to the selected host, even on failure.
+  if (endpoint!==defaults[coin]) return electrum(coin,endpoint);
+  if (coin==="LTC") return esplora(coin);
+  return electrum(coin,"wss://dex.paperclip-xbt.xyz/electrum/"+coin.toLowerCase(),true);
 }

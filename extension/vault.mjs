@@ -173,7 +173,7 @@ export async function open(record, password) {
 }
 
 // Atomic add protects an existing vault even if two onboarding tabs race.
-export function storage(record) {
+function walletRecord(record, expected) {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open("paperclip-vault", 1);
     request.onupgradeneeded = () => request.result.createObjectStore("wallet");
@@ -182,7 +182,13 @@ export function storage(record) {
       const db = request.result;
       const tx = db.transaction("wallet", record ? "readwrite" : "readonly");
       const store = tx.objectStore("wallet");
-      const op = record ? store.add(record, "root") : store.get("root");
+      const op = record && !expected ? store.add(record, "root") : store.get("root");
+      if(expected)op.onsuccess=()=>{
+        // Compare and replace in one transaction, including session revocation.
+        if(!op.result||binding(op.result)!==expected)return tx.abort();
+        store.put(record,"root");
+        store.delete("session-wrap");
+      };
       tx.oncomplete = () => {
         db.close();
         resolve(op.result);
@@ -195,6 +201,38 @@ export function storage(record) {
   });
 }
 
+
+export const storage=record=>walletRecord(record);
+
+export async function changePassword(record,oldPass,newPass,live){
+  if(oldPass===newPass||newPass.trim().length<minPasswordLength||newPass.length>256)
+    throw Error("Invalid password");
+  const raw=await open(record,oldPass).catch(()=>{throw Error("Current password")});
+  let next,check;
+  try{
+    next=await seal(raw,newPass,record.version);
+    check=await open(next,newPass);
+    if(!raw.every((v,i)=>v===check[i]))throw Error("Verification failed");
+  }finally{
+    raw.fill(0);
+    check?.fill(0);
+  }
+  return locked(async()=>{
+    const state=await chrome.storage.session.get(sessionFields);
+    if(state.swapUnlock?.id!==binding(record)||!await sessionDeadline(state))
+      throw Error("Wallet locked");
+    const {lockGrants={},depositBids={},swapHold,xmrSync,swapIndicator}=state;
+    if(swapIndicator?.active||swapHold?.until>Date.now()||
+        [...Object.values(lockGrants),...Object.values(depositBids)].some(g=>g.until>Date.now()))
+      throw Error("Active swap");
+    // The scan worker times out after 605 seconds. Allow its final update.
+    if(xmrSync&&!xmrSync.result&&!xmrSync.error&&Date.now()-xmrSync.at<660000)
+      throw Error("Active scan");
+    if(!live())throw Error("Cancelled");
+    await walletRecord(next,binding(record));
+    await chrome.storage.session.remove(sessionFields).catch(()=>{});
+  });
+}
 
 // The wrapping key alone cannot open the vault. The only copy of the
 // ciphertext it opens lives in extension-only, memory-backed session storage.
@@ -233,7 +271,9 @@ async function current(record){
   const state=await chrome.storage.session.get(sessionFields);
   const v=state.swapUnlock;
   if(!v)return;
-  if(v.id!==binding(record)||!await sessionDeadline(state)){
+  // A stale popup cannot end a newer login after a password change.
+  if(v.id!==binding(record))return;
+  if(!await sessionDeadline(state)){
     await chrome.storage.session.remove(sessionFields);
     return;
   }
@@ -247,7 +287,7 @@ export async function remember(record,raw,live,view){
   const id=binding(record),iv=random(12);
   const bytes=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:encode(id)},key,raw);
   return locked(async()=>{
-    if(!live())throw Error("Unlock cancelled");
+    if(!live()||binding(await storage())!==id)throw Error("Unlock cancelled");
     await wrappingKey(key);
     if(!live())throw Error("Unlock cancelled");
     const viewUntil=Date.now()+lifetime;

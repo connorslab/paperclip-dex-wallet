@@ -1,3 +1,4 @@
+import {minimumLock} from "./lock-policy.mjs";
 // Read-only transport eligibility. Pass the original offer, before partial-fill
 // sizing, and the maker recovered during independent review. Never authorizes funds.
 import { channel } from "./broadcast.mjs";
@@ -38,7 +39,7 @@ export function evmOfferFill(o,requested) {
   let receive = o.variable ? minimum : full;
   const paying = evm(o.pay);
   const asset = paying ? o.pay : o.get, coin = paying ? o.get : o.pay;
-  if (!evm(asset) || !utxo(coin) || o.lock < 14400) return false;
+  if (!evm(asset) || !utxo(coin) || o.lock < minimumLock(o)) return false;
   const floor = asset === "ETH" ? 500000n : 100000000n;
   if(requested!==undefined)receive=BigInt(requested);
   else if (o.variable) {
@@ -60,7 +61,7 @@ export async function compatible(terms,event,maker,now,settlement=false,requeste
   try {
     const o=structuredClone(terms),e=structuredClone(event);
     const direct=utxo(o.pay)&&utxo(o.get);
-    if(!direct&&!(settlement&&o.kind===7&&o.lock>=21600&&
+    if(!direct&&!(settlement&&o.kind===7&&o.lock>=minimumLock(o)&&
       (utxo(o.pay)&&evm(o.get)||utxo(o.get)&&evm(o.pay))))return false;
     if(o.pay===o.get||!hasOfferTime(o.expires,now))return false;
     if(e.tags.some(t=>t[0]==="bsx-bound"))return eligible(o,e,maker,now,requested);

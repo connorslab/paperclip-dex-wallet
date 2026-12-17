@@ -1,4 +1,4 @@
-import {check,hash,integer,reverse,sha} from "./bytes.mjs";
+import {check,hash,hex,integer,reverse,sha} from "./bytes.mjs";
 import {connect,defaults,mapLimit,read,retryAfter,walletServer} from "./transport.mjs";
 import {verify,proof,minimum,rewardFloor,depth} from "./headers.mjs";
 import {parseTransaction} from "./transaction.mjs";
@@ -72,7 +72,7 @@ async function outputs(net,chain,{op,coin,includeRows,scripts},rewards) {
       seen.add(point);
       return {txid,vout,amount:String(value),script,height:h};
     });
-  });
+  },net.parallel);
   const rows=groups.flat();
   await mapLimit(rows,async row=>{
     const {txid,height:h}=row;
@@ -82,7 +82,7 @@ async function outputs(net,chain,{op,coin,includeRows,scripts},rewards) {
     if (!origins.has(key)) origins.set(key,proof(net,chain,coin,txid,h));
     const {pos,parentMtp}=await origins.get(key);
     if (pos===0) row.matures=h+depth(coin,h,parentMtp);
-  });
+  },net.parallel);
   if (op==="balance") return balance(rows,height,includeRows);
   if (op==="inventory") return {rows,height,minimum:min,rewardFloor:floor};
   const eligible=rows.filter(r=>r.height<=height-5 &&
@@ -120,13 +120,22 @@ async function wallet(msg) {
   if (op==="swap-history") check(keyScript(script) || (typeof script==="string" && /^0020[a-f0-9]{64}$/.test(script)));
   if (op==="previous") check(hash(txid) && integer(at,rewards?rewardFloor(coin):minimum[coin],0x7fffffff));
   const expected=submit ? await validate(msg) : null;
-  return walletServer(coin,endpoint,async(net,broadcast,fallback)=>{
+  return walletServer(coin,endpoint,async(net,broadcast)=>{
     if (op==="previous") check(at<=net.height-5);
     const chain=await verify(net,coin,op==="previous"?at:undefined);
-    if (op==="test") return {height:chain.height,fallback};
+    if (op==="test") {
+      if (!net.protocol) return {height:chain.height};
+      // Exercise read methods with a throwaway script, never a wallet address.
+      const key=hex(crypto.getRandomValues(new Uint8Array(32)));
+      try {
+        const [utxos,,rate]=await Promise.all([net.unspent(key),history(net,key,128),net.rate()]);
+        check(Array.isArray(utxos) && !utxos.length && integer(rate,1,1000000));
+      } catch {return {error:"Wallet request unavailable",stage:"methods"}}
+      return {height:chain.height,protocol:net.protocol};
+    }
     if (op==="previous") return await previous(net,chain,coin,txid,at,rewards,false);
     if (op==="used") {
-      const used=await mapLimit(scripts,async s=>await net.used(await keyFor(s)) ? s : null);
+      const used=await mapLimit(scripts,async s=>await net.used(await keyFor(s)) ? s : null,net.parallel);
       return {used:used.filter(Boolean)};
     }
     if (op==="swap-history") return {rows:await history(net,await keyFor(script),128)};
@@ -180,11 +189,12 @@ export async function handle(message) {
     if (msg.type==="wallet") {
       try { return await wallet(msg); }
       catch (error) {
-        if (Object.hasOwn(defaults,msg.coin) && msg.endpoint===defaults[msg.coin] &&
+        if (msg.coin==="LTC" && msg.endpoint===defaults.LTC &&
             ["balance","test"].includes(msg.op)) {
           const seconds=retryAfter(msg.coin);
           if (seconds) return {error:"Electrum temporarily unavailable",retryAfter:seconds};
         }
+        if(msg.op==="test")return {error:"Wallet request unavailable",stage:error?.stage??"headers"};
         throw error;
       }
     }

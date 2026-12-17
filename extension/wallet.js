@@ -4,7 +4,7 @@ import {
   recover,
   knownWord,
   watch,
-  minPasswordLength,
+  minPasswordLength, changePassword,
   seal,
   open,
   storage,
@@ -20,7 +20,7 @@ import {selection,moneroBalance,scanTicket} from "./monero.mjs";
 
 const main = document.querySelector("main"),
   status = document.querySelector("#status");
-const operator = ["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37","0.8.38","0.8.39","0.8.40","0.8.41","0.8.42"].includes(chrome.runtime.getManifest().version);
+const operator = ["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37","0.8.38","0.8.39","0.8.40","0.8.41","0.8.42","0.8.43"].includes(chrome.runtime.getManifest().version);
 const entropyNote =
   "Your browser’s cryptographic random generator creates 256 bits on this device. The 24 words encode those bits and an 8-bit checksum. BIP39 and BIP32 derive the wallet keys. Your password only encrypts the local copy.";
 let entropy,
@@ -475,6 +475,11 @@ function dashboard(account, current,scanId) {
   });
   let selected,trigger,quickReturn=false;
   function goBack(){
+    if(selected===passwordPage){
+      if(savePassword.disabled)return;
+      clearPassword();
+      message.textContent="";
+    }
     if(quickReturn){
       quickReturn=false;
       selected.open=false;
@@ -525,6 +530,48 @@ function dashboard(account, current,scanId) {
     });
   }
   tool("Connections","Servers, Monero sync and balance refresh",()=>location.replace("settings.html"));
+  const passwordPage=el("details","","password-change");
+  passwordPage.append(el("summary","Change password"),
+    el("p","This changes the password on this device only. Your recovery words, addresses and saved swaps stay the same."));
+  const oldPass=input("Current password","current-password",passwordPage);
+  const newPass=input("New password","new-password",passwordPage);
+  const again=input("Repeat new password","repeat-password",passwordPage);
+  newPass.autocomplete=again.autocomplete="new-password";
+  newPass.placeholder="At least "+minPasswordLength+" characters";
+  const clearPassword=()=>{oldPass.value=newPass.value=again.value=""};
+  const message=el("p","","notice");
+  message.setAttribute("role","status");
+  const savePassword=button("Change password & lock",async()=>{
+    if(savePassword.disabled)return;
+    if(!oldPass.value){message.textContent="Enter your current password.";oldPass.focus();return}
+    if(newPass.value.trim().length<minPasswordLength){
+      message.textContent="Use at least "+minPasswordLength+" characters, excluding outer spaces.";newPass.focus();return;
+    }
+    if(newPass.value===oldPass.value){message.textContent="Choose a different password.";newPass.focus();return}
+    if(newPass.value!==again.value){message.textContent="The new passwords don’t match.";again.focus();return}
+    savePassword.disabled=back.disabled=true;
+    message.textContent="Verifying your password…";
+    const pending=changePassword(record,oldPass.value,newPass.value,
+      ()=>current===session&&!document.hidden&&selected===passwordPage);
+    clearPassword();
+    try{
+      await pending;
+      await home();
+      const notice=el("p","Password changed. Unlock with your new password.","password-updated");
+      notice.setAttribute("role","status");
+      main.querySelector("#pass")?.closest("label").before(notice);
+    }catch(e){
+      message.textContent=e.message==="Current password"?"Couldn’t unlock. Check your current password.":
+        e.message==="Active swap"?"Wait for the active swap to finish before changing your password.":
+        e.message==="Active scan"?"Wait for the Monero scan to finish, then try again.":
+        "Password unchanged. Reopen the wallet and try again.";
+    }finally{
+      savePassword.disabled=back.disabled=false;
+    }
+  },"primary");
+  passwordPage.append(message,savePassword);
+  passwordPage.onkeydown=e=>{if(e.key==="Enter"&&e.target.tagName==="INPUT")savePassword.click()};
+  register(passwordPage,"Update how you unlock this wallet");
   const recovery=recoveryInfo(record.version);
   recovery.prepend(el("p","Master fingerprint · "+account.fingerprint,"identifier"));
   register(recovery,"Account fingerprint and derivation paths");
@@ -573,7 +620,7 @@ function dashboard(account, current,scanId) {
     register(receive,"Save a signed public address proof");
     if(operator)register(depositCheck(account,current),"Check a transaction output against your node");
   }
-  let lastRead=0,lastPrice=0,previousXmr,lastScan=0,scanError="",prompt;
+  let lastRead=0,lastCheck=0,lastPrice=0,previousXmr,lastScan=0,scanError="",prompt;
   const xmrRow=panel.querySelector('[aria-label="XMR details"]')?.closest(".asset");
   const problem=el("div","","xmr-problem");
   problem.setAttribute("role","status");
@@ -619,6 +666,20 @@ function dashboard(account, current,scanId) {
       await chrome.storage.session.set({walletView:{...view,ticket}});
     });
   }
+  async function requestBalances(mode) {
+    const requestId=mode!=="restore"&&!lastRead?crypto.randomUUID():undefined;
+    const partial={};
+    function progress(msg,sender){
+      if(current!==session||sender.id!==chrome.runtime.id||msg?.type!=="balance-progress"||
+         msg.requestId!==requestId||!["BTC","XBT","LTC"].includes(msg.coin))return;
+      partial[msg.coin]=msg.balance;
+      if(lastXmr)partial.XMR=lastXmr;
+      replace(overview(partial,{},"busy"));
+    }
+    if(requestId)chrome.runtime.onMessage.addListener(progress);
+    try{return await chrome.runtime.sendMessage({type:"wallet-balances",scanId,mode,requestId})}
+    finally{if(requestId)chrome.runtime.onMessage.removeListener(progress)}
+  }
   async function refreshBalances(automatic=false,restoreOnly=false) {
     if (refresh.disabled || current!==session) return;
     refresh.disabled = true;
@@ -633,7 +694,7 @@ function dashboard(account, current,scanId) {
       if (current !== session) return;
       const endpoints={...defaults,...servers};
       const result=operator
-        ? await chrome.runtime.sendMessage({type:"wallet-balances",scanId,mode:restoreOnly?"restore":automatic?"auto":"manual"})
+        ? await requestBalances(restoreOnly?"restore":automatic?"auto":"manual")
         : await readBalances(account.scripts,endpoints,lastXmr,account.keys);
       if(current!==session)return;
       if(!result){if(restoreOnly)return;throw Error()}
@@ -644,6 +705,7 @@ function dashboard(account, current,scanId) {
       else delete result.balances.XMR;
       latest=result;
       lastRead=result.checked??Date.now();
+      lastCheck=Date.now();
       lastPrice=result.quoted??lastRead;
       replace(overview(result.balances, result.rates, "done", result.paused,lastRead));
       if(/^(No balances returned|Balance update unavailable|Allow wallet storage)/.test(info.textContent))info.textContent="";
@@ -823,7 +885,7 @@ function dashboard(account, current,scanId) {
       }
       if(!visible()||refresh.disabled)return;
       await Promise.all([
-        (restoreOnly||autoRefresh&&(Date.now()-lastRead>=balanceInterval||Date.now()-lastPrice>=priceInterval))&&refreshBalances(true,restoreOnly),
+        (restoreOnly||autoRefresh&&(Date.now()-lastCheck>=balanceInterval||Date.now()-lastPrice>=priceInterval))&&refreshBalances(true,restoreOnly),
         autoXmr&&!sync.disabled&&Date.now()-lastScan>=120000&&startScan(true)
       ]);
     }catch{

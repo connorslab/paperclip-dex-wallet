@@ -5969,33 +5969,21 @@ zoo`.split("\n"));
     if (legacy2) endpoint = "wss://" + legacy2[1] + ":" + legacy2[2] + "/";
     check(/^wss:\/\/(?:[a-z0-9.-]+|\[[0-9a-f:]+\])(?::[1-9]\d{0,4})?(?:\/[a-zA-Z0-9._/-]*)?$/.test(endpoint));
     const url = new URL(endpoint);
-    check(!url.hostname.includes("..") && !url.port.startsWith("0"));
+    check(!url.hostname.includes("..") && !url.port.startsWith("0") && !/(?:^|\/)\.{1,2}(?:\/|$)/.test(endpoint));
     return url.href;
   }
   async function walletServer(coin, endpoint, operation) {
-    let attempted = false;
-    async function run2(fallback) {
-      const net = await (fallback ? esplora(coin, btcFallback) : connect(coin, endpoint));
-      try {
-        return await operation(net, (raw) => {
-          attempted = true;
-          return net.broadcast(raw);
-        }, fallback);
-      } finally {
-        net.close();
-      }
-    }
+    const net = await connect(coin, endpoint);
     try {
-      return await run2(false);
-    } catch (e) {
-      if (attempted || coin !== "BTC" || endpoint !== defaults.BTC || !(e instanceof Unavailable)) throw e;
-      return run2(true);
+      return await operation(net, net.broadcast);
+    } finally {
+      net.close();
     }
   }
-  async function electrum(coin, endpoint) {
+  async function electrum(coin, endpoint, publicServer = false) {
     const ws = new WebSocket(wsURL(endpoint));
     ws.binaryType = "arraybuffer";
-    let serial = 0, stopped = false;
+    let serial = 0, stopped = false, stage = "socket";
     const pending = /* @__PURE__ */ new Map();
     const timer = setTimeout(close, 45e3);
     function close() {
@@ -6037,16 +6025,24 @@ zoo`.split("\n"));
           resolve();
         };
       });
-      const protocol = coin === "XBT" ? "1.8" : "1.4";
-      const version = await ask("server.version", "Paperclip", protocol);
-      check(Array.isArray(version) && version[1] === protocol);
-      check((await ask("server.features")).genesis_hash === genesis[coin]);
+      stage = "protocol";
+      const requested = coin !== "XBT" ? "1.4" : publicServer ? "1.8" : ["1.4", "1.8"];
+      const version = await ask("server.version", "Paperclip", requested);
+      check(Array.isArray(version) && typeof version[1] === "string");
+      const protocol = version[1];
+      check(Array.isArray(requested) ? /^1\.(4(\.[0-3])?|[5-8](\.0)?)$/.test(protocol) : protocol === requested);
+      stage = "chain";
       const header = (h) => ask("blockchain.block.header", h);
+      const [features, split, { height, hex: hex6 }] = await Promise.all([
+        ask("server.features"),
+        coin === "LTC" ? null : header(961640),
+        ask("blockchain.headers.subscribe")
+      ]);
+      check(features.genesis_hash === genesis[coin] && (features.hash_function ?? "sha256") === "sha256");
       if (coin !== "LTC") {
-        const b = await decode(coin, 961640, await header(961640));
+        const b = await decode(coin, 961640, split);
         if (coin === "XBT") check(b.digest === fork);
       }
-      const { height, hex: hex6 } = await ask("blockchain.headers.subscribe");
       check(integer(height, 1, 2147483647));
       const head = await decode(coin, height, hex6);
       if (coin === "LTC") check(Math.abs(Date.now() / 1e3 - head.time) < 7200);
@@ -6058,10 +6054,17 @@ zoo`.split("\n"));
         header,
         history: history3,
         close,
+        protocol,
+        parallel: 20,
         async batch(lo, n) {
-          const { hex: hex7, count } = await ask("blockchain.block.headers", lo, n);
+          const { hex: hex7, headers, count } = await ask("blockchain.block.headers", lo, n);
           const width = coin === "XBT" ? 328 : 160;
           check(integer(count, Math.min(64, n), n));
+          if (headers !== void 0) {
+            check(hex7 === void 0 && Array.isArray(headers) && headers.length === count);
+            for (const item of headers) bytes(item, width / 2);
+            return headers;
+          }
           bytes(hex7, count * width / 2);
           return Array.from({ length: count }, (_, i) => hex7.slice(i * width, (i + 1) * width));
         },
@@ -6078,19 +6081,21 @@ zoo`.split("\n"));
         raw: (id) => ask("blockchain.transaction.get", id, false),
         broadcast: (raw) => ask("blockchain.transaction.broadcast", raw),
         async rate() {
-          const estimate = await ask("blockchain.estimatefee", 6), relay2 = await ask("blockchain.relayfee");
+          const [estimate, relay2] = await Promise.all([ask("blockchain.estimatefee", 6), ask("blockchain.relayfee")]);
           check(Number.isFinite(estimate) && Number.isFinite(relay2));
           return Math.round(Math.max(estimate, relay2) * 1e8);
         }
       };
     } catch (e) {
       close();
-      throw e;
+      throw Object.assign(new Error("Electrum connection failed"), { stage });
     }
   }
   function connect(coin, endpoint) {
     check(Object.hasOwn(defaults, coin));
-    return endpoint === defaults[coin] ? esplora(coin) : electrum(coin, endpoint);
+    if (endpoint !== defaults[coin]) return electrum(coin, endpoint);
+    if (coin === "LTC") return esplora(coin);
+    return electrum(coin, "wss://dex.paperclip-xbt.xyz/electrum/" + coin.toLowerCase(), true);
   }
 
   // browser-net/transaction.mjs
@@ -6410,7 +6415,7 @@ zoo`.split("\n"));
         seen.add(point);
         return { txid, vout, amount: String(value), script, height: h };
       });
-    });
+    }, net.parallel);
     const rows = groups.flat();
     await mapLimit(rows, async (row) => {
       const { txid, height: h } = row;
@@ -6419,7 +6424,7 @@ zoo`.split("\n"));
       if (!origins2.has(key)) origins2.set(key, proof(net, chain, coin, txid, h));
       const { pos, parentMtp } = await origins2.get(key);
       if (pos === 0) row.matures = h + depth(coin, h, parentMtp);
-    });
+    }, net.parallel);
     if (op === "balance") return balance(rows, height, includeRows);
     if (op === "inventory") return { rows, height, minimum: min, rewardFloor: floor };
     const eligible = rows.filter((r) => r.height <= height - 5 && (r.matures === void 0 ? r.height >= min : rewards && r.height >= floor && r.matures <= height));
@@ -6453,13 +6458,23 @@ zoo`.split("\n"));
     if (op === "swap-history") check(keyScript(script) || typeof script === "string" && /^0020[a-f0-9]{64}$/.test(script));
     if (op === "previous") check(hash(txid) && integer(at, rewards ? rewardFloor(coin) : minimum[coin], 2147483647));
     const expected = submit ? await validate(msg) : null;
-    return walletServer(coin, endpoint, async (net, broadcast, fallback) => {
+    return walletServer(coin, endpoint, async (net, broadcast) => {
       if (op === "previous") check(at <= net.height - 5);
       const chain = await verify(net, coin, op === "previous" ? at : void 0);
-      if (op === "test") return { height: chain.height, fallback };
+      if (op === "test") {
+        if (!net.protocol) return { height: chain.height };
+        const key = hex(crypto.getRandomValues(new Uint8Array(32)));
+        try {
+          const [utxos, , rate] = await Promise.all([net.unspent(key), history(net, key, 128), net.rate()]);
+          check(Array.isArray(utxos) && !utxos.length && integer(rate, 1, 1e6));
+        } catch {
+          return { error: "Wallet request unavailable", stage: "methods" };
+        }
+        return { height: chain.height, protocol: net.protocol };
+      }
       if (op === "previous") return await previous(net, chain, coin, txid, at, rewards, false);
       if (op === "used") {
-        const used = await mapLimit(scripts, async (s) => await net.used(await keyFor(s)) ? s : null);
+        const used = await mapLimit(scripts, async (s) => await net.used(await keyFor(s)) ? s : null, net.parallel);
         return { used: used.filter(Boolean) };
       }
       if (op === "swap-history") return { rows: await history(net, await keyFor(script), 128) };
@@ -6509,10 +6524,11 @@ zoo`.split("\n"));
         try {
           return await wallet(msg);
         } catch (error) {
-          if (Object.hasOwn(defaults, msg.coin) && msg.endpoint === defaults[msg.coin] && ["balance", "test"].includes(msg.op)) {
+          if (msg.coin === "LTC" && msg.endpoint === defaults.LTC && ["balance", "test"].includes(msg.op)) {
             const seconds = retryAfter(msg.coin);
             if (seconds) return { error: "Electrum temporarily unavailable", retryAfter: seconds };
           }
+          if (msg.op === "test") return { error: "Wallet request unavailable", stage: error?.stage ?? "headers" };
           throw error;
         }
       }
@@ -11714,7 +11730,7 @@ zoo`.split("\n"));
     return { floor, rate };
   }
   async function observe2(coin, msg, selected, budget) {
-    const net = await connect(coin, defaults[coin]);
+    const net = await esplora(coin);
     try {
       const chain = await verify(net, coin);
       budget();
@@ -11976,7 +11992,7 @@ zoo`.split("\n"));
   init_crypto_lib();
   var encode2 = (value) => new TextEncoder().encode(value);
   var legacy = /* @__PURE__ */ new WeakSet();
-  function storage(record) {
+  function walletRecord(record, expected) {
     return new Promise((resolve, reject) => {
       const request2 = indexedDB.open("paperclip-vault", 1);
       request2.onupgradeneeded = () => request2.result.createObjectStore("wallet");
@@ -11985,7 +12001,12 @@ zoo`.split("\n"));
         const db = request2.result;
         const tx = db.transaction("wallet", record ? "readwrite" : "readonly");
         const store = tx.objectStore("wallet");
-        const op = record ? store.add(record, "root") : store.get("root");
+        const op = record && !expected ? store.add(record, "root") : store.get("root");
+        if (expected) op.onsuccess = () => {
+          if (!op.result || binding(op.result) !== expected) return tx.abort();
+          store.put(record, "root");
+          store.delete("session-wrap");
+        };
         tx.oncomplete = () => {
           db.close();
           resolve(op.result);
@@ -11997,6 +12018,7 @@ zoo`.split("\n"));
       };
     });
   }
+  var storage = (record) => walletRecord(record);
   var lifetime = 20 * 60 * 1e3;
   var locked = (fn2) => navigator.locks.request("paperclip-wallet-view", fn2);
   var binding = (r) => [r.version, ...r.salt, ...r.iv, ...new Uint8Array(r.data)].join(".");
@@ -12034,7 +12056,8 @@ zoo`.split("\n"));
     const state = await chrome.storage.session.get(sessionFields);
     const v = state.swapUnlock;
     if (!v) return;
-    if (v.id !== binding(record) || !await sessionDeadline(state)) {
+    if (v.id !== binding(record)) return;
+    if (!await sessionDeadline(state)) {
       await chrome.storage.session.remove(sessionFields);
       return;
     }

@@ -18,7 +18,11 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
     const {walletView,viewUntil}=await chrome.storage.session.get(["walletView","viewUntil"]);
     if(walletView?.scanId!==msg.scanId||!(viewUntil>Date.now()))return;
     const {servers}=await chrome.storage.local.get("servers");
-    const result=await dashboardBalances(walletView.account,{...defaults,...servers},msg.scanId,msg.mode);
+    // Only display totals while slower chains finish. Never include scripts or outputs.
+    const progress=msg.requestId?(coin,balance)=>{
+      chrome.runtime.sendMessage({type:"balance-progress",requestId:msg.requestId,coin,balance}).catch(()=>{});
+    }:undefined;
+    const result=await dashboardBalances(walletView.account,{...defaults,...servers},msg.scanId,msg.mode,progress);
     const state=await chrome.storage.session.get(["walletView","viewUntil"]);
     if(state.walletView?.scanId===msg.scanId&&state.viewUntil>Date.now())return result;
   }
@@ -260,6 +264,11 @@ chrome.alarms.onAlarm.addListener(event=>{
 chrome.runtime.onInstalled.addListener(schedule);
 chrome.runtime.onStartup.addListener(schedule);
 chrome.storage.onChanged.addListener((changes,area)=>{
+  // An outgoing transfer can invalidate a displayed balance before the next
+  // interval. Serialize with in-flight dashboard reads, including popup close.
+  if(area==="local"&&Object.keys(changes).some(k=>/^addresses-[0-9a-f]{8}-(BTC|XBT|LTC)-last$/.test(k))){
+    navigator.locks.request("paperclip-portfolio",()=>chrome.storage.session.remove("walletPortfolio")).catch(()=>{});
+  }
   if(area==="local"&&changes.swapAttention)schedule().catch(()=>{});
   if(area==="session"&&changes.viewUntil)setExpiry();
   if(area==="session"&&(changes.lockGrants||changes.depositBids))schedule().catch(()=>{});

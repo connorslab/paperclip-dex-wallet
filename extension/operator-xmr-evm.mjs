@@ -1,3 +1,4 @@
+import {minimumLock} from "./lock-policy.mjs";
 // Private extension only. No message handler, signer, transport or storage.
 // openXmrEvm(session, io) takes a snapshot of the authenticated local journal:
 //   approved (including review.pins), messages, acceptedAt,
@@ -173,7 +174,7 @@ export async function openXmrEvm(session,io){
   const live=async()=>check(await current(revision,bid)===true,"stale journal");
   check(positive(revision)&&positive(acceptedAt)&&acceptedAt<=clock()&&a.kind===7&&
     a.unit===2&&a.variable===false&&a.minimum===a.receive&&positive(a.lock)&&
-    a.lock>=21600&&a.lock<=345600&&leader&&follower&&account(claimer)&&account(s.account)&&
+    a.lock>=minimumLock(a)&&a.lock<=345600&&leader&&follower&&account(claimer)&&account(s.account)&&
     typeof address==="string"&&/^4[1-9A-HJ-NP-Za-km-z]{94}$/.test(address)&&positive(firstHeight),
     "journal pins");
   await live();

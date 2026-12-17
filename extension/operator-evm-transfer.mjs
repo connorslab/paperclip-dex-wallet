@@ -1,3 +1,4 @@
+import {minimumLock} from "./lock-policy.mjs";
 // Private extension service. The trusted UI supplies live approval and the
 // dedicated signer. Neither a destination nor an amount comes from the UI.
 import {Transaction,keccak256,toQuantity as q,toUtf8Bytes} from "./evidence/ethers.js";
@@ -70,7 +71,7 @@ function cancellationSource(s,paying){
     const duration=s.approved.lock;
     check(s.arc.claimer===s.approved.destination&&s.arc.owner===undefined&&s.lock===undefined&&
       s.arc.start===undefined&&s.arc.deadline===undefined&&!s.makerProof&&!s.btcLock&&!s.outbox&&
-      !s.transferHistory?.fee&&Number.isSafeInteger(duration)&&duration>=21600&&duration<=345600&&
+      !s.transferHistory?.fee&&Number.isSafeInteger(duration)&&duration>=minimumLock(s.approved)&&duration<=345600&&
       s.arc.duration===duration&&expired(s.deadline+duration));
     return "awaiting escrow";
   }

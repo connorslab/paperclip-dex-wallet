@@ -1,3 +1,4 @@
+import {lockReason} from "./lock-policy.mjs";
 // Private offer review. Inputs come from the pending review, never from a
 // page-supplied maker, settlement account, transport or approval.
 import {armed,fundedUtxo,privateEvm} from "./operator-peer.mjs";
@@ -25,9 +26,8 @@ export async function reviewMoneroEntry(pending,event,now=Date.now()) {
     return {reason:"Choose a newer offer. A bid needs at least two minutes left."};
   if(invalidBudget||o.offerReceive!==undefined||o.offerSend!==undefined||o.offerMinimum!==undefined)
     return {adjustable:true,reason:"Choose an amount within the maker’s limits."};
-  const accountSwap=o.kind===7;
-  if(o.unit!==2||o.lock<(accountSwap?21600:16800)||o.lock>345600)
-    return {reason:"Choose a timed lock between "+(accountSwap?"6 hours":"4 hours 40 minutes")+" and 4 days."};
+  const lockError=lockReason(o);
+  if(lockError)return {reason:lockError};
   let fill;
   try{fill=moneroFill(o,requested)}catch{
     return {adjustable:true,reason:"Choose an amount within the maker’s limits at the advertised fixed price."};

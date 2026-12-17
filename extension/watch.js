@@ -7227,7 +7227,7 @@ zoo`.split("\n"));
       return result;
     });
   }
-  function storage(record) {
+  function walletRecord(record, expected) {
     return new Promise((resolve, reject) => {
       const request = indexedDB.open("paperclip-vault", 1);
       request.onupgradeneeded = () => request.result.createObjectStore("wallet");
@@ -7236,7 +7236,12 @@ zoo`.split("\n"));
         const db = request.result;
         const tx = db.transaction("wallet", record ? "readwrite" : "readonly");
         const store = tx.objectStore("wallet");
-        const op = record ? store.add(record, "root") : store.get("root");
+        const op = record && !expected ? store.add(record, "root") : store.get("root");
+        if (expected) op.onsuccess = () => {
+          if (!op.result || binding(op.result) !== expected) return tx.abort();
+          store.put(record, "root");
+          store.delete("session-wrap");
+        };
         tx.oncomplete = () => {
           db.close();
           resolve(op.result);
@@ -7281,7 +7286,8 @@ zoo`.split("\n"));
     const state = await chrome.storage.session.get(sessionFields);
     const v = state.swapUnlock;
     if (!v) return;
-    if (v.id !== binding(record) || !await sessionDeadline(state)) {
+    if (v.id !== binding(record)) return;
+    if (!await sessionDeadline(state)) {
       await chrome.storage.session.remove(sessionFields);
       return;
     }
@@ -7302,7 +7308,7 @@ zoo`.split("\n"));
     const data = await crypto.subtle.decrypt({ name: "AES-GCM", iv: Uint8Array.from(v.iv) }, key2, Uint8Array.from(v.data));
     return JSON.parse(new TextDecoder().decode(data));
   }
-  var encode, random, words, id, legacy, layout, fingerprint, addressWindow, lifetime, locked, binding, sessionFields, unlocked, sessionRaw;
+  var encode, random, words, id, legacy, layout, fingerprint, addressWindow, storage, lifetime, locked, binding, sessionFields, unlocked, sessionRaw;
   var init_vault = __esm({
     "vault.mjs"() {
       init_crypto_lib();
@@ -7314,6 +7320,7 @@ zoo`.split("\n"));
       layout = (raw) => legacy.has(raw) ? 1 : 2;
       fingerprint = (raw) => withRoot(raw, id);
       addressWindow = 20;
+      storage = (record) => walletRecord(record);
       lifetime = 20 * 60 * 1e3;
       locked = (fn2) => navigator.locks.request("paperclip-wallet-view", fn2);
       binding = (r) => [r.version, ...r.salt, ...r.iv, ...new Uint8Array(r.data)].join(".");
@@ -8066,6 +8073,18 @@ zoo`.split("\n"));
       needsAttention = (stage) => !["draft", "draft cancelled", "owner refunded", "recovered", "BTC received", "XBT received", "LTC received", "ETH received", "USDC received", "XMR received"].includes(stage);
       backupLimit = 16 * 1024 * 1024;
       archiveKey = (entropy2, salt, network) => keyFor(entropy2, "archive/v1/" + layout(entropy2), salt, network);
+    }
+  });
+
+  // lock-policy.mjs
+  function minimumLock({ pay, get }) {
+    const pair = [pay, get];
+    if (pair.includes("ETH")) return 21600;
+    if (pair.includes("USDC")) return pair.includes("LTC") || pair.includes("XMR") ? 14400 : 21600;
+    return 16800;
+  }
+  var init_lock_policy = __esm({
+    "lock-policy.mjs"() {
     }
   });
 
@@ -11547,7 +11566,7 @@ zoo`.split("\n"));
     let receive = o.variable ? minimum : full;
     const paying = evm(o.pay);
     const asset = paying ? o.pay : o.get, coin = paying ? o.get : o.pay;
-    if (!evm(asset) || !utxo(coin) || o.lock < 14400) return false;
+    if (!evm(asset) || !utxo(coin) || o.lock < minimumLock(o)) return false;
     const floor = asset === "ETH" ? 500000n : 100000000n;
     if (requested !== void 0) receive = BigInt(requested);
     else if (o.variable) {
@@ -11565,7 +11584,7 @@ zoo`.split("\n"));
     try {
       const o = structuredClone(terms9), e = structuredClone(event2);
       const direct2 = utxo(o.pay) && utxo(o.get);
-      if (!direct2 && !(settlement2 && o.kind === 7 && o.lock >= 21600 && (utxo(o.pay) && evm(o.get) || utxo(o.get) && evm(o.pay)))) return false;
+      if (!direct2 && !(settlement2 && o.kind === 7 && o.lock >= minimumLock(o) && (utxo(o.pay) && evm(o.get) || utxo(o.get) && evm(o.pay)))) return false;
       if (o.pay === o.get || !hasOfferTime(o.expires, now5)) return false;
       if (e.tags.some((t2) => t2[0] === "bsx-bound")) return eligible(o, e, maker, now5, requested);
       const msg = await openEvent(e, unhex(channel, 32), now5);
@@ -11604,6 +11623,7 @@ zoo`.split("\n"));
   var domain, evm, utxo;
   var init_operator_capability = __esm({
     "operator-capability.mjs"() {
+      init_lock_policy();
       init_broadcast();
       init_crypto_lib();
       init_envelope();
@@ -30327,7 +30347,7 @@ zoo`.split("\n"));
         if (payer) check8(s.messages.length === 3 && s.arc.owner === d.address && !s.lock && !s.arc.start && !s.arc.deadline);
         else if (s.messages.length === 3) {
           const duration = a.lock;
-          check8(s.arc.claimer === d.address && s.arc.owner === void 0 && s.lock === void 0 && s.arc.start === void 0 && s.arc.deadline === void 0 && !s.makerProof && !s.btcLock && !s.outbox && !s.ownerConfirmation && !paid && Number.isSafeInteger(duration) && duration >= 21600 && duration <= 345600 && s.arc.duration === duration && expired(s.deadline + duration));
+          check8(s.arc.claimer === d.address && s.arc.owner === void 0 && s.lock === void 0 && s.arc.start === void 0 && s.arc.deadline === void 0 && !s.makerProof && !s.btcLock && !s.outbox && !s.ownerConfirmation && !paid && Number.isSafeInteger(duration) && duration >= minimumLock(a) && duration <= 345600 && s.arc.duration === duration && expired(s.deadline + duration));
         } else check8(s.messages.length === 4 && s.arc.claimer === d.address && word(s.lock) && expired(s.arc.deadline) && Number.isSafeInteger(s.arc.start) && s.arc.start > 0 && s.arc.deadline > s.arc.start);
       }
     } else {
@@ -30379,7 +30399,7 @@ zoo`.split("\n"));
     const now5 = Math.floor(Date.now() / 1e3), d = t2.duration, value2 = BigInt(t2.atoms) * scale;
     check8(tx.value === (locking ? value2 : 0n));
     if (locking) {
-      check8(s.stage === "escrow review" && !s.lock && !s.ready && !s.ownerHistory && !s.funding && !t2.start && !t2.deadline && d >= 21600 && s.deadline > now5 && a.expires > now5);
+      check8(s.stage === "escrow review" && !s.lock && !s.ready && !s.ownerHistory && !s.funding && !t2.start && !t2.deadline && d >= minimumLock(a) && s.deadline > now5 && a.expires > now5);
       if (!arc3) {
         check8(tx.data === abi2.encodeFunctionData("newSwap", [t2.claim, t2.refund, t2.claimer, d, d, d, ZeroAddress, value2, t2.nonce]));
         return;
@@ -30452,6 +30472,7 @@ zoo`.split("\n"));
   var check8, hard, scale, validChain, word, address, decimal, hashPoint, networks;
   var init_operator_evm_account = __esm({
     "operator-evm-account.mjs"() {
+      init_lock_policy();
       init_crypto_lib();
       init_vault();
       init_engine();
@@ -31092,7 +31113,7 @@ zoo`.split("\n"));
     moneroRounds(a);
     const evm2 = kind === 7;
     check12(
-      variable === false && minimum === receive && unit === 2 && Number.isSafeInteger(lock3) && lock3 >= (evm2 ? 21600 : 16800) && lock3 <= 345600 && hasOfferTime(expires, now5) && maker !== taker && secp256k1.utils.isValidPublicKey(unhex(taker, 33)),
+      variable === false && minimum === receive && unit === 2 && Number.isSafeInteger(lock3) && lock3 >= minimumLock(o) && lock3 <= 345600 && hasOfferTime(expires, now5) && maker !== taker && secp256k1.utils.isValidPublicKey(unhex(taker, 33)),
       "Unsupported Monero terms"
     );
     const msg = await openEvent(e, unhex(channel, 32), now5);
@@ -31246,6 +31267,7 @@ zoo`.split("\n"));
   var code, domain2;
   var init_monero_negotiation = __esm({
     "monero-negotiation.mjs"() {
+      init_lock_policy();
       init_crypto_lib();
       init_transaction();
       init_envelope();
@@ -34842,7 +34864,7 @@ zoo`.split("\n"));
     }
     if (s.messages.length === 3) {
       const duration = s.approved.lock;
-      check26(s.arc.claimer === s.approved.destination && s.arc.owner === void 0 && s.lock === void 0 && s.arc.start === void 0 && s.arc.deadline === void 0 && !s.makerProof && !s.btcLock && !s.outbox && !s.transferHistory?.fee && Number.isSafeInteger(duration) && duration >= 21600 && duration <= 345600 && s.arc.duration === duration && expired(s.deadline + duration));
+      check26(s.arc.claimer === s.approved.destination && s.arc.owner === void 0 && s.lock === void 0 && s.arc.start === void 0 && s.arc.deadline === void 0 && !s.makerProof && !s.btcLock && !s.outbox && !s.transferHistory?.fee && Number.isSafeInteger(duration) && duration >= minimumLock(s.approved) && duration <= 345600 && s.arc.duration === duration && expired(s.deadline + duration));
       return "awaiting escrow";
     }
     check26(s.messages.length === 4 && s.arc.claimer === s.approved.destination && word6(s.lock) && expired(s.arc.deadline) && Number.isSafeInteger(s.arc.start) && s.arc.start > 0 && s.arc.deadline > s.arc.start);
@@ -35131,6 +35153,7 @@ zoo`.split("\n"));
   var check26, word6, address5, same6, digest6, stable, reviews3, lock2;
   var init_operator_evm_transfer = __esm({
     "operator-evm-transfer.mjs"() {
+      init_lock_policy();
       init_ethers();
       init_finalized();
       init_engine2();
@@ -38192,7 +38215,7 @@ zoo`.split("\n"));
     );
     const live2 = async () => check35(await current7(revision, bid) === true, "stale journal");
     check35(
-      positive3(revision) && positive3(acceptedAt) && acceptedAt <= clock5() && a.kind === 7 && a.unit === 2 && a.variable === false && a.minimum === a.receive && positive3(a.lock) && a.lock >= 21600 && a.lock <= 345600 && leader && follower && account6(claimer2) && account6(s.account) && typeof address7 === "string" && /^4[1-9A-HJ-NP-Za-km-z]{94}$/.test(address7) && positive3(firstHeight),
+      positive3(revision) && positive3(acceptedAt) && acceptedAt <= clock5() && a.kind === 7 && a.unit === 2 && a.variable === false && a.minimum === a.receive && positive3(a.lock) && a.lock >= minimumLock(a) && a.lock <= 345600 && leader && follower && account6(claimer2) && account6(s.account) && typeof address7 === "string" && /^4[1-9A-HJ-NP-Za-km-z]{94}$/.test(address7) && positive3(firstHeight),
       "journal pins"
     );
     await live2();
@@ -38369,6 +38392,7 @@ zoo`.split("\n"));
   var margin4, confirmations, allowance, clock5, positive3, hash7, word7, account6, check35, text5;
   var init_operator_xmr_evm = __esm({
     "operator-xmr-evm.mjs"() {
+      init_lock_policy();
       init_ethers();
       init_engine2();
       init_finalized();
@@ -39277,7 +39301,7 @@ zoo`.split("\n"));
     usingKeys: () => usingKeys
   });
   function settlementPair(a) {
-    return a?.kind === 7 && [1, 2, 9].includes(a.protocol) && a.lock >= 21600 && (isUtxoChain(a.pay) && evmAsset(a.get) || isUtxoChain(a.get) && evmAsset(a.pay));
+    return a?.kind === 7 && [1, 2, 9].includes(a.protocol) && a.lock >= minimumLock(a) && (isUtxoChain(a.pay) && evmAsset(a.get) || isUtxoChain(a.get) && evmAsset(a.pay));
   }
   function settlementSession(s) {
     const a = s.approved, d = s.settlementAccount;
@@ -39287,7 +39311,7 @@ zoo`.split("\n"));
     if (s?.historyOnly) return false;
     if (armed) return true;
     const a = s?.approved;
-    return !!(fundedUtxo && s?.verifiedOffer === true && !s.historyOnly && (s.route === "nostr-peer" || !s.route && (s.stage === "draft" || s.stage === "draft cancelled" && settlementSession(s))) && a?.network === "main" && a.offer === s.offer && (a.kind === 5 && direct(a) && matchesProtocol(a.get, a.pay, a.protocol) || settlementSession(s)) && a.depth === 6 && a.unit === 2 && !a.flexible && a.lock >= 16800 && a.lock <= 345600 && (s.messages[0].bound === true || stockSession(s)) && s.messages[0].id === a.offer && s.messages[0].signer === a.maker);
+    return !!(fundedUtxo && s?.verifiedOffer === true && !s.historyOnly && (s.route === "nostr-peer" || !s.route && (s.stage === "draft" || s.stage === "draft cancelled" && settlementSession(s))) && a?.network === "main" && a.offer === s.offer && (a.kind === 5 && direct(a) && matchesProtocol(a.get, a.pay, a.protocol) || settlementSession(s)) && a.depth === 6 && a.unit === 2 && !a.flexible && a.lock >= minimumLock(a) && a.lock <= 345600 && (s.messages[0].bound === true || stockSession(s)) && s.messages[0].id === a.offer && s.messages[0].signer === a.maker);
   }
   function matchesReply(s, m) {
     const type = expectedType(s);
@@ -39672,6 +39696,7 @@ zoo`.split("\n"));
   var check39, armed, fundedUtxo, privateEvm, evmAsset, stockSession, expectedType, text6, string, pub3, commitment3, escrow2, direct, summary2, native5;
   var init_operator_peer = __esm({
     "operator-peer.mjs"() {
+      init_lock_policy();
       init_operator_fees();
       init_crypto_lib();
       init_monero_lib();
@@ -39969,7 +39994,7 @@ zoo`.split("\n"));
     currency: "USD",
     maximumFractionDigits: 2
   });
-  async function readBalances(scripts, servers, monero, accounts2, cachedQuote) {
+  async function readBalances(scripts, servers, monero, accounts2, cachedQuote, progress) {
     const native6 = async (request) => {
       try {
         const result = await globalThis.paperclip.dispatch(request);
@@ -39979,7 +40004,7 @@ zoo`.split("\n"));
       }
     };
     const balances = {}, paused = [];
-    const pricing = cachedQuote ?? (accounts2 ? native6({ type: "prices" }).then((result) => result ?? native6({ prices: true })) : native6({ prices: true }));
+    const pricing = cachedQuote ?? (accounts2 ? native6({ type: "prices" }) : native6({ prices: true }));
     await Promise.all(assets.map(async ([coin]) => {
       if (scripts[coin]) {
         if (accounts2) {
@@ -39998,6 +40023,10 @@ zoo`.split("\n"));
             balances[coin] = null;
           }
         } else balances[coin] = await native6({ coin, endpoint: servers[coin], scripts: scripts[coin] });
+        if (progress && balances[coin]) {
+          const { amount: amount6, pending: pending2, immature, nextMaturity, height } = balances[coin];
+          progress(coin, { amount: amount6, pending: pending2, immature, nextMaturity, height });
+        }
       } else if (coin === "XMR") {
         if (accounts2) {
           if (monero) balances[coin] = monero;
@@ -40010,31 +40039,36 @@ zoo`.split("\n"));
   }
   var balanceInterval = 3e4;
   var priceInterval = 6e4;
+  var displayLifetime = (b2) => b2?.amount && b2.pending === "0" && b2.immature === "0" ? 6e4 : balanceInterval;
   var fresh5 = (time3, ttl) => Number.isSafeInteger(time3) && time3 <= Date.now() && Date.now() - time3 < ttl;
-  function dashboardBalances(account7, servers, scanId, mode) {
+  function dashboardBalances(account7, servers, scanId, mode, progress) {
     return navigator.locks.request("paperclip-portfolio", async () => {
       const session8 = chrome.storage.session;
       const { walletPortfolio: cache, walletView, viewUntil } = await session8.get(["walletPortfolio", "walletView", "viewUntil"]);
       if (!scanId || walletView?.scanId !== scanId || !(viewUntil > Date.now())) return;
       const key2 = JSON.stringify(servers);
       const prior = cache?.id === scanId ? cache : null;
-      const reuse = mode !== "manual" && prior?.snapshot && prior.servers === key2 && fresh5(prior.checked, balanceInterval);
+      const previous2 = prior?.servers === key2 ? prior.snapshot : null;
+      const scripts = { ...account7.scripts }, checkedAt = {};
+      if (previous2 && mode !== "manual") for (const coin of Object.keys(scripts)) {
+        const at = prior.checkedAt?.[coin] ?? prior.checked;
+        if (!fresh5(at, displayLifetime(previous2.balances[coin]))) continue;
+        checkedAt[coin] = at;
+        delete scripts[coin];
+      }
+      const reuse = previous2 && Object.keys(scripts).length === 0;
       const quote2 = fresh5(prior?.quoted, priceInterval) && (mode !== "manual" || Object.keys(prior.quote.rates).length) ? prior.quote : null;
       if (reuse && (quote2 || mode === "restore")) {
         return { ...prior.snapshot, cached: true, rates: quote2?.rates ?? {}, checked: prior.checked, quoted: prior.quoted };
       }
       if (mode === "restore") return;
-      const previous2 = prior?.servers === key2 ? prior.snapshot : null;
-      const waiting = previous2?.paused?.filter((item) => item.until > Date.now()) ?? [];
-      const scripts = reuse ? {} : { ...account7.scripts };
+      const waiting = previous2?.paused?.filter((item) => item.until > Date.now() || checkedAt[item.coin]) ?? [];
       for (const item of waiting) delete scripts[item.coin];
-      const keepBtc = mode !== "manual" && previous2?.balances.BTC && fresh5(prior.btcChecked, 12e4);
-      if (keepBtc) delete scripts.BTC;
-      const { balances, paused, rates, xbtSource } = await readBalances(scripts, servers, null, account7.keys, quote2);
-      if (keepBtc) balances.BTC = previous2.balances.BTC;
+      const { balances, paused, rates, xbtSource } = await readBalances(scripts, servers, null, account7.keys, quote2, progress);
+      for (const coin of Object.keys(checkedAt)) balances[coin] = previous2.balances[coin];
       for (const item of paused) {
         const last = previous2?.paused?.find((old) => old.coin === item.coin);
-        const at = last?.at ?? (item.coin === "BTC" ? prior?.btcChecked : prior?.checked);
+        const at = last?.at ?? prior?.checked;
         if (fresh5(at, 3e5)) {
           item.amount = previous2?.balances[item.coin]?.amount ?? last?.amount;
           item.at = at;
@@ -40049,13 +40083,14 @@ zoo`.split("\n"));
       const quoted = quote2 ? prior.quoted : Date.now();
       const xbt = snapshot6.balances.XBT;
       if (reuse && xbt) xbt.source = xbtSource;
+      for (const coin of Object.keys(account7.scripts)) checkedAt[coin] ??= checked;
       const entry = {
         id: scanId,
         servers: key2,
         checked,
+        checkedAt,
         quoted,
         snapshot: snapshot6,
-        btcChecked: reuse || keepBtc ? prior.btcChecked : checked,
         quote: { rates, xbtSource }
       };
       await navigator.locks.request("paperclip-wallet-view", async () => {
@@ -40076,7 +40111,11 @@ zoo`.split("\n"));
       const { walletView, viewUntil } = await chrome.storage.session.get(["walletView", "viewUntil"]);
       if (walletView?.scanId !== msg.scanId || !(viewUntil > Date.now())) return;
       const { servers } = await chrome.storage.local.get("servers");
-      const result = await dashboardBalances(walletView.account, { ...defaults, ...servers }, msg.scanId, msg.mode);
+      const progress = msg.requestId ? (coin, balance) => {
+        chrome.runtime.sendMessage({ type: "balance-progress", requestId: msg.requestId, coin, balance }).catch(() => {
+        });
+      } : void 0;
+      const result = await dashboardBalances(walletView.account, { ...defaults, ...servers }, msg.scanId, msg.mode, progress);
       const state = await chrome.storage.session.get(["walletView", "viewUntil"]);
       if (state.walletView?.scanId === msg.scanId && state.viewUntil > Date.now()) return result;
     }
@@ -40309,6 +40348,10 @@ zoo`.split("\n"));
   chrome.runtime.onInstalled.addListener(schedule);
   chrome.runtime.onStartup.addListener(schedule);
   chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && Object.keys(changes).some((k) => /^addresses-[0-9a-f]{8}-(BTC|XBT|LTC)-last$/.test(k))) {
+      navigator.locks.request("paperclip-portfolio", () => chrome.storage.session.remove("walletPortfolio")).catch(() => {
+      });
+    }
     if (area === "local" && changes.swapAttention) schedule().catch(() => {
     });
     if (area === "session" && changes.viewUntil) setExpiry();

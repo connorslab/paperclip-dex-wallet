@@ -1,3 +1,4 @@
+import {minimumLock} from "./lock-policy.mjs";
 // Extension-local only. No RPC, storage, provider, or arbitrary digest signer.
 // The operator supplies its authenticated, pre-execution journal and retains
 // the review, live authorization, nonce reservation and chain evidence.
@@ -114,7 +115,7 @@ function transfer(s,action,tx,net,payer){
         const duration=a.lock;
         check(s.arc.claimer===d.address&&s.arc.owner===undefined&&s.lock===undefined&&
           s.arc.start===undefined&&s.arc.deadline===undefined&&!s.makerProof&&!s.btcLock&&!s.outbox&&
-          !s.ownerConfirmation&&!paid&&Number.isSafeInteger(duration)&&duration>=21600&&duration<=345600&&
+          !s.ownerConfirmation&&!paid&&Number.isSafeInteger(duration)&&duration>=minimumLock(a)&&duration<=345600&&
           s.arc.duration===duration&&expired(s.deadline+duration));
       }
       else check(s.messages.length===4&&s.arc.claimer===d.address&&word(s.lock)&&
@@ -195,7 +196,7 @@ function escrowCall(s,action,tx,k){
   check(tx.value===(locking?value:0n));
   if(locking){
     check(s.stage==="escrow review"&&!s.lock&&!s.ready&&!s.ownerHistory&&!s.funding&&!t.start&&!t.deadline&&
-      d>=21600&&s.deadline>now&&a.expires>now);
+      d>=minimumLock(a)&&s.deadline>now&&a.expires>now);
     if(!arc){
       check(tx.data===abi.encodeFunctionData("newSwap",[t.claim,t.refund,t.claimer,d,d,d,ZeroAddress,value,t.nonce]));
       return;

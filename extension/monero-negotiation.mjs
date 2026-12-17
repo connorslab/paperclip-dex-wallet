@@ -1,3 +1,4 @@
+import {minimumLock} from "./lock-policy.mjs";
 // Offline signed-peer negotiation. There is no transport, persistence, wallet,
 // or permission to act on the returned proposals here.
 import {secp256k1 as ec, sha256} from "./crypto-lib.js";
@@ -53,7 +54,7 @@ export async function reviewMoneroOffer(terms,event,maker,taker,now) {
   moneroRounds(a);
   const evm=kind===7;
   check(variable===false && minimum===receive && unit===2 &&
-    Number.isSafeInteger(lock) && lock>=(evm?21600:16800) && lock<=345600 &&
+    Number.isSafeInteger(lock) && lock>=minimumLock(o) && lock<=345600 &&
     hasOfferTime(expires,now) && maker!==taker && ec.utils.isValidPublicKey(unhex(taker,33)),
     "Unsupported Monero terms");
   const msg=await openEvent(e,unhex(channel,32),now);

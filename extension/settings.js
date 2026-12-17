@@ -1,10 +1,14 @@
 'use strict';
 const $=id=>document.getElementById(id);
-function valid(s){
-  const m=/^(?:[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?|\[[0-9a-f:]+\]):([1-9]\d{0,4}):s$/i.exec(s);
-  return m&&+m[1]<=65535&&!s.includes('..');
+function normalize(value){
+  const s=value.trim();
+  return s.replace(/^(?:wss:\/\/)?[^/]+/i,host=>host.toLowerCase());
 }
 async function init(){
+  const {wsURL}=await import("./browser-net/transport.mjs");
+  function valid(value){
+    try{wsURL(value);return true}catch{return false}
+  }
   const {xmrConfig,xmrAccount}=await chrome.storage.local.get(['xmrConfig','xmrAccount']);
   const mode=$('xmr-mode'),test=$('xmr-test'),result=$('xmr-result');
   mode.value=xmrConfig?.mode??(xmrAccount?'linked':'default');
@@ -41,8 +45,8 @@ async function init(){
     const mode=make('select');
     mode.id=coin+'-mode';
     mode.setAttribute('aria-label',coin+' connection');
-    const origin={BTC:'mempool.space',XBT:'mempool.guide',LTC:'litecoinspace.org'}[coin];
-    mode.add(new Option('Public server','default'));
+    const origin=coin==='LTC'?'litecoinspace.org':def.split(':')[0];
+    mode.add(new Option(coin==='LTC'?'Public server':'Public Electrum','default'));
     mode.add(new Option('Custom Electrum','custom'));
     if(servers[coin]==='rpc'){
       const previous=new Option('Previous node RPC','rpc');
@@ -52,10 +56,12 @@ async function init(){
     mode.value=servers[coin]==='rpc'?'rpc':servers[coin]&&servers[coin]!==def?'custom':'default';
     let custom=mode.value==='custom'?servers[coin]:'';
     input.spellcheck=false;
-    input.placeholder='host:port:s';
+    input.placeholder='wss://your-server/path';
     let timer;
+    result.setAttribute('role','status');
     const apply=()=>{
       clearTimeout(timer);
+      result.classList.remove("connected");
       if(!input.readOnly&&input.value)custom=input.value;
       input.readOnly=mode.value!=='custom';
       input.value=mode.value==='rpc'?'rpc':mode.value==='default'?origin:custom;
@@ -64,12 +70,13 @@ async function init(){
     };
     apply();
     mode.onchange=()=>{apply();$('status').textContent='Unsaved changes'};
-    input.oninput=()=>{clearTimeout(timer);result.textContent='';$('status').textContent='Unsaved changes'};
-    const selected=()=>mode.value==='default'?def:input.value.trim().toLowerCase();
+    input.oninput=()=>{clearTimeout(timer);result.classList.remove('connected');result.textContent='';$('status').textContent='Unsaved changes'};
+    const selected=()=>mode.value==='default'?def:normalize(input.value);
     button.onclick=async()=>{
       clearTimeout(timer);
+      result.classList.remove("connected");
       const endpoint=selected();
-      if(!valid(endpoint)||mode.value==='custom'&&endpoint===def){result.textContent='Use a secure WebSocket endpoint in host:port:s format.';return}
+      if(!valid(endpoint)||mode.value==='custom'&&endpoint===def){result.textContent='Enter a private wss:// URL or host:port:s.';return}
       button.disabled=true;result.textContent='Checking…';
       try{
         if(!await chrome.permissions.request({permissions:['unlimitedStorage']}))throw Error();
@@ -83,7 +90,18 @@ async function init(){
             if(seconds>0)timer=setTimeout(tick,1000);
           };
           tick();
-        }else result.textContent=r.height?(r.fallback?'Emzy fallback':'Connected')+' · Block '+r.height:'Could not verify this connection.';
+        }else {
+          result.classList.toggle("connected",!!r.height);
+          const reason={
+            socket:"Couldn’t open a secure WebSocket. Check the URL, certificate and listener port.",
+            protocol:"Electrum negotiation failed. Check the protocol and server version.",
+            chain:"Couldn’t verify the "+coin+" chain. Check the network and header support.",
+            headers:"Couldn’t verify the latest headers. Check server sync and connection.",
+            methods:"Couldn’t check outputs, history or fees. Check your server’s index and fee estimates."
+          };
+          result.textContent=r.height?(r.protocol?"Electrum "+r.protocol:"Connected")+" · Block "+r.height:
+            reason[r.stage]??"Could not verify this connection.";
+        }
       }catch{result.textContent='Could not verify this server. Check the address and try again.'}
       finally{button.disabled=false}
     };
@@ -93,8 +111,8 @@ async function init(){
     if(mode.value==='linked'){$('status').textContent='Choose a Monero server before saving.';return}
     const servers={};
     for(const c of Object.keys(defaults)){
-      const s=$(c+'-mode').value==='default'?defaults[c]:$(c).value.trim().toLowerCase();
-      if(!valid(s)||$(c+'-mode').value==='custom'&&s===defaults[c]){$('status').textContent='Invalid '+c+' endpoint. Use a secure WebSocket endpoint in host:port:s format.';$(c).focus();return}
+      const s=$(c+'-mode').value==='default'?defaults[c]:normalize($(c).value);
+      if(!valid(s)||$(c+'-mode').value==='custom'&&s===defaults[c]){$('status').textContent='Invalid '+c+' endpoint. Enter a private wss:// URL or host:port:s.';$(c).focus();return}
       servers[c]=s;
     }
     const autoRefresh=$('auto').checked,autoXmr=$('auto-xmr').checked;

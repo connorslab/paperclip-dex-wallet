@@ -1,4 +1,4 @@
-import {connect,defaults,read,readBlock,mapLimit} from '../browser-net/transport.mjs';
+import {esplora,read,readBlock,mapLimit} from '../browser-net/transport.mjs';
 import {origins,btcFallback} from '../browser-net/blocks.mjs';
 import {decode,verify,proof,minimum} from '../browser-net/headers.mjs';
 import {check,hash,hex,integer,reverse,txHash,sha} from '../browser-net/bytes.mjs';
@@ -246,7 +246,7 @@ async function policy(coin){
   return {floor,rate};
 }
 async function observe(coin,msg,selected,budget){
-  const net=await connect(coin,defaults[coin]);
+  const net=await esplora(coin);
   try{
     const chain=await verify(net,coin);
     budget();

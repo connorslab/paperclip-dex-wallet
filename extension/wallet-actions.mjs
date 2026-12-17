@@ -35,6 +35,9 @@ async function query(coin,endpoint,op,options={}){
 }
 export function coinActions(account,active,balance=()=>null){
   const locks="addresses-"+account.fingerprint;
+  // Inventory includes extra proofs for mining rewards. Reuse only for display
+  // in this popup. Send always queries and validates inputs independently.
+  const inventories=new Map();
   return panel=>{
     const card=el("div","","coin-card");
     card.hidden=true;
@@ -74,8 +77,22 @@ export function coinActions(account,active,balance=()=>null){
           if(!await chrome.permissions.request({permissions:["unlimitedStorage"]})||!live())throw Error();
           const endpoint=await connection(coin);
           const scripts=account.keys[coin].flat().map(a=>a.script);
-          if(history&&endpoint!=="rpc")return query(coin,endpoint,"used",{scripts});
-          const data=await query(coin,endpoint,"inventory",{scripts});
+          if(history&&endpoint!=="rpc"){
+            const prefix=locks+"-"+coin+"-used-";
+            const seen=await chrome.storage.local.get(scripts.map(s=>prefix+s));
+            const unknown=scripts.filter(s=>seen[prefix+s]!==true);
+            return unknown.length?query(coin,endpoint,"used",{scripts:unknown}):{used:[]};
+          }
+          const key=JSON.stringify([endpoint,scripts]), snapshot=balance(coin);
+          let entry=inventories.get(coin);
+          if(!entry||entry.key!==key||entry.snapshot!==snapshot||performance.now()-entry.at>=30000){
+            entry={key,snapshot,at:performance.now(),read:query(coin,endpoint,"inventory",{scripts})};
+            inventories.set(coin,entry);
+          }
+          const data=structuredClone(await entry.read.catch(error=>{
+            if(inventories.get(coin)===entry)inventories.delete(coin);
+            throw error;
+          }));
           if(history)return {used:data.rows.map(r=>r.script),readonly:true};
           return {...data,readonly:endpoint==="rpc"};
         };
@@ -345,7 +362,10 @@ export function coinActions(account,active,balance=()=>null){
                   fail(attempted?"Submission uncertain. Check this transaction ID before retrying.":"Transfer expired or input changed. Nothing sent.");
                 }finally{
                   back.disabled=false;
-                  if(attempted&&live())watchTransfer(receipt,note);
+                  if(attempted){
+                    inventories.delete(coin);
+                    if(live())watchTransfer(receipt,note);
+                  }
                 }
               });
             },"primary");

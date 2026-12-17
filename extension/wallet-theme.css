@@ -986,11 +986,13 @@ header span {box-shadow:inset 0 0 0 1px #ffbd893d;border-radius:7px}
 .connections .setup-check[open] summary{margin-bottom:10px}
 .connections .setup-check label{display:block;font-size:12px;font-weight:650;margin-bottom:6px}
 .connections .setup-check select{display:block;box-sizing:border-box;width:100%;border:1px solid #d3dcd9;border-radius:11px;padding:10px 12px;background:#f7f6ef;color:#102b42;font:inherit;cursor:pointer;margin:0 0 10px}
-.connections .setup-check a{color:#98410d;text-underline-offset:3px;font-weight:650}
+.connections #servers small.connected{color:#12644e;font-weight:650}
+.connections details a{color:#98410d;text-underline-offset:3px;font-weight:650}
 .connections .setup-check p{line-height:1.5}
 .connections .setup-check #route-state:empty{display:none}
 .connections .setup-check button:disabled{opacity:.65;cursor:wait}
-@media(prefers-color-scheme:dark){.connections .setup-check[open]{background:#12243a;color:#eef6fb;border-color:#394656}.connections .setup-check a{color:#ffad78}.connections .setup-check p{color:#ccd6dc}}
+@media(prefers-color-scheme:dark){.connections .setup-check[open]{background:#12243a;color:#eef6fb;border-color:#394656}.connections #servers small.connected{color:#7fe0b8}
+.connections details a{color:#ffad78}.connections .setup-check p{color:#ccd6dc}}
 
 .coin-card .send-amount-head{display:flex;align-items:center;justify-content:space-between;margin:10px 0 4px;font-size:13px;font-weight:700}
 #setup .coin-card .send-max{display:inline-flex;align-items:center;gap:4px;min-height:30px;width:auto;padding:5px 11px;margin:0;border:1px solid #ffd3b9;border-radius:20px;background:#fff1e5;color:#943507;font-size:12px;font-weight:750}
@@ -1013,3 +1015,5 @@ header span {box-shadow:inset 0 0 0 1px #ffbd893d;border-radius:7px}
 #setup .coin-card .transfer-form>details[hidden]{display:none}
 #setup .coin-card .transfer-form .coin-head{flex-wrap:wrap;gap:4px}
 #setup .coin-card .transfer-form .coin-head b{margin-left:auto;font-variant-numeric:tabular-nums}
+#setup .password-updated {margin:12px 0 0;padding:10px 12px;border-radius:12px;background:#e6f5ee;color:#12634d;font-weight:600}
+#setup .password-change .notice:not(:empty) {margin:8px 0;color:#98400d}

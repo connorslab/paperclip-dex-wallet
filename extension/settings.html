@@ -14,8 +14,8 @@
 <a href="https://github.com/connorslab/paperclip-dex-wallet#setup" rel="noreferrer" target="_blank">Wallet setup guide ↗</a>
 </details>
 <details><summary>Custom server setup</summary>
-<p>For Electrum over secure WebSocket, enter <b>host:port:s</b>. A server that only accepts raw TCP or TLS cannot connect to a browser.</p>
-<p>Use a public default or a WebSocket server you trust. Never enter credentials or recovery words here.</p></details>
+<p>Choose Custom Electrum and enter a secure WebSocket URL like <b>wss://node.example/electrum/btc</b> or <b>host:port:s</b>. Test it, then save. Private connections go directly to your server.</p>
+<p>Fulcrum and ElectrumX can serve WSS directly. For TCP-only servers, <a href="https://github.com/connorslab/paperclip-dex-wallet/tree/main/server" target="_blank" rel="noreferrer">set up a private bridge ↗</a> on your server. Keep credentials out of URLs.</p></details>
 <div id="servers"></div>
 <section id="xmr-settings">
   <label for="xmr-mode">Monero (XMR)</label>
@@ -30,7 +30,7 @@
   <p id="xmr-result" role="status"></p>
 </section>
 <label><input type="checkbox" id="auto"> Auto-refresh BTC, XBT and LTC</label>
-<p>While open, the wallet checks balances every 30 seconds and prices every minute. It reuses BTC balances for up to 2 minutes. Choose Refresh for a fresh check. BTC uses mempool.space with mempool.emzy.de as a fallback. Public servers can link your scripts to your IP.</p>
+<p>While open, balances and prices refresh every minute. Pending deposits and immature rewards are checked every 30 seconds. Refresh checks balances now. Public BTC and XBT scans use Paperclip’s Electrum bridge. It can see your IP and script hashes. Swap checks also use independent public sources.</p>
 <label><input type="checkbox" id="auto-xmr"> Auto-sync Monero</label>
 <p>Scan on unlock and every two minutes while unlocked, even with the popup closed. The selected node can see your IP. Leave off for one scan at a time.</p>
 <button id="save">Save connections</button> <button id="reset">Use defaults</button>

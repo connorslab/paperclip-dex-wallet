@@ -9,6 +9,8 @@ async () => {
     stage = "market coverage";
     const {fillAmount,utxoProtocol} = await import("./peer.mjs");
     const {moneroFill} = await import("./monero-negotiation.mjs");
+    const {minimumLock,lockReason}=await import("./lock-policy.mjs");
+    const {canApprove}=await import("./operator-peer.mjs");
     const {evmOfferFill} = await import("./operator-capability.mjs");
     const {feePreview} = await import("./operator-fees.mjs");
     const amount = {XBT:4000000n,BTC:200000n,LTC:6000000n,XMR:5000000000n,ETH:2000000n,USDC:500000000n};
@@ -20,6 +22,22 @@ async () => {
       const full=amount[get],payment=amount[pay],minimum=full/4n;
       const terms={pay,get,variable:true,flexible:false,lock:86400,
         send:String(payment),receive:String(full),minimum:String(minimum)};
+      const evmPair=evm(pay)||evm(get);
+      const arc=[pay,get].includes("USDC");
+      const min=!evmPair?16800:arc&&[pay,get].some(c=>["LTC","XMR"].includes(c))?14400:21600;
+      const valid={...terms,unit:2,lock:min,kind:7,protocol:2};
+      const short={...valid,lock:min-1};
+      check(minimumLock(terms)===min&&!lockReason(valid)&&lockReason(short).includes("at least"));
+      check(lockReason({...valid,lock:345601})&&lockReason({...valid,unit:1}));
+      if(evmPair&&![pay,get].includes("XMR")){
+        check(evmOfferFill(valid)&&!evmOfferFill(short));
+        const address="0x"+"12".repeat(20);
+        const allowed=o=>canApprove({verifiedOffer:true,stage:"draft",offer:"test",
+          approved:{...o,offer:"test",network:"main",maker:"maker",depth:6,destination:address},
+          settlementAccount:{address,chain:arc?5042:1,external:"0x"+"34".repeat(20),index:0},
+          messages:[{bound:true,id:"test",signer:"maker"}]});
+        check(allowed(valid)&&!allowed(short));
+      }
       for(const requested of [minimum,full/2n,full]){
         const expected=payment*requested/full;
         let actual;
@@ -67,6 +85,72 @@ async () => {
       try{await fn()}catch{failed=true}
       check(failed);
     };
+    stage="change wallet password";
+    const original=await vault.storage(), replacement=crypto.randomUUID();
+    const {operatorSession:journal}=await import("./recovery.mjs");
+    const offer="ac".repeat(28);
+    await journal(raw,offer,{offer,network:"main-v1-2",revision:0,stage:"draft"});
+    await vault.remember(original,raw,()=>true);
+    const rotate=(old,pw,live=()=>true)=>vault.changePassword(original,old,pw,live);
+    await rejects(()=>rotate("incorrect",replacement));
+    await rejects(()=>rotate(pass,pass));
+    await rejects(()=>rotate(pass,"short"));
+    await rejects(()=>rotate(pass,replacement,()=>false));
+    stage="active settlement guard";
+    await chrome.storage.session.set({swapHold:{until:Date.now()+60000}});
+    await rejects(()=>rotate(pass,replacement));
+    await chrome.storage.session.remove("swapHold");
+    stage="running Monero scan guard";
+    await chrome.storage.session.set({xmrSync:{at:Date.now()-180000,progress:"scan"}});
+    await rejects(()=>rotate(pass,replacement));
+    await chrome.storage.session.remove("xmrSync");
+    stage="password rotation and relock";
+    check(await vault.unlocked(original));
+    await rotate(pass,replacement);
+    const rotated=await vault.storage();
+    await rejects(()=>vault.open(rotated,pass));
+    await rejects(()=>vault.remember(original,raw,()=>true));
+    check(!await vault.unlocked(rotated));
+    const same=await vault.open(rotated,replacement);
+    check(vault.layout(same)===vault.layout(raw)&&same.every((x,i)=>x===raw[i]));
+    check((await journal(same,offer)).revision===1);
+    stage="dashboard display cache";
+    const {dashboardBalances}=await import("./portfolio.mjs");
+    const originalApi=globalThis.paperclip;
+    const requests=[], scanId=crypto.randomUUID(), endpoints={BTC:"a",XBT:"b",LTC:"c"};
+    const keys=Object.fromEntries(Object.keys(endpoints).map(c=>[c,[[],[]]]));
+    const read=mode=>dashboardBalances({keys,scripts:keys},endpoints,scanId,mode);
+    const calls=expected=>{
+      const received=requests.splice(0).sort().join();
+      stage="cache requests "+(received||"none")+" expected "+(expected||"none");
+      check(received===expected);
+    };
+    try{
+      globalThis.paperclip={dispatch:async msg=>{
+        requests.push(msg.coin??msg.type);
+        if(msg.type==="prices")return {ok:true,rates:{BTC:10}};
+        return {amount:"1",pending:msg.coin==="XBT"?"1":"0",immature:"0"};
+      }};
+      await vault.remember(rotated,same,()=>true,{id:Array.from(rotated.salt).join("."),scanId});
+      same.fill(0);
+      await Promise.all([read("auto"),read("auto")]);
+      calls("BTC,LTC,XBT,prices");
+      await read("restore");
+      calls("");
+      const {walletPortfolio:cache}=await api.storage.session.get("walletPortfolio");
+      for(const c of Object.keys(endpoints))cache.checkedAt[c]-=35000;
+      await api.storage.session.set({walletPortfolio:cache});
+      await read("auto");
+      calls("XBT");
+      endpoints.BTC="another";
+      await read("auto");
+      calls("BTC,LTC,XBT");
+      await read("manual");
+      calls("BTC,LTC,XBT");
+    }finally{
+      globalThis.paperclip=originalApi;
+      await vault.lockWallet();
+    }
     for(const coin of ["BTC","LTC","XBT"]){
       stage=coin+" wallet transfers";
       const keys=scripts[coin],recipient=keys[0][4].address;
@@ -98,38 +182,68 @@ async () => {
       await rejects(()=>signTransfer(raw,plan("max"),new Map([[rows[0].txid,proofs.get(rows[0].txid)]])));
       await rejects(()=>planTransfer(coin,keys,{...snap,rows:[rows[0],rows[0]]},recipient,"max",0));
     }
-    stage="Bitcoin public server fallback";
-    const originalFetch=globalThis.fetch;
+    stage="Public Electrum and direct private servers";
+    const originalFetch=globalThis.fetch, Socket=globalThis.WebSocket;
     try{
-      const {defaults,walletServer}=await import("./browser-net/transport.mjs");
+      const {defaults,walletServer,wsURL}=await import("./browser-net/transport.mjs");
       const {genesis}=await import("./browser-net/headers.mjs");
-      const id="00000000000000000001d82da6ecccf08e07afa383f9212b0e1b95cc72430c00";
       const header="00c0cd2f5020e5d6a59cf5acc8ab25e86ded4c3528c5216205ca01000000000000000000"+
         "317c696ea6df187e55b05be2146a5afffa3d3f7d9c23c8cec147d52d9f8b3e0ea6a6776a3d35021742202ecb";
-      let posts=0,secondary=0,limited=false;
-      globalThis.fetch=async(url,options)=>{
-        const {hostname,pathname}=new URL(url),path=pathname.slice(5);
-        const primary=hostname==="mempool.space";
-        check(primary||hostname==="mempool.emzy.de");
-        if(!primary)secondary++;
-        if(options?.method==="POST"){posts++;return new Response("",{status:503})}
-        if(path==="block-height/0")return new Response(genesis.BTC);
-        if(path==="block-height/961640")return new Response(id);
-        if(path==="block/"+id+"/header")return new Response(header);
-        if(path==="blocks")return Response.json([{height:961640,id}]);
-        if(path.endsWith("/utxo"))return primary&&limited?new Response("",{status:429}):Response.json([]);
-        throw Error("Unexpected read");
+      const xHeader="000000a0657e02138733654183a2c7320d85ca9d743fe139c4bb01000000000000000000"+
+        "c137a8515a0f6b3aaf6049cc7611787c022ad523d51094be0a0363d0dc0bc7684dca936a4f8d001a5671798c84daeb49"+
+        "4dca936a00000000b1ccf00d0300000000000000000000001e0300000000000000000000000000000000000068ac0e"+
+        "000000000000000000000000000000000000000000000000000000000000000000";
+      let selected=header, negotiated="1.4", chunk, scriptRequests=0;
+      const urls=[];
+      let posts=0,http=0;
+      globalThis.fetch=async()=>{http++;throw Error()};
+      globalThis.WebSocket=class {
+        constructor(url){
+          urls.push(url);
+          this.readyState=1;
+          queueMicrotask(()=>this.onopen());
+        }
+        close(){this.readyState=3}
+        send(text){
+          const {id,method,params}=JSON.parse(text);
+          if(method==="blockchain.transaction.broadcast"){posts++;queueMicrotask(()=>this.onclose());return}
+          if(method.startsWith("blockchain.scripthash."))scriptRequests++;
+          if(method==="server.version"&&negotiated==="1.6")check(params[1].join()==="1.4,1.8");
+          const result={
+            "server.version":["Server",negotiated],"server.features":{genesis_hash:genesis.BTC},
+            "blockchain.block.header":selected,"blockchain.headers.subscribe":{height:961640,hex:selected},
+            "blockchain.block.headers":chunk,
+            "blockchain.scripthash.listunspent":[]
+          }[method];
+          queueMicrotask(()=>this.onmessage({data:JSON.stringify({id,result})}));
+        }
       };
-      const run=fn=>walletServer("BTC",defaults.BTC,fn);
-      const read=async(net,send,fallback)=>{await net.unspent("00".repeat(32));return fallback};
-      check(await run(read)===false&&secondary===0);
-      await rejects(()=>run(()=>{throw Error("Unverified chain")}));
-      await rejects(()=>run((net,send)=>send("mock")));
-      check(posts===1&&secondary===0);
-      limited=true;
-      check(await run(read)===true&&secondary>0);
-      check(await run(read)===true&&posts===1);
-    }finally{globalThis.fetch=originalFetch}
+      const read=net=>net.unspent("00".repeat(32));
+      await walletServer("BTC",defaults.BTC,read);
+      check(urls[0]==="wss://dex.paperclip-xbt.xyz/electrum/btc");
+      const privateURL="wss://node.example:8443/Electrum/Btc";
+      await walletServer("BTC",privateURL,read);
+      check(urls[1]===privateURL&&wsURL("node.example:8443:s")==="wss://node.example:8443/");
+      await rejects(()=>walletServer("XBT",defaults.XBT,read)); // wrong protocol
+      check(urls[2]==="wss://dex.paperclip-xbt.xyz/electrum/xbt");
+      await rejects(()=>walletServer("BTC",privateURL,(net,send)=>send("mock")));
+      check(urls.length===4&&urls[3]===privateURL&&posts===1&&http===0);
+      await rejects(()=>walletServer("XBT",privateURL,read)); // BTC genesis matches, fork does not
+      check(scriptRequests===2);
+      selected=xHeader;
+      const batch=net=>net.batch(961640,1);
+      for(negotiated of ["1.6","1.7","1.8"]){
+        chunk=negotiated==="1.8"?{hex:xHeader,count:1}:{headers:[xHeader],count:1};
+        check((await walletServer("XBT",privateURL,batch))[0]===xHeader);
+      }
+      chunk={headers:[header],count:1};
+      await rejects(()=>walletServer("XBT",privateURL,batch));
+      chunk={headers:[xHeader],count:2};
+      await rejects(()=>walletServer("XBT",privateURL,batch));
+      check(scriptRequests===2&&http===0);
+      for(const url of ["ws://node.example","wss://user@node.example","wss://host/../path","wss://host:65536"])
+        await rejects(async()=>wsURL(url));
+    }finally{globalThis.fetch=originalFetch;globalThis.WebSocket=Socket}
     stage="compact input count";
     const walletScript=scripts.BTC[0][0].script;
     const many=Array.from({length:253},(_,vout)=>({vout,script:walletScript,txid:"11".repeat(32),amount:"5000",height:95}));

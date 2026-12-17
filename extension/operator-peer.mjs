@@ -1,3 +1,4 @@
+import {minimumLock} from "./lock-policy.mjs";
 import {claimGasRequest} from "./operator-fees.mjs";
 // Private taker. The site supplies a signed advertisement only. All exchange
 // keys, recipient checks and the encrypted transcript stay in the extension.
@@ -21,7 +22,7 @@ export const fundedUtxo=true;
 export const privateEvm=true;
 const evmAsset=asset=>asset==="ETH"||asset==="USDC";
 function settlementPair(a){
-  return a?.kind===7&&[1,2,9].includes(a.protocol)&&a.lock>=21600&&
+  return a?.kind===7&&[1,2,9].includes(a.protocol)&&a.lock>=minimumLock(a)&&
     (isUtxoChain(a.pay)&&evmAsset(a.get)||isUtxoChain(a.get)&&evmAsset(a.pay));
 }
 function settlementSession(s){
@@ -42,7 +43,7 @@ export function canApprove(s){
     a?.network==="main"&&a.offer===s.offer&&
     (a.kind===5&&direct(a)&&matchesProtocol(a.get,a.pay,a.protocol)||settlementSession(s))&&
     a.depth===6&&a.unit===2&&
-    !a.flexible&&a.lock>=16800&&a.lock<=345600&&
+    !a.flexible&&a.lock>=minimumLock(a)&&a.lock<=345600&&
     (s.messages[0].bound===true||stockSession(s))&&s.messages[0].id===a.offer&&s.messages[0].signer===a.maker);
 }
 const stockSession=s=>s.messages[0].bound===false&&s.approved.stockBid===s.messages[1].id&&

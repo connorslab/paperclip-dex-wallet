@@ -1,4 +1,4 @@
-# Paperclip DEX Wallet · Browser beta 0.8.42
+# Paperclip DEX Wallet · Browser beta 0.8.43
 
 **For testing in a fresh, empty browser profile only. This build can sign and broadcast on mainnet. Do not import an existing wallet, deposit funds or use it to manage an active swap.** The invite-only [Paperclip DEX](https://dex.paperclip-xbt.xyz/) uses BasicSwap-compatible orders advertised over Nostr.
 
@@ -10,10 +10,14 @@ Open [Paperclip DEX](https://dex.paperclip-xbt.xyz/) and enter your invite code 
 
 ## Setup
 
-Download the browser ZIP and SHA256SUMS from the [0.8.42 release](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.42). Compare the SHA-256 digest for your file before loading it.
+Download the browser ZIP and SHA256SUMS from the [0.8.43 release](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.43). Compare the SHA-256 digest for your file before loading it.
 
 - **Chromium-based desktop browsers** · Extract paperclip-dex-wallet-chromium.zip to a permanent folder. Open the browser's Extensions manager, enable developer mode, select Load unpacked and choose the folder containing manifest.json. Use a new profile. The Chromium extension ID matches the older desktop build.
 - **Firefox desktop** · In a new test profile, open about:debugging, choose This Firefox, then Load Temporary Add-on and select paperclip-dex-wallet-firefox.zip. This build is unsigned. [Mozilla signing](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/) is required for normal installation. Temporary installations can disappear on restart.
+
+Use **Tools → Change password** while the wallet is unlocked. Enter the current password and the new one twice. The extension verifies the replacement, locks the wallet and keeps the same addresses and swap records. Finish any active swap or Monero scan first. Other browser profiles keep their own passwords.
+
+The dashboard reuses confirmed balances and prices for up to one minute within an unlocked session. Pending deposits and immature rewards refresh every 30 seconds while open. **Refresh** requests live balances. Sending and swap settlement always check their inputs separately.
 
 Create a disposable wallet inside the extension. Choose a unique wallet password of at least 12 characters. Leading and trailing spaces do not count toward the minimum. Keep the recovery words private. Never type them on the website. Open Connections → Check swap setup for a read-only check. Offer review and a successful setup check do not establish that a funded swap will settle.
 
@@ -25,18 +29,21 @@ Send max deducts the network fee before displaying the recipient amount for appr
 
 ## Connections and privacy
 
-The public defaults use HTTPS. BTC starts with mempool.space. If a read times out or the service is unavailable or rate-limited, the wallet can repeat the check on mempool.emzy.de. Both providers may see your script hashes and IP. Custom servers stay pinned. The wallet never retries a broadcast automatically on another server. The extension checks block data locally and uses additional sources during settlement. Read the services below before enabling automatic refresh.
+The BTC and XBT wallet defaults use public Electrum over Paperclip’s secure WebSocket bridge. Each scan uses a single connection with multiple requests in flight. The bridge connects over verified TLS to the fixed upstream for that chain. Paperclip can see your IP and script hashes in transit. This route has request logging disabled. The upstream sees the bridge IP and the queries.
+
+To use your own server, choose **Connections → Custom Electrum**, enter a secure WebSocket URL, test it and save. The extension connects directly. A failed private scan stays on that server. The wallet never retries a broadcast on another server. [Private server setup](server/README.md) covers TCP-only servers.
 
 | Activity | Network services |
 | --- | --- |
-| BTC, XBT and LTC default wallet queries | mempool.space, mempool.guide and litecoinspace.org respectively |
-| Additional settlement checks | mempool.emzy.de, mempool.kilombino.com and api.blockcypher.com |
+| BTC and XBT default wallet queries | dex.paperclip-xbt.xyz to bitcoin.stackwallet.com or pool.paperclip-xbt.xyz respectively |
+| LTC default wallet queries | litecoinspace.org |
+| Independent swap checks, including with custom servers | mempool.space, mempool.guide, mempool.emzy.de, mempool.kilombino.com and api.blockcypher.com |
 | Monero | us.node.monero.one and node.sethforprivacy.com. If a witness is unavailable, the two-source check can restart using xmr.marritt.ca as a replacement. Choose Public RPC with fallback for swaps. |
 | Ethereum and Arc | ethereum-rpc.publicnode.com, ethereum-rpc.polkachu.com, rpc.mainnet.arc.io and arc.drpc.org |
 | Prices | xbt.live and api.coingecko.com |
 | Nostr | relay.primal.net, nos.lol and relay.damus.io |
 
-Public services can associate requests with IP addresses, script hashes, transaction IDs and timing. Relay operators can see encrypted message metadata. A custom Electrum endpoint must support secure WebSocket connections on the chosen host and port using the existing host:port:s field. Raw TCP/TLS servers, cookie-authenticated node RPC and the separately linked Monero wallet RPC option do not work in this build. Custom connection failures do not silently select a public default.
+Public services can associate requests with IP addresses, script hashes, transaction IDs and timing. Relay operators can see encrypted message metadata. The private Electrum selection controls wallet queries for that coin. Swap verification, price feeds and other assets still use their own services.
 
 ## Monero and recovery
 

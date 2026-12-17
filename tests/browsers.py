@@ -17,7 +17,8 @@ check = """typeof globalThis.paperclip?.dispatch === "function" &&
  (!location.pathname.endsWith("/settings.html") ||
    (document.querySelectorAll("#check-route option").length === 14 &&
     document.getElementById("xmr-mode").value === "default" &&
-    document.getElementById("XBT")?.value === "mempool.guide")) &&
+    document.getElementById("BTC")?.value === "bitcoin.stackwallet.com" &&
+    document.getElementById("XBT")?.value === "pool.paperclip-xbt.xyz")) &&
  [...document.images].every(i=>!i.complete||i.naturalWidth)"""
 
 # The browser package must carry the complete XMR engine without an OS bridge.
@@ -53,7 +54,13 @@ def chromium():
             page = browser.new_page()
             for name in screens:
                 page.goto(base + name + ".html")
-                page.wait_for_function(check)
+                # Evaluate in the isolated test harness. The extension CSP disallows eval.
+                for _ in range(200):
+                    if page.evaluate("() => (" + check + ")"):
+                        break
+                    page.wait_for_timeout(50)
+                else:
+                    raise AssertionError(name)
             page.wait_for_selector("text=Create wallet")
             return page.evaluate(test)
 
