@@ -38,7 +38,7 @@ For **BTC, XBT or LTC**, the wallet needs a synced Electrum server for that coin
 | What your server offers | What to do |
 | --- | --- |
 | WSS enabled on Fulcrum or ElectrumX | Connect directly using the configured WSS port, for example `wss://node.example:50004`. |
-| Only a standard TCP or SSL/TLS port, common with electrs | Run the [private adapter](server/README.md#tcp-only-nodes) on your node behind a secure proxy. Use its URL, for example `wss://node.example/electrum/btc`. |
+| Only a standard TCP or SSL/TLS port, common with electrs | Run the [Paperclip Electrum Adapter](https://github.com/connorslab/paperclip-electrum-adapter#quick-start) on your node. Use its built-in WSS listener or a private HTTPS proxy. Use its URL, for example `wss://node.example/electrum/btc`. |
 | Only a node RPC port | Set up an Electrum server for that chain first. The adapter needs an Electrum server to connect to. |
 
 1. Open **Connections** in the extension. Find your coin and select **Custom Electrum**.
