@@ -1,4 +1,5 @@
-import {esplora,read,readBlock,mapLimit} from '../browser-net/transport.mjs';
+import {esplora,read,readBlock,mapLimit,Unavailable,btcPeerCoolingDown} from '../browser-net/transport.mjs';
+import {cypher} from '../browser-net/blockcypher.mjs';
 import {origins,btcFallback} from '../browser-net/blocks.mjs';
 import {decode,verify,proof,minimum} from '../browser-net/headers.mjs';
 import {check,hash,hex,integer,reverse,txHash,sha} from '../browser-net/bytes.mjs';
@@ -8,11 +9,51 @@ import {ltc,readiness as ltcReady} from '../browser-ltc/index.mjs';
 
 const lookup=async (coin,path,max)=>JSON.parse(await read(origins[coin]+'/'+path,undefined,max));
 const keyFor=async s=>reverse(await sha(s));
-const btcPeer=btcFallback+'/';
-async function currentTip(coin,tip){
-  const bases=[origins[coin]+'/'];
-  bases.push(coin==='BTC'?btcPeer:xbtPeer);
-  await Promise.all(bases.map(async base=>check(await read(base+'blocks/tip/hash')===tip)));
+// Switch only on explicit service unavailability. Never retry bad data or a
+// disagreement with a different witness. Keep the choice for this observation.
+function btcPeer(until){
+  let fallback=false;
+  async function emzy(path){
+    if(!fallback&&!btcPeerCoolingDown()){
+      try{return await read(btcFallback+'/'+path)}
+      catch(e){if(!(e instanceof Unavailable))throw e}
+    }
+    fallback=true;
+  }
+  return {
+    async fees(){
+      const data=await emzy('v1/fees/recommended');
+      return data===undefined?lookup('BTC','v1/fees/recommended'):JSON.parse(data);
+    },
+    async outspend(path,txid,index,at,chain,out,first){
+      const data=await emzy(path);
+      if(data!==undefined)return JSON.parse(data);
+      const tx=await cypher('/txs/'+txid+'?limit=512',until,'btc');
+      const other=tx.outputs?.[index];
+      check(tx.hash===txid&&tx.double_spend===false&&tx.block_height===at&&
+        tx.block_hash===chain.blocks.get(at).digest&&tx.confirmations===chain.height-at+1&&
+        Array.isArray(tx.outputs)&&other?.script===out.script&&other.value===Number(out.amount));
+      if(!Object.hasOwn(other,'spent_by'))return {spent:false};
+      // The spender's raw input and inclusion proof are checked in output().
+      check(hash(other.spent_by)&&first.spent===true&&other.spent_by===first.txid&&first.status.confirmed===true);
+      return first;
+    },
+    async finish(row){
+      const tip=await emzy('blocks/tip/hash');
+      if(tip!==undefined)return check(tip===row.hash);
+      const head=await cypher('',until,'btc');
+      check(head.name==='BTC.main'&&head.hash===row.hash&&head.height===row.height);
+      check(integer(head.low_fee_per_kb,1,1000000));
+      row.rate=Math.max(row.rate,head.low_fee_per_kb);
+    }
+  };
+}
+async function currentTip(row,peer){
+  const primary=read(origins[row.chain]+'/blocks/tip/hash').then(tip=>check(tip===row.hash));
+  // A display count is never an unspent-output or signing proof.
+  const second=row.chain==='BTC'?peer?.finish(row):
+    read(xbtPeer+'blocks/tip/hash').then(tip=>check(tip===row.hash));
+  await Promise.all([primary,second]);
 }
 async function root(ids){
   check(Array.isArray(ids)&&ids.length>0&&ids.length<=32768&&new Set(ids).size===ids.length&&ids.every(hash));
@@ -173,11 +214,12 @@ async function scan(net,chain,{anchor,script,type},budget){
     BigInt(hits[0].value)===point.amount);
   return {coin:'XBT',txid,index,script,amount:String(point.amount),count:height?chain.height-height+1:0};
 }
-async function availability(coin,chain,txid,index){
+async function availability(coin,chain,txid,index,peer,at,out){
   const path='tx/'+txid+'/outspend/'+index;
-  const reads=[lookup(coin,path)];
-  reads.push(read((coin==='BTC'?btcPeer:xbtPeer)+path).then(JSON.parse));
-  const reports=await Promise.all(reads);
+  const primary=lookup(coin,path);
+  const secondary=coin==='BTC'?primary.then(first=>peer.outspend(path,txid,index,at,chain,out,first)):
+    read(xbtPeer+path).then(JSON.parse);
+  const reports=await Promise.all([primary,secondary]);
   const [first]=reports;
   for(const r of reports){
     check(typeof r.spent==='boolean'&&r.spent===first.spent);
@@ -195,20 +237,29 @@ async function availability(coin,chain,txid,index){
   }
   return first;
 }
-async function output(net,chain,coin,{type,txid,index,height},budget){
+async function output(net,chain,coin,{type,txid,index,height},budget,peer){
   check(hash(txid)&&integer(index,0,65535));
   const status=await lookup(coin,'tx/'+txid+'/status');
+  const spend=type.endsWith('-spend'), count=type==='swap-confirmations';
+  if(count&&coin==='BTC'&&status.confirmed===false){
+    const tx=await parseTransaction(await net.raw(txid),txid);
+    check(!tx.coinbase&&tx.outputs[index]&&!tx.outputs[index].script.startsWith('6a')&&
+      status.block_height===undefined&&status.block_hash===undefined);
+    return {coin,txid,index,count:0};
+  }
   const at=status.block_height;
   check(status.confirmed===true&&integer(at,minimum[coin],chain.height)&&chain.blocks.get(at)?.digest===status.block_hash);
-  const spend=type.endsWith('-spend'), count=type==='swap-confirmations';
   if(spend)check(height===at);
   const depth=chain.height-at+1;
   check(count||depth>=6);
-  const [raw,origin,path]=await Promise.all([net.raw(txid),net.header(at),proof(net,chain,coin,txid,at)]);
-  check((await decode(coin,at,origin)).digest===status.block_hash);
+  const displayBtc=count&&coin==='BTC';
+  const [raw,origin,path]=await Promise.all([net.raw(txid),displayBtc?null:net.header(at),proof(net,chain,coin,txid,at)]);
+  if(!displayBtc)check((await decode(coin,at,origin)).digest===status.block_hash);
   const tx=await parseTransaction(raw,txid),out=tx.outputs[index];
   check(out&&tx.coinbase===(path.pos===0)&&(!tx.coinbase||(!spend&&!count)));
   check(tx.outputs.reduce((sum,o)=>sum+o.amount,0n)<=2100000000000000n);
+  check(!out.script.startsWith('6a'));
+  if(displayBtc)return {coin,txid,index,count:depth};
   const {pos,branch,parentMtp}=path;
   let spent;
   if(coin==='XBT'&&!count){
@@ -216,10 +267,9 @@ async function output(net,chain,coin,{type,txid,index,height},budget){
     const point=points.get(pointKey(txid,index));
     check(point.height===at&&point.amount===out.amount&&point.coinbase===tx.coinbase);
     spent=point.spent;
-  }else spent=await availability(coin,chain,txid,index);
+  }else spent=await availability(coin,chain,txid,index,peer,at,out);
   if(spent.spent&&spent.status.confirmed)check(spent.status.block_height>=at);
   const utxo=[!spent.spent||!spent.status.confirmed,!spent.spent];
-  check(!out.script.startsWith('6a'));
   if(!spend)check(utxo.every(Boolean));
   if(count)return {coin,txid,index,count:depth};
   if(coin==='BTC'&&spent.spent){
@@ -236,24 +286,24 @@ function perKvb(rate){
   check(typeof rate==='number'&&rate>0&&rate<=1000);
   return Math.ceil(rate*1000);
 }
-async function policy(coin){
+async function policy(coin,peer){
   const [estimates,fees]=await Promise.all([
     lookup(coin,'fee-estimates'),
-    read((coin==='BTC'?btcPeer:origins.XBT+'/')+'v1/fees/recommended').then(JSON.parse)
+    coin==='BTC'?peer.fees():lookup(coin,'v1/fees/recommended')
   ]);
   const floor=Math.max(coin==='BTC'?1000:1,perKvb(fees.minimumFee));
   const rate=Math.max(floor,perKvb(estimates[6]),perKvb(fees.hourFee));
   return {floor,rate};
 }
-async function observe(coin,msg,selected,budget){
+async function observe(coin,msg,selected,budget,peer){
   const net=await esplora(coin);
   try{
     const chain=await verify(net,coin);
     budget();
     check(Math.abs(Date.now()/1000-chain.blocks.get(chain.height).time)<7200);
     const row={chain:coin,height:chain.height,hash:chain.tip,headerVerified:true};
-    if(msg.type!=='swap-confirmations')Object.assign(row,await policy(coin));
-    if(selected)Object.assign(row,msg.type.startsWith('xbt-lock-')?await scan(net,chain,msg,budget):await output(net,chain,coin,msg,budget));
+    if(msg.type!=='swap-confirmations')Object.assign(row,await policy(coin,peer));
+    if(selected)Object.assign(row,msg.type.startsWith('xbt-lock-')?await scan(net,chain,msg,budget):await output(net,chain,coin,msg,budget,peer));
     return row;
   }finally{net.close()}
 }
@@ -289,10 +339,11 @@ export async function witness(request){
   const observed=Date.now(),start=performance.now();
   const budget=()=>check(performance.now()-start<=24000&&integer(Date.now()-observed,0,25000));
   const single=count||preview;
-  const rows=await Promise.all((single?[coin]:['XBT','BTC']).map(c=>observe(c,msg,c===coin,budget)));
+  const peer=single?null:btcPeer(start+24000);
+  const rows=await Promise.all((single?[coin]:['XBT','BTC']).map(c=>observe(c,msg,c===coin,budget,peer)));
   budget();
   // Recheck both tips after the slowest observation, including a full scan.
-  await Promise.all(rows.map(r=>currentTip(r.chain,r.hash)));
+  await Promise.all(rows.map(r=>currentTip(r,peer)));
   budget();
   if(single){
     const {txid,index,count,script,amount}=rows[0];

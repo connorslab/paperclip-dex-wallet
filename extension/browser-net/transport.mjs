@@ -11,7 +11,8 @@ export const defaults = Object.freeze({
 // Isolate provider cooldowns. Only unavailable reads can switch providers.
 const cooldowns=new Map();
 const remaining=origin=>Math.max(0,Math.ceil(((cooldowns.get(origin)??0)-Date.now())/1000));
-class Unavailable extends Error {}
+export class Unavailable extends Error {}
+export const btcPeerCoolingDown=()=>remaining(btcFallback)>0;
 export function retryAfter(coin) {
   const primary=remaining(origins[coin]);
   return coin==="BTC"?Math.min(primary,remaining(btcFallback)):primary;

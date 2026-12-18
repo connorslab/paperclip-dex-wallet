@@ -9370,6 +9370,7 @@ zoo`.split("\n"));
   var remaining = (origin) => Math.max(0, Math.ceil(((cooldowns.get(origin) ?? 0) - Date.now()) / 1e3));
   var Unavailable = class extends Error {
   };
+  var btcPeerCoolingDown = () => remaining(btcFallback) > 0;
   function retryAfter(coin) {
     const primary2 = remaining(origins[coin]);
     return coin === "BTC" ? Math.min(primary2, remaining(btcFallback)) : primary2;
@@ -10718,6 +10719,83 @@ zoo`.split("\n"));
       }
     }
     return { events: events.sort(order2), complete: accepted === relays.length && events.length === found.size };
+  }
+
+  // browser-net/blockcypher.mjs
+  var active = /* @__PURE__ */ new Map();
+  function shared(key, fn2) {
+    if (!active.has(key)) active.set(key, fn2().finally(() => active.delete(key)));
+    return active.get(key);
+  }
+  var sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  var throttleKey = "paperclipLtcBlockCypher";
+  var session = (globalThis.browser ?? globalThis.chrome)?.storage?.session;
+  var queue = Promise.resolve();
+  var nextRead = 0;
+  var cooldown = 0;
+  async function loadThrottle() {
+    if (session) {
+      const row = (await session.get(throttleKey))[throttleKey];
+      if (row) {
+        if (Number.isFinite(row.cooldown)) cooldown = Math.max(cooldown, row.cooldown);
+        if (Number.isFinite(row.nextRead)) nextRead = Math.max(nextRead, row.nextRead);
+      }
+    }
+    check(Date.now() >= cooldown);
+  }
+  async function saveThrottle() {
+    if (session) await session.set({ [throttleKey]: { cooldown, nextRead } });
+  }
+  function pause(value) {
+    const now = Date.now();
+    const retry = /^\d+$/.test(value ?? "") ? now + Number(value) * 1e3 : Date.parse(value);
+    cooldown = Math.max(cooldown, now + 6e4, Number.isFinite(retry) ? retry : 0);
+  }
+  async function cypherRead(url, until) {
+    await loadThrottle();
+    const wait = nextRead - Date.now();
+    check(performance.now() + Math.max(0, wait) < until);
+    if (wait > 0) await sleep(wait);
+    check(performance.now() < until && Date.now() >= cooldown);
+    nextRead = Date.now() + 370;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), Math.min(12e3, until - performance.now()));
+    try {
+      const res = await fetch(url, {
+        credentials: "omit",
+        redirect: "error",
+        cache: "no-store",
+        referrerPolicy: "no-referrer",
+        signal: controller.signal
+      });
+      if (res.status === 429) pause(res.headers.get("Retry-After"));
+      check(res.ok && Number(res.headers.get("Content-Length")) <= 16e5);
+      const reader = res.body.getReader(), decoder = new TextDecoder("utf-8", { fatal: true });
+      let size = 0, text2 = "";
+      for (; ; ) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.length;
+        check(size <= 16e5);
+        text2 += decoder.decode(value, { stream: true });
+      }
+      return JSON.parse(text2 + decoder.decode());
+    } finally {
+      clearTimeout(timer);
+      controller.abort();
+      await saveThrottle();
+    }
+  }
+  function cypher(path, until, coin = "ltc") {
+    check(coin === "btc" || coin === "ltc");
+    const url = "https://api.blockcypher.com/v1/" + coin + "/main" + path;
+    return shared(url, () => {
+      const run2 = () => cypherRead(url, until);
+      const task = queue.then(() => globalThis.navigator?.locks && session ? navigator.locks.request(throttleKey, run2) : run2());
+      queue = task.catch(() => {
+      });
+      return task;
+    });
   }
 
   // browser-net/xbt-index.mjs
@@ -15161,82 +15239,7 @@ zoo`.split("\n"));
 
   // browser-ltc/index.mjs
   var SPACE = "https://litecoinspace.org/api";
-  var CYPHER = "https://api.blockcypher.com/v1/ltc/main";
-  var active = /* @__PURE__ */ new Map();
-  function shared(key, fn2) {
-    if (!active.has(key)) active.set(key, fn2().finally(() => active.delete(key)));
-    return active.get(key);
-  }
   var json2 = (url) => shared(url, async () => JSON.parse(await read(url, void 0, 16e5)));
-  var sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  var throttleKey = "paperclipLtcBlockCypher";
-  var session = (globalThis.browser ?? globalThis.chrome)?.storage?.session;
-  var queue = Promise.resolve();
-  var nextRead = 0;
-  var cooldown = 0;
-  async function loadThrottle() {
-    if (session) {
-      const row = (await session.get(throttleKey))[throttleKey];
-      if (row) {
-        if (Number.isFinite(row.cooldown)) cooldown = Math.max(cooldown, row.cooldown);
-        if (Number.isFinite(row.nextRead)) nextRead = Math.max(nextRead, row.nextRead);
-      }
-    }
-    check(Date.now() >= cooldown);
-  }
-  async function saveThrottle() {
-    if (session) await session.set({ [throttleKey]: { cooldown, nextRead } });
-  }
-  function pause(value) {
-    const now = Date.now();
-    const retry = /^\d+$/.test(value ?? "") ? now + Number(value) * 1e3 : Date.parse(value);
-    cooldown = Math.max(cooldown, now + 6e4, Number.isFinite(retry) ? retry : 0);
-  }
-  async function cypherRead(url, until) {
-    await loadThrottle();
-    const wait = nextRead - Date.now();
-    check(performance.now() + Math.max(0, wait) < until);
-    if (wait > 0) await sleep(wait);
-    check(performance.now() < until && Date.now() >= cooldown);
-    nextRead = Date.now() + 370;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), Math.min(12e3, until - performance.now()));
-    try {
-      const res = await fetch(url, {
-        credentials: "omit",
-        redirect: "error",
-        cache: "no-store",
-        referrerPolicy: "no-referrer",
-        signal: controller.signal
-      });
-      if (res.status === 429) pause(res.headers.get("Retry-After"));
-      check(res.ok && Number(res.headers.get("Content-Length")) <= 16e5);
-      const reader = res.body.getReader(), decoder = new TextDecoder("utf-8", { fatal: true });
-      let size = 0, text2 = "";
-      for (; ; ) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        size += value.length;
-        check(size <= 16e5);
-        text2 += decoder.decode(value, { stream: true });
-      }
-      return JSON.parse(text2 + decoder.decode());
-    } finally {
-      clearTimeout(timer);
-      controller.abort();
-      await saveThrottle();
-    }
-  }
-  function cypher(path, until) {
-    const url = CYPHER + path;
-    return shared(url, () => {
-      const run2 = () => cypherRead(url, until);
-      const task = queue.then(() => globalThis.navigator?.locks && session ? navigator.locks.request(throttleKey, run2) : run2());
-      queue = task.catch(() => {
-      });
-      return task;
-    });
-  }
   var cypherGenesis = false;
   var space;
   async function checkGenesis(until) {
@@ -15444,11 +15447,47 @@ zoo`.split("\n"));
   // browser-core/witness.mjs
   var lookup = async (coin, path, max2) => JSON.parse(await read(origins[coin] + "/" + path, void 0, max2));
   var keyFor2 = async (s) => reverse(await sha(s));
-  var btcPeer = btcFallback + "/";
-  async function currentTip(coin, tip) {
-    const bases = [origins[coin] + "/"];
-    bases.push(coin === "BTC" ? btcPeer : xbtPeer);
-    await Promise.all(bases.map(async (base) => check(await read(base + "blocks/tip/hash") === tip)));
+  function btcPeer(until) {
+    let fallback = false;
+    async function emzy(path) {
+      if (!fallback && !btcPeerCoolingDown()) {
+        try {
+          return await read(btcFallback + "/" + path);
+        } catch (e) {
+          if (!(e instanceof Unavailable)) throw e;
+        }
+      }
+      fallback = true;
+    }
+    return {
+      async fees() {
+        const data = await emzy("v1/fees/recommended");
+        return data === void 0 ? lookup("BTC", "v1/fees/recommended") : JSON.parse(data);
+      },
+      async outspend(path, txid, index, at, chain, out, first) {
+        const data = await emzy(path);
+        if (data !== void 0) return JSON.parse(data);
+        const tx = await cypher("/txs/" + txid + "?limit=512", until, "btc");
+        const other = tx.outputs?.[index];
+        check(tx.hash === txid && tx.double_spend === false && tx.block_height === at && tx.block_hash === chain.blocks.get(at).digest && tx.confirmations === chain.height - at + 1 && Array.isArray(tx.outputs) && other?.script === out.script && other.value === Number(out.amount));
+        if (!Object.hasOwn(other, "spent_by")) return { spent: false };
+        check(hash(other.spent_by) && first.spent === true && other.spent_by === first.txid && first.status.confirmed === true);
+        return first;
+      },
+      async finish(row) {
+        const tip = await emzy("blocks/tip/hash");
+        if (tip !== void 0) return check(tip === row.hash);
+        const head = await cypher("", until, "btc");
+        check(head.name === "BTC.main" && head.hash === row.hash && head.height === row.height);
+        check(integer(head.low_fee_per_kb, 1, 1e6));
+        row.rate = Math.max(row.rate, head.low_fee_per_kb);
+      }
+    };
+  }
+  async function currentTip(row, peer) {
+    const primary2 = read(origins[row.chain] + "/blocks/tip/hash").then((tip) => check(tip === row.hash));
+    const second = row.chain === "BTC" ? peer?.finish(row) : read(xbtPeer + "blocks/tip/hash").then((tip) => check(tip === row.hash));
+    await Promise.all([primary2, second]);
   }
   async function root(ids) {
     check(Array.isArray(ids) && ids.length > 0 && ids.length <= 32768 && new Set(ids).size === ids.length && ids.every(hash));
@@ -15596,11 +15635,11 @@ zoo`.split("\n"));
     check(hits.length === 1 && hits[0].height === height && integer(hits[0].value, 1, 21e14) && BigInt(hits[0].value) === point.amount);
     return { coin: "XBT", txid, index, script, amount: String(point.amount), count: height ? chain.height - height + 1 : 0 };
   }
-  async function availability2(coin, chain, txid, index) {
+  async function availability2(coin, chain, txid, index, peer, at, out) {
     const path = "tx/" + txid + "/outspend/" + index;
-    const reads = [lookup(coin, path)];
-    reads.push(read((coin === "BTC" ? btcPeer : xbtPeer) + path).then(JSON.parse));
-    const reports = await Promise.all(reads);
+    const primary2 = lookup(coin, path);
+    const secondary = coin === "BTC" ? primary2.then((first2) => peer.outspend(path, txid, index, at, chain, out, first2)) : read(xbtPeer + path).then(JSON.parse);
+    const reports = await Promise.all([primary2, secondary]);
     const [first] = reports;
     for (const r of reports) {
       check(typeof r.spent === "boolean" && r.spent === first.spent);
@@ -15616,20 +15655,28 @@ zoo`.split("\n"));
     }
     return first;
   }
-  async function output2(net, chain, coin, { type, txid, index, height }, budget) {
+  async function output2(net, chain, coin, { type, txid, index, height }, budget, peer) {
     check(hash(txid) && integer(index, 0, 65535));
     const status = await lookup(coin, "tx/" + txid + "/status");
+    const spend = type.endsWith("-spend"), count = type === "swap-confirmations";
+    if (count && coin === "BTC" && status.confirmed === false) {
+      const tx2 = await parseTransaction(await net.raw(txid), txid);
+      check(!tx2.coinbase && tx2.outputs[index] && !tx2.outputs[index].script.startsWith("6a") && status.block_height === void 0 && status.block_hash === void 0);
+      return { coin, txid, index, count: 0 };
+    }
     const at = status.block_height;
     check(status.confirmed === true && integer(at, minimum[coin], chain.height) && chain.blocks.get(at)?.digest === status.block_hash);
-    const spend = type.endsWith("-spend"), count = type === "swap-confirmations";
     if (spend) check(height === at);
     const depth2 = chain.height - at + 1;
     check(count || depth2 >= 6);
-    const [raw, origin, path] = await Promise.all([net.raw(txid), net.header(at), proof(net, chain, coin, txid, at)]);
-    check((await decode(coin, at, origin)).digest === status.block_hash);
+    const displayBtc = count && coin === "BTC";
+    const [raw, origin, path] = await Promise.all([net.raw(txid), displayBtc ? null : net.header(at), proof(net, chain, coin, txid, at)]);
+    if (!displayBtc) check((await decode(coin, at, origin)).digest === status.block_hash);
     const tx = await parseTransaction(raw, txid), out = tx.outputs[index];
     check(out && tx.coinbase === (path.pos === 0) && (!tx.coinbase || !spend && !count));
     check(tx.outputs.reduce((sum, o) => sum + o.amount, 0n) <= 2100000000000000n);
+    check(!out.script.startsWith("6a"));
+    if (displayBtc) return { coin, txid, index, count: depth2 };
     const { pos, branch, parentMtp } = path;
     let spent;
     if (coin === "XBT" && !count) {
@@ -15637,10 +15684,9 @@ zoo`.split("\n"));
       const point = points.get(pointKey(txid, index));
       check(point.height === at && point.amount === out.amount && point.coinbase === tx.coinbase);
       spent = point.spent;
-    } else spent = await availability2(coin, chain, txid, index);
+    } else spent = await availability2(coin, chain, txid, index, peer, at, out);
     if (spent.spent && spent.status.confirmed) check(spent.status.block_height >= at);
     const utxo = [!spent.spent || !spent.status.confirmed, !spent.spent];
-    check(!out.script.startsWith("6a"));
     if (!spend) check(utxo.every(Boolean));
     if (count) return { coin, txid, index, count: depth2 };
     if (coin === "BTC" && spent.spent) {
@@ -15671,24 +15717,24 @@ zoo`.split("\n"));
     check(typeof rate === "number" && rate > 0 && rate <= 1e3);
     return Math.ceil(rate * 1e3);
   }
-  async function policy(coin) {
+  async function policy(coin, peer) {
     const [estimates, fees2] = await Promise.all([
       lookup(coin, "fee-estimates"),
-      read((coin === "BTC" ? btcPeer : origins.XBT + "/") + "v1/fees/recommended").then(JSON.parse)
+      coin === "BTC" ? peer.fees() : lookup(coin, "v1/fees/recommended")
     ]);
     const floor = Math.max(coin === "BTC" ? 1e3 : 1, perKvb(fees2.minimumFee));
     const rate = Math.max(floor, perKvb(estimates[6]), perKvb(fees2.hourFee));
     return { floor, rate };
   }
-  async function observe2(coin, msg, selected, budget) {
+  async function observe2(coin, msg, selected, budget, peer) {
     const net = await esplora(coin);
     try {
       const chain = await verify(net, coin);
       budget();
       check(Math.abs(Date.now() / 1e3 - chain.blocks.get(chain.height).time) < 7200);
       const row = { chain: coin, height: chain.height, hash: chain.tip, headerVerified: true };
-      if (msg.type !== "swap-confirmations") Object.assign(row, await policy(coin));
-      if (selected) Object.assign(row, msg.type.startsWith("xbt-lock-") ? await scan(net, chain, msg, budget) : await output2(net, chain, coin, msg, budget));
+      if (msg.type !== "swap-confirmations") Object.assign(row, await policy(coin, peer));
+      if (selected) Object.assign(row, msg.type.startsWith("xbt-lock-") ? await scan(net, chain, msg, budget) : await output2(net, chain, coin, msg, budget, peer));
       return row;
     } finally {
       net.close();
@@ -15724,9 +15770,10 @@ zoo`.split("\n"));
     const observed = Date.now(), start = performance.now();
     const budget = () => check(performance.now() - start <= 24e3 && integer(Date.now() - observed, 0, 25e3));
     const single = count || preview;
-    const rows = await Promise.all((single ? [coin] : ["XBT", "BTC"]).map((c) => observe2(c, msg, c === coin, budget)));
+    const peer = single ? null : btcPeer(start + 24e3);
+    const rows = await Promise.all((single ? [coin] : ["XBT", "BTC"]).map((c) => observe2(c, msg, c === coin, budget, peer)));
     budget();
-    await Promise.all(rows.map((r) => currentTip(r.chain, r.hash)));
+    await Promise.all(rows.map((r) => currentTip(r, peer)));
     budget();
     if (single) {
       const { txid, index, count: count2, script, amount } = rows[0];

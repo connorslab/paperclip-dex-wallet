@@ -375,8 +375,8 @@ export function confirmationReader(card,row,live){
     if(!live()||!card.isConnected)return;
     bar.hidden=count===undefined;
     if(count===undefined){
-      value.textContent="Unavailable";
-      if(status)status.textContent=row.makerProof?.txid===target.txid?"Count unavailable":original;
+      value.textContent="Retrying…";
+      if(status)status.textContent=row.makerProof?.txid===target.txid||original==="Awaiting confirmation"?"Rechecking":original;
       return;
     }
     bar.value=Math.min(count,bar.max);
