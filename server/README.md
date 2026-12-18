@@ -2,6 +2,8 @@
 
 In the wallet, open **Connections** and select **Custom Electrum** for the coin. Enter your secure WebSocket URL, choose **Test** and confirm the block height. Choose **Save connections**. Repeat for each coin. Paths are case sensitive. A saved `host:port:s` value still means a secure WebSocket at the root path.
 
+If your server only offers regular TCP or TLS, use the [Paperclip Electrum Adapter](https://github.com/connorslab/paperclip-electrum-adapter#quick-start). It includes a configuration file for BTC, XBT and LTC and supports the wallet’s connection test.
+
 If your server offers WSS, use that listener directly. The certificate must be trusted by the browser. The wallet checks the chain and protocol before reading balances. A connection error never routes a private scan through the public bridge. Swap verification still uses independent public data. Other assets and pricing have their own settings.
 
 ## Compatibility
@@ -28,28 +30,6 @@ For Fulcrum, enable its own **wss** listener and configure a browser-trusted cer
 
 ## TCP-only nodes
 
-Run the optional adapter **on your own node**. The extension works without software on your desktop. This example assumes a local, plaintext Bitcoin Electrum listener on loopback port 50001. Substitute the actual local TCP port. For XBT, set `ELECTRUM_XBT` to a Bitcoin Blake2b listener that serves extended headers. Private XBT connections negotiate protocol 1.4 through 1.8. See the [compatibility table](#compatibility) for supported header formats. For Litecoin, use `ELECTRUM_LTC`. Leave unused variables unset.
+Follow the [adapter setup guide](https://github.com/connorslab/paperclip-electrum-adapter#quick-start) on your node. Copy [config.example.toml](https://github.com/connorslab/paperclip-electrum-adapter/blob/main/config.example.toml) to `config.toml`, enable the coins you use and choose direct WSS or a reverse proxy. The adapter works with both browser builds.
 
-```sh
-python3.13 -m venv .venv
-.venv/bin/python -m pip install aiohttp==3.14.5
-ELECTRUM_BTC=127.0.0.1:50001 .venv/bin/python electrum.py
-```
-
-The adapter binds to 127.0.0.1 on port 8796. It uses plaintext TCP only for the literal upstream host 127.0.0.1. For an upstream on another host, supply its DNS name and TLS port with a trusted certificate. The upstream is fixed by your server configuration.
-
-On the same node, configure a private HTTPS reverse proxy with a trusted certificate and WebSocket upgrades. For example, inside an existing nginx TLS server restricted to your LAN or VPN, add this location. Keep the listener private. The extension origin check alone cannot authenticate a user.
-
-```nginx
-location = /electrum/btc {
-    access_log off;
-    proxy_http_version 1.1;
-    proxy_set_header Upgrade $http_upgrade;
-    proxy_set_header Connection "upgrade";
-    proxy_set_header Cookie "";
-    proxy_set_header Authorization "";
-    proxy_pass http://127.0.0.1:8796;
-}
-```
-
-Use `wss://node.example/electrum/btc` with your own hostname. For each additional configured chain, repeat the location and change the final path component to `xbt` or `ltc`. Keep passwords, API keys and recovery words out of URLs. The adapter passes script hashes and signed transactions to Electrum, so use a server you trust.
+Use the full URL in **Custom Electrum**. For example, a direct WSS listener on port 8796 uses `wss://node.example:8796/electrum/btc`. Replace the hostname and use `/electrum/xbt` or `/electrum/ltc` for the other chains. The older script in this directory uses environment variables and lacks the subscription method used by **Test**.
