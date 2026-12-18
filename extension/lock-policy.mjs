@@ -1,9 +1,10 @@
-// Six UTXO confirmations plus the existing funding and recovery margins.
+// Minimum advertised duration. Live funding also checks the time remaining.
+export const minimumTimedLock=4*3600;
 export function minimumLock({pay,get}) {
   const pair=[pay,get];
   if(pair.includes("ETH"))return 21600;
-  if(pair.includes("USDC"))return pair.includes("LTC")||pair.includes("XMR")?14400:21600;
-  return 16800;
+  if(pair.includes("USDC")&&!pair.includes("LTC")&&!pair.includes("XMR"))return 21600;
+  return minimumTimedLock;
 }
 export function lockLabel(seconds) {
   const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60;

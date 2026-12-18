@@ -2,6 +2,7 @@
 // settlement requires regtest nodes and the isolated relay.
 import { secp256k1 as ec } from "./crypto-lib.js";
 import { channel } from "./broadcast.mjs";
+import { minimumLock } from "./lock-policy.mjs";
 import { unhex, hex, transaction } from "./transaction.mjs";
 import { withAddressKey } from "./vault.mjs";
 import { keyScript, signedBytes } from "./swap-sign.mjs";
@@ -63,7 +64,7 @@ function safeLock(a) {
   return Number.isSafeInteger(a.lock) && Number.isSafeInteger(a.depth) &&
     a.depth >= 2 && a.depth <= 6 &&
     ((a.unit === 1 && a.lock >= 4 * a.depth + 4 && a.lock <= 65535) ||
-     (a.unit === 2 && a.lock >= (4 * a.depth + 4) * 600 && a.lock <= 65535 * 512));
+     (a.unit === 2 && a.lock >= minimumLock(a) && a.lock <= 65535 * 512));
 }
 
 // The public event supplies the maker, amount bounds and contract. Never

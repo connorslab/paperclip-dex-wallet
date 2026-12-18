@@ -1,6 +1,7 @@
 // Validate the wallet's bounded native SegWit serializations before any
 // submission. Signing and approval remain the caller's responsibility.
 import {check, bytes, hex, integer, little, sha, txHash} from "./bytes.mjs";
+import {minimumTimedLock} from "../lock-policy.mjs";
 
 const coordinator = {
   BTC:"0014655c537dfab000a3864e926dfbc9c796ea684bde",
@@ -78,7 +79,8 @@ async function witness(coin,swap,{seq,vout},scripts,amounts,items) {
     check(!a && d==="01" && seq===1 && vout===0 && key(out) && /[1-9a-f]/.test(out.slice(4)));
     check(e.length===236 && e.slice(152,154)==="03");
     const delay=bytes(e.slice(154,160)).reduceRight((n,x)=>n*256+x,0);
-    check(integer(delay,0x400000+33,0x400000+675) && e===refund(e.slice(8,150),delay));
+    check(integer(delay,0x400000+Math.ceil(minimumTimedLock/512),0x400000+675) &&
+          e===refund(e.slice(8,150),delay));
     sig(b); sig(c);
   } else if (items.length===4) {
     check(!a);

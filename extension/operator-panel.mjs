@@ -474,6 +474,7 @@ export function panel(slot,account,record,visible,{el,button},directView){
       scope.append(el("small","Public relays see when your encrypted bid and replies are sent."));
       scope.append(el("p","Locking the wallet or closing the browser pauses signing. Unlock to resume this approved swap within its original limits.","swap-session"));
     }
+    if(stage==="awaiting maker"&&inactiveBid(row)==="Bid expired")return;
     if(row.resumePending&&!diagnostics){
       const notice=el("section","","swap-live");
       notice.append(el("strong","Restoring your approval"),el("p","Checking this swap’s saved limits before resuming."));

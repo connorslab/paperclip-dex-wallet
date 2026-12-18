@@ -44,7 +44,7 @@ async function negotiate(pay,get,protocol,now=seconds()){
     const kind=protocol<8?7:5;
     const bidProtocol=kind===5?Math.min(9,protocol):Math.min(2,protocol);
     const terms={pay,get,offer,kind,protocol,bidProtocol,flexible:false,send:amounts[pay],receive:amounts[get],
-      maker:pub(maker),taker:pub(k.identity),offered:now,expires:now+3600,lock:28800};
+      maker:pub(maker),taker:pub(k.identity),offered:now,expires:now+3600,lock:kind===5?14400:28800};
     let history=[],review;
     for(const {fromTaker:mine,role,type} of moneroRounds(terms)){
       const from=mine?k.identity:maker,recipient=mine?maker:k.identity;

@@ -12,6 +12,7 @@ import {keyScript, lockScript, spendDigest, spendId, signedBytes, signLockSpend,
   fundingBytes, fundingDigest, signFundingInput} from "./swap-sign.mjs";
 import {coordination} from "./preflight.mjs";
 import {refundScript} from "./rehearsal.mjs";
+import {minimumLock} from "./lock-policy.mjs";
 import {encrypt, verifyEncrypted, decrypt, recover} from "./adaptor.mjs";
 import {encode, decode, proven, proofHash, hasDirectNostr} from "./peer.mjs";
 import {moneroRounds,moneroEnvelope} from "./monero-bid.mjs";
@@ -37,7 +38,7 @@ function atoms(value) {
 }
 function terms(a) {
   check(a.kind===5 && a.unit===2 && Number.isSafeInteger(a.lock) &&
-    a.lock>=16800 && a.lock<=345600 && a.minimum===a.receive && a.variable===false,
+    a.lock>=minimumLock(a) && a.lock<=345600 && a.minimum===a.receive && a.variable===false,
     "Unsupported Monero contract terms");
   moneroRounds(a); // fixed fill, supported pair, amount bounds and protocol
   const reverse = a.get==="XMR";

@@ -6,16 +6,13 @@ export function threshold(kind) {
   throw Error("Unsupported swap protocol");
 }
 
-// Older XBT makers already used offer version 9 for reporting. A local
-// maker pin can select their previous bid version *before* creating a bid.
-// Never infer a downgrade from a timeout, unsigned tag or incoming reply.
+// Both fork generations sign stock XBT offers with PARTICIPANT_OFFER_VERSION
+// (9) for reporting, even on EVM. A 2.1 ad with that value cannot establish
+// 2.3 support. Pick the common bid version once, before signing anything.
 export async function negotiate(a, ad) {
   const current = threshold(a.kind);
   if (a.protocol < current || (ad.bound && !ad.headerSigned)) return current - 1;
-  if (a.protocol === 9 && [a.get,a.pay].includes("XBT")) {
-    const pins = await (globalThis.browser??globalThis.chrome)?.storage?.local?.get?.("legacyXbtMakers");
-    if (Array.isArray(pins?.legacyXbtMakers) && pins.legacyXbtMakers.includes(a.maker)) return current - 1;
-  }
+  if (ad.bound === false && a.protocol === 9 && [a.get,a.pay].includes("XBT")) return current - 1;
   return current;
 }
 

@@ -441,6 +441,6 @@ export async function checkMakerLock(raw,id,spend){
   const proof={coin:chain,raw:n.raw,pos:n.pos,branch:n.branch,height:n.height,
     tip:n.hash,at:n.height-n.depth+1,root:hex(header.slice(36,68).reverse())};
   witnessOutput(chain,lock,proof,n);
-  return {asset:chain,height:n.height,depth:n.depth,floor:n.floor,remaining:remainingLock(
+  return {asset:chain,coin:s.approved.pay,height:n.height,depth:n.depth,floor:n.floor,remaining:remainingLock(
     refund.sequence,n.depth,n.parentMtp,n.tipMtp),unit:s.approved.unit};
 }

@@ -11,6 +11,38 @@ import {availableBalance} from "../extension/portfolio.mjs";
 import {validStatus,boundedRate} from "../extension/browser-net/transport.mjs";
 import {parseTransaction} from "../extension/browser-net/transaction.mjs";
 import {coordination} from "../extension/preflight.mjs";
+import {windowOpen} from "../extension/operator-settle.mjs";
+import {remainingLock} from "../extension/monitor.mjs";
+import {progress} from "../extension/operator-progress.mjs";
+test("closed EVM bids distinguish unsent drafts, maker timeouts and verified returns",()=>{
+  const r={stage:"draft cancelled",pay:"USDC",asset:"XBT",settlementAccount:{chain:5042}};
+  assert.equal(progress(r).title,"Draft closed");
+  const sent={...r,route:"nostr-peer"};
+  assert.equal(progress(sent).title,"Bid expired");
+  assert.match(progress(sent).reason,/without a verified maker reply/);
+  assert.match(progress({...sent,duration:21600}).reason,/maker replied/);
+  assert.deepEqual(progress(sent).locks,[]);
+  const hash="0x"+"a1".repeat(32);
+  const pending=progress({...sent,transfer:"withdraw",transferHash:hash});
+  assert.equal(pending.complete,false);
+  assert.equal(pending.locks[0].status,"Checking");
+  assert.deepEqual(progress({...sent,withdrawal:hash}).locks,[{name:"USDC return",id:hash,status:"Finalized"}]);
+  assert.equal(progress({...sent,historyOnly:true}).reason,null);
+});
+test("four-hour contracts retain the live confirmation, refund and submission checks",()=>{
+  const csv=0x400000+Math.ceil(14400/512);
+  const remaining=remainingLock(csv,6,1700000000,1700003600);
+  const lock={asset:"XBT",coin:"LTC",depth:6,unit:2,remaining};
+  windowOpen(lock,"funding");
+  assert.throws(()=>windowOpen({...lock,depth:5},"funding"));
+  for(const coin of ["LTC","XBT","BTC"]){
+    const floor=6*3*(coin==="LTC"?150:600)+3600+120;
+    const pair={...lock,asset:coin==="XBT"?"BTC":"XBT",coin};
+    windowOpen({...pair,remaining:floor+1},"funding");
+    assert.throws(()=>windowOpen({...pair,remaining:floor},"funding"));
+    if(coin!=="LTC")assert.throws(()=>windowOpen(pair,"funding"));
+  }
+});
 const now=1700000000, key=unhex(channel,32), work=0x207fffff;
 test("Litecoin fee output meets the default relay dust threshold",()=>{
   assert.throws(()=>coordination("LTC",100000n),/relay minimum/);
@@ -48,6 +80,24 @@ test("fresh signed listing required, revocation wins regardless of replay order"
   assert.equal(await active([o],now+1800),false);
   const s={offer:fixture.offer.id,approved:{maker:fixture.maker,expires:Date.now()/1000+600}};
   await assert.rejects(checkListing(s,async m=>({...m,id:"changed",active:true})));
+});
+test("stock XBT reporting v9 uses a common bid format without changing signed sessions",async()=>{
+  for(const [kind,other,version] of [[5,"BTC",9],[5,"LTC",9],[5,"XMR",9],[7,"ETH",2],[7,"USDC",2]]){
+    for(const [pay,get] of [[other,"XBT"],["XBT",other]]){
+      const terms={kind,protocol:9,pay,get};
+      assert.equal(await negotiate(terms,{bound:false}),version-1);
+      assert.equal(await negotiate(terms,{bound:true,headerSigned:true}),version);
+      assert.equal(await negotiate({...terms,protocol:10},{bound:false}),version);
+      const pinned={...terms,bidProtocol:version};
+      assert.equal(negotiated(pinned,{bound:false}),false);
+      assert.equal(negotiated(pinned,{bound:true,headerSigned:false}),false);
+      assert.equal(negotiated(pinned,{bound:true,headerSigned:true}),true);
+    }
+  }
+  assert.equal(await negotiate({kind:5,protocol:9,get:"BTC",pay:"LTC"},{bound:false}),9);
+  const expired=progress({stage:"awaiting maker",pay:"BTC",asset:"XBT",expires:101},102000);
+  assert.equal(expired.title,"Bid expired");
+  assert.equal(expired.complete,true);
 });
 test("no downgrade on unsigned tags, old approvals retain their own wire version",async()=>{
   for(const [kind,protocol] of [[1,6],[5,9],[7,2]]){

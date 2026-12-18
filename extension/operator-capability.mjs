@@ -22,7 +22,7 @@ function supported(o, fields, direct, requested) {
   let receive = o.variable ? minimum : full;
   if (direct) {
     if(requested!==undefined)receive=BigInt(requested);
-    if (o.lock < 16800 || fields[15] > 100000n || fields[16] > 100000n) return false;
+    if (o.lock < minimumLock(o) || fields[15] > 100000n || fields[16] > 100000n) return false;
     const fee = (fields[15] * 150n + 999n) / 1000n;
     if (receive - 2n * fee < 546n || receive - fee - 12n < 546n) return false;
     const send = fillAmount(full, payment, minimum, o.variable, receive);

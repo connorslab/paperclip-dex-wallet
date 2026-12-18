@@ -5,7 +5,7 @@ import {secp256k1} from "./crypto-lib.js";
 import {keyScript,spendDigest} from "./swap-sign.mjs";
 import {operatorSession,verifyFundingBackup} from "./recovery.mjs";
 import {inspectOperator,operatorClaim,utxoMinimum} from "./peer.mjs";
-import {isUtxoChain,verifySpend,verifyPayment,verifyDeposit,verifyRecovery} from "./preflight.mjs";
+import {isUtxoChain,confirmationAllowance,verifySpend,verifyPayment,verifyDeposit,verifyRecovery} from "./preflight.mjs";
 import {recover} from "./adaptor.mjs";
 import {jointPayment,recoverJoint,scriptFor} from "./joint-payment.mjs";
 import {armed,fundedUtxo,canApprove,checkMakerLock,checkArcGas,usingKeys,fundingCutoff,sendBy} from "./operator-peer.mjs";
@@ -275,7 +275,7 @@ function fee(rate,vbytes){
 }
 // Match BasicSwap's confirmation allowance for our six-block policy.
 export function fundingTimeLeft(lock,kind="funding"){
-  const confirm=6*3*600,margin=3600;
+  const confirm=confirmationAllowance(lock.coin??"BTC"),margin=3600;
   return [1,2].includes(lock.unit)&&lock.remaining*(lock.unit===2?1:lock.asset==="LTC"?150:600)>
     (kind==="funding"?confirm+margin:margin)+120;
 }

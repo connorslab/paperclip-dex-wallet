@@ -37,11 +37,17 @@ async () => {
         send:String(payment),receive:String(full),minimum:String(minimum)};
       const evmPair=evm(pay)||evm(get);
       const arc=[pay,get].includes("USDC");
-      const min=!evmPair?16800:arc&&[pay,get].some(c=>["LTC","XMR"].includes(c))?14400:21600;
+      const min=!evmPair||arc&&[pay,get].some(c=>["LTC","XMR"].includes(c))?14400:21600;
       const valid={...terms,unit:2,lock:min,kind:7,protocol:2};
       const short={...valid,lock:min-1};
       check(minimumLock(terms)===min&&!lockReason(valid)&&lockReason(short).includes("at least"));
       check(lockReason({...valid,lock:345601})&&lockReason({...valid,unit:1}));
+      if(!evmPair&&![pay,get].includes("XMR")){
+        const allowed=o=>canApprove({verifiedOffer:true,stage:"draft",offer:"test",
+          approved:{...o,offer:"test",network:"main",kind:5,protocol:utxoProtocol(get,pay),maker:"maker",depth:6},
+          messages:[{bound:true,id:"test",signer:"maker"}]});
+        check(allowed(valid)&&!allowed(short));
+      }
       if(evmPair&&![pay,get].includes("XMR")){
         check(evmOfferFill(valid)&&!evmOfferFill(short));
         const address="0x"+"12".repeat(20);

@@ -484,7 +484,10 @@ export function showSettlement(r,ui){
       note("Review the fee here before withdrawing the remaining balance. Do not pay it separately.");
       review("fee","Review 2% fee");
     }else{
-      note("Check the remaining "+asset+" balance after gas. Transfers go to your verified wallet on "+chain+".");
+      if(paying&&stage==="draft cancelled")
+        note(r.withdrawal?"Return to your verified wallet on "+chain+" confirmed. Check for any remaining balance.":
+          "No return confirmed yet. Check the settlement balance before sending another deposit.");
+      else note("Check the remaining "+asset+" balance after gas. Transfers go to your verified wallet on "+chain+".");
       detail("Verified external wallet",getAddress(d.external));
       review("withdraw",r.withdrawal?"Check remaining balance":"Review transfer to wallet");
     }

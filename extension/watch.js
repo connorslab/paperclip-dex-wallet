@@ -8371,10 +8371,7 @@ zoo`.split("\n"));
   async function negotiate(a, ad) {
     const current7 = threshold(a.kind);
     if (a.protocol < current7 || ad.bound && !ad.headerSigned) return current7 - 1;
-    if (a.protocol === 9 && [a.get, a.pay].includes("XBT")) {
-      const pins = await (globalThis.browser ?? globalThis.chrome)?.storage?.local?.get?.("legacyXbtMakers");
-      if (Array.isArray(pins?.legacyXbtMakers) && pins.legacyXbtMakers.includes(a.maker)) return current7 - 1;
-    }
+    if (ad.bound === false && a.protocol === 9 && [a.get, a.pay].includes("XBT")) return current7 - 1;
     return current7;
   }
   function bidVersion(a) {
@@ -9216,11 +9213,13 @@ zoo`.split("\n"));
   function minimumLock({ pay, get }) {
     const pair = [pay, get];
     if (pair.includes("ETH")) return 21600;
-    if (pair.includes("USDC")) return pair.includes("LTC") || pair.includes("XMR") ? 14400 : 21600;
-    return 16800;
+    if (pair.includes("USDC") && !pair.includes("LTC") && !pair.includes("XMR")) return 21600;
+    return minimumTimedLock;
   }
+  var minimumTimedLock;
   var init_lock_policy = __esm({
     "lock-policy.mjs"() {
+      minimumTimedLock = 4 * 3600;
     }
   });
 
@@ -10986,7 +10985,7 @@ zoo`.split("\n"));
     return keys;
   }
   function safeLock(a) {
-    return Number.isSafeInteger(a.lock) && Number.isSafeInteger(a.depth) && a.depth >= 2 && a.depth <= 6 && (a.unit === 1 && a.lock >= 4 * a.depth + 4 && a.lock <= 65535 || a.unit === 2 && a.lock >= (4 * a.depth + 4) * 600 && a.lock <= 65535 * 512);
+    return Number.isSafeInteger(a.lock) && Number.isSafeInteger(a.depth) && a.depth >= 2 && a.depth <= 6 && (a.unit === 1 && a.lock >= 4 * a.depth + 4 && a.lock <= 65535 || a.unit === 2 && a.lock >= minimumLock(a) && a.lock <= 65535 * 512);
   }
   async function reviewSettlement(offer, event2, requested) {
     const o = structuredClone(offer);
@@ -11323,6 +11322,7 @@ zoo`.split("\n"));
     "engine.mjs"() {
       init_crypto_lib();
       init_broadcast();
+      init_lock_policy();
       init_transaction();
       init_vault();
       init_swap_sign();
@@ -11634,7 +11634,7 @@ zoo`.split("\n"));
     let receive = o.variable ? minimum : full;
     if (direct2) {
       if (requested !== void 0) receive = BigInt(requested);
-      if (o.lock < 16800 || fields2[15] > 100000n || fields2[16] > 100000n) return false;
+      if (o.lock < minimumLock(o) || fields2[15] > 100000n || fields2[16] > 100000n) return false;
       const fee4 = (fields2[15] * 150n + 999n) / 1000n;
       if (receive - 2n * fee4 < 546n || receive - fee4 - 12n < 546n) return false;
       const send2 = fillAmount(full, payment, minimum, o.variable, receive);
@@ -31676,7 +31676,7 @@ zoo`.split("\n"));
   }
   function terms4(a) {
     check15(
-      a.kind === 5 && a.unit === 2 && Number.isSafeInteger(a.lock) && a.lock >= 16800 && a.lock <= 345600 && a.minimum === a.receive && a.variable === false,
+      a.kind === 5 && a.unit === 2 && Number.isSafeInteger(a.lock) && a.lock >= minimumLock(a) && a.lock <= 345600 && a.minimum === a.receive && a.variable === false,
       "Unsupported Monero contract terms"
     );
     moneroRounds(a);
@@ -32051,6 +32051,7 @@ zoo`.split("\n"));
       init_swap_sign();
       init_preflight();
       init_rehearsal();
+      init_lock_policy();
       init_adaptor();
       init_peer();
       init_monero_bid();
@@ -35848,7 +35849,7 @@ zoo`.split("\n"));
     return value2;
   }
   function fundingTimeLeft(lock3, kind = "funding") {
-    const confirm = 6 * 3 * 600, margin5 = 3600;
+    const confirm = confirmationAllowance(lock3.coin ?? "BTC"), margin5 = 3600;
     return [1, 2].includes(lock3.unit) && lock3.remaining * (lock3.unit === 2 ? 1 : lock3.asset === "LTC" ? 150 : 600) > (kind === "funding" ? confirm + margin5 : margin5) + 120;
   }
   function windowOpen(lock3, kind) {
@@ -39963,7 +39964,7 @@ zoo`.split("\n"));
       root: hex2(header2.slice(36, 68).reverse())
     };
     witnessOutput2(chain2, lock3, proof, n2);
-    return { asset: chain2, height: n2.height, depth: n2.depth, floor: n2.floor, remaining: remainingLock2(
+    return { asset: chain2, coin: s.approved.pay, height: n2.height, depth: n2.depth, floor: n2.floor, remaining: remainingLock2(
       refund.sequence,
       n2.depth,
       n2.parentMtp,

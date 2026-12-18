@@ -9868,6 +9868,9 @@ zoo`.split("\n"));
     return { tx: { version, locktime, coinbase, segwit, inputs, outputs: outputs2 }, end: at, stripped };
   }
 
+  // lock-policy.mjs
+  var minimumTimedLock = 4 * 3600;
+
   // browser-net/broadcast.mjs
   var coordinator = {
     BTC: "0014655c537dfab000a3864e926dfbc9c796ea684bde",
@@ -9944,7 +9947,7 @@ zoo`.split("\n"));
       check(!a && d === "01" && seq === 1 && vout === 0 && key(out) && /[1-9a-f]/.test(out.slice(4)));
       check(e.length === 236 && e.slice(152, 154) === "03");
       const delay = bytes(e.slice(154, 160)).reduceRight((n, x) => n * 256 + x, 0);
-      check(integer(delay, 4194304 + 33, 4194304 + 675) && e === refund(e.slice(8, 150), delay));
+      check(integer(delay, 4194304 + Math.ceil(minimumTimedLock / 512), 4194304 + 675) && e === refund(e.slice(8, 150), delay));
       sig(b);
       sig(c);
     } else if (items.length === 4) {

@@ -154,6 +154,9 @@ export function progress(row,now=Date.now()){
   const mode=automation(row,now);
   if(row.monero)return moneroProgress(row);
   const payingEvm=pay==="ETH"||pay==="USDC";
+  if(stage==="awaiting maker"&&inactiveBid(row,now)==="Bid expired")
+    return {names:["Closed"],title:"Bid expired",index:0,complete:true,warning:false,locks:[],checked:[true],
+      reason:"The bid expired without a verified maker reply."};
   const first=payingEvm?pay:asset,second=payingEvm?asset:pay;
   const direct=first!=="ETH"&&first!=="USDC";
   const expired=stage==="draft"&&row.expires*1000<=now;
@@ -195,7 +198,19 @@ export function progress(row,now=Date.now()){
   const released=payingEvm&&txid(row.releaseHash)&&txid(funding);
   const evidenced=!!funding&&proof?.txid===funding&&Number.isSafeInteger(proof.depth)&&proof.depth>=6&&Number.isSafeInteger(proof.at);
   const warning=closed||mode==="paused"||!complete&&(expired||recovery||uncertain||timeout);
-  if(stage==="draft cancelled")return {names,title,index,complete,warning,locks:[],checked:[true]};
+  if(stage==="draft cancelled"){
+    const locks=[];
+    if(txid(row.withdrawal))locks.push({name:first+" return",id:row.withdrawal,status:"Finalized"});
+    if(row.transfer==="withdraw"&&txid(row.transferHash)&&row.transferHash!==row.withdrawal)
+      locks.push({name:first+" return",id:row.transferHash,status:"Checking"});
+    // The journal retains the delivery route and accepted terms after cancellation.
+    const reason=payingEvm&&row.settlementAccount&&!row.historyOnly?
+      !row.route?"Draft closed before sending a bid.":row.route!=="nostr-peer"?null:
+      row.duration?"The maker replied, but the bid expired before the lock was submitted.":
+      "The bid expired without a verified maker reply.":null;
+    return {names,title:reason&&complete?(row.route?"Bid expired":"Draft closed"):title,
+      reason,index,complete,warning,locks,checked:[true]};
+  }
   if(stage==="owner refunded")return {names,title,index,complete,warning,
     locks:[{name:first+" lock",id:row.makerLock,status:"Finalized"},{name:"Refund",id:row.txid,status:"Finalized"}],
     checked:[true,true,true]};
@@ -274,7 +289,7 @@ export function confirmationCount(target,reply,now=Date.now()){
 }
 
 export function renderProgress(row,{el,button}){
-  const {names,title,index,complete,warning,locks,checked,meter:saved}=progress(row);
+  const {names,title,index,complete,warning,locks,checked,meter:saved,reason}=progress(row);
   const card=el("section","","swap-progress"+(warning?" attention":complete?" settled":""));
   card.setAttribute("aria-label","Swap progress");
   if(!row.historyOnly&&row.stage!=="counterparty swipe"&&!complete&&!row.autoPaused&&row.stage!=="draft"&&!closedBeforeSubmission(row))card.classList.add("in-flight");
@@ -288,6 +303,9 @@ export function renderProgress(row,{el,button}){
     track.append(step);
   });
   card.append(head,track);
+  if(reason)card.append(el("small",reason+" No "+row.pay+" lock was submitted.","proof-note"));
+  if(row.stage==="awaiting maker"&&row.receipt==="Relay acknowledged"&&Number.isSafeInteger(row.expires)&&row.expires*1000>Date.now())
+    card.append(el("small","Relay acknowledged. Waiting for a verified reply by "+new Date(row.expires*1000).toLocaleTimeString()+".","proof-note"));
   if(!row.historyOnly&&row.stage==="owner locked"&&row.noticeStatus==="uncertain"&&!row.preview){
     card.append(el("small","Your "+row.pay+" lock is confirmed. Relay receipt pending. "+(automation(row)==="active"?
       "Paperclip is checking for the maker’s "+row.asset+".":"Check the maker’s "+row.asset+" before continuing.")+" Don’t send another deposit.","proof-note"));
