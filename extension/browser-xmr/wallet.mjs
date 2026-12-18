@@ -66,6 +66,12 @@ export async function walletRequest(msg,progress,review){
   check((op==="balance"||op==="prepare")&&hash(account)&&hash(keys?.spend)&&address(keys.first)&&address(keys.last));
   const id=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(keys.primary));
   check(Array.from(new Uint8Array(id),b=>b.toString(16).padStart(2,"0")).join("")===account);
-  return withWallet(keys,{server,onProgress:progress,cache:cacheFor(account,keys.password)},
-    (wallet,m,uri)=>op==="balance"?summary(wallet,uri):transfer(wallet,m,msg,review));
+  const options={server,onProgress:progress,cache:cacheFor(account,keys.password)};
+  if(op==="prepare")return withWallet(keys,options,(wallet,m)=>transfer(wallet,m,msg,review));
+  options.balanceCheckpoint=msg.balanceCheckpoint;
+  return withWallet(keys,options,async(wallet,m,uri,checkpoint)=>{
+    const result=await summary(wallet,uri);
+    if(checkpoint&&result.pending==="0"&&result.locked==="0")result.checkpoint=checkpoint;
+    return result;
+  });
 }

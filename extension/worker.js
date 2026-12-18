@@ -257,7 +257,7 @@ function handleDex(msg,sender,reply){
       result.used=r.used.filter(i=>Number.isInteger(i)&&i>=0&&i<through);
       result.scanned=through;
     }
-    return record(job,{result});
+    return record(job,{result,...(!job.external&&r.checkpoint?{checkpoint:r.checkpoint}:{})});
   }
   async function start(automatic,scanId){
     const view=await current();
@@ -277,6 +277,7 @@ function handleDex(msg,sender,reply){
     if(!await chrome.permissions.contains({permissions:["unlimitedStorage"]}))return false;
     const job={id:view.scanId,at:Date.now(),external,count:external?0:view.account.monero.addresses.length};
     if(xmrSync?.id===job.id&&xmrSync.external===external){
+      if(automatic&&!external&&xmrSync.result)job.balanceCheckpoint=xmrSync.checkpoint;
       // Keep only the last completed amount for display while a new scan runs.
       job.previous=xmrSync.result?{amount:xmrSync.result.amount,checked:xmrSync.checked??xmrSync.at}:xmrSync.previous;
     }
@@ -304,7 +305,7 @@ function handleDex(msg,sender,reply){
       port.onDisconnect.addListener(()=>{void chrome.runtime.lastError;accept(null)});
       job.timer=setTimeout(()=>accept(null),605000);
       port.postMessage({type:"monero",op:"balance",account,...(external?
-        {port:xmrConfig?.port??18083}:{server:mode,scan:view.ticket.scan,progress:true})});
+        {port:xmrConfig?.port??18083}:{server:mode,scan:view.ticket.scan,progress:true,balanceCheckpoint:job.balanceCheckpoint})});
     }catch{await record(job,{error:"failed"})}
     return true;
   }

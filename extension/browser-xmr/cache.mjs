@@ -18,6 +18,9 @@ async function store(account,value){
   }finally{db.close()}
 }
 export function cacheFor(account,password){
+  // Each successful write has a fresh IV. Use it locally to invalidate
+  // the display shortcut if a send or swap has changed this wallet.
+  let revision;
   const additionalData=enc.encode("Paperclip/XMR/scan/v1/"+account);
   async function key(){
     const base=await crypto.subtle.importKey("raw",enc.encode(password),"HKDF",false,["deriveKey"]);
@@ -25,7 +28,9 @@ export function cacheFor(account,password){
       base,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
   }
   return {
+    get revision(){return revision},
     async restore(w,m){
+      revision=undefined;
       let keysData,cacheData,restored;
       try{
         const record=await store(account);
@@ -40,6 +45,7 @@ export function cacheFor(account,password){
            await restored.getPrimaryAddress()!==await w.getPrimaryAddress()||
            await restored.isViewOnly()!==await w.isViewOnly())throw Error("Invalid scan checkpoint");
         await w.close(false);
+        revision=Array.from(record.iv).join(".");
         return restored;
       }catch{
         try{await restored?.close(false)}catch{/* Discard an unusable checkpoint. */}
@@ -48,6 +54,7 @@ export function cacheFor(account,password){
       finally{keysData?.fill(0);cacheData?.fill(0)}
     },
     async save(w){
+      revision=undefined;
       let data;
       try{
         const [keys,cache]=await w.getData();
@@ -55,6 +62,7 @@ export function cacheFor(account,password){
         const iv=crypto.getRandomValues(new Uint8Array(12));
         const sealed=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData},await key(),data);
         await store(account,{iv,data:sealed});
+        revision=Array.from(iv).join(".");
       }catch{/* Storage quota does not invalidate a completed scan. */}
       finally{data?.fill(0)}
     }

@@ -276,7 +276,7 @@ async () => {
     stage = "managed Monero derivation";
     const {withMonero} = await import("./monero-keys.mjs");
     const {managed} = await import("./browser-xmr/client.mjs");
-    const {create} = await import("./browser-xmr/engine.mjs");
+    const {create,sameCheckpoint} = await import("./browser-xmr/engine.mjs");
     const {cacheFor} = await import("./browser-xmr/cache.mjs");
     const {default:monero} = await import("./browser-xmr/monero.mjs");
     await withMonero(reopened, async k => {
@@ -308,10 +308,23 @@ async () => {
       stage = "encrypted Monero cache";
       const cache = cacheFor(k.account,keys.password);
       await cache.save(w);
+      const revision=cache.revision;
+      check(!!revision);
       await w.close(false);
       const fresh = await create(keys);
       const restored = await cache.restore(fresh,monero);
       check(restored !== fresh && await restored.getAddress(0,100) === k.subaddress(100));
+      stage = "Monero automatic sync checkpoint";
+      const head={height:3900000,hash:"ab".repeat(32)};
+      const stamp={...head,server:"primary",revision,through:100,at:1000};
+      const matches=(prior,now=121000)=>sameCheckpoint(prior,head,"primary",cache.revision,head.height,100,now);
+      check(matches(stamp)&&!matches(undefined)&&!matches(stamp,301000)&&!matches(stamp,999));
+      for(const update of [{hash:"cd".repeat(32)},{height:3899999},{through:101},{server:"fallback"}])
+        check(!matches({...stamp,...update}));
+      check(!sameCheckpoint(stamp,head,"primary",revision,3899999,100,121000));
+      check(!sameCheckpoint(stamp,{...head,hash:null},"primary",revision,head.height,100,121000));
+      await cache.save(restored);
+      check(cache.revision!==revision&&!matches(stamp));
       await restored.close(false);
       stage = "Monero view-only wallet";
       const view = await create({...keys,spend:undefined});

@@ -36,7 +36,7 @@ async function post(uri,path,body,binary){
   for(const chunk of chunks){data.set(chunk,offset);offset+=chunk.length}
   return binary?data:new TextDecoder("utf-8",{fatal:true}).decode(data);
 }
-export async function tip(uri){
+export async function chainHead(uri){
   async function rpc(method,params={}){
     const r=JSON.parse(await post(uri,"/json_rpc",JSON.stringify({id:1,jsonrpc:"2.0",method,params}),false));
     check(!r.error&&r.result?.status==="OK"&&r.result.untrusted===false);
@@ -49,8 +49,13 @@ export async function tip(uri){
   const head=(await rpc("get_last_block_header")).block_header;
   check(head.orphan_status===false&&Number.isSafeInteger(head.timestamp)&&
     Math.abs(head.timestamp-Date.now()/1000)<7200&&Math.abs(info.height-head.height-1)<=2);
-  return info.height;
+  // A block may arrive between RPCs. A moving or inconsistent tip may
+  // still be synced normally, but cannot authorize a cached balance.
+  const stable=head.height+1===info.height&&head.hash===info.top_block_hash&&
+    typeof head.hash==="string"&&/^[0-9a-f]{64}$/.test(head.hash)&&!/^0+$/.test(head.hash);
+  return {height:info.height,hash:stable?head.hash:null};
 }
+export async function tip(uri){return (await chainHead(uri)).height}
 export function transport(uri){
   check(DAEMONS.includes(uri));
   let allowRelay=false;

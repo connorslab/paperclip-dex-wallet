@@ -1,6 +1,6 @@
 // Worker-only. No filesystem wallet, nested workers, automatic relays or arbitrary RPC.
 import monero from "./monero.mjs";
-import {check, servers, tip, transport, RESTORE} from "./network.mjs";
+import {check, servers, chainHead, transport, RESTORE} from "./network.mjs";
 export {DAEMONS} from "./network.mjs";
 
 const key=v=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v);
@@ -40,7 +40,13 @@ export async function create(keys,restoreHeight=RESTORE){
   }catch(e){await w.close(false);throw e}
 }
 
-export async function withWallet(keys,{server="default",restoreHeight=RESTORE,onProgress=()=>{},cache},fn){
+export function sameCheckpoint(previous,head,uri,revision,height,through,now=Date.now()){
+  return !!previous&&!!revision&&previous.revision===revision&&previous.server===uri&&
+    !!head.hash&&previous.hash===head.hash&&previous.height===head.height&&height===head.height&&
+    previous.through===through&&Number.isSafeInteger(previous.at)&&now>=previous.at&&now-previous.at<300000;
+}
+
+export async function withWallet(keys,{server="default",restoreHeight=RESTORE,onProgress=()=>{},cache,balanceCheckpoint},fn){
   // One operation per dedicated worker. No retry once the caller can prepare or relay.
   for(const uri of servers(server)){
     let w,started=false;
@@ -49,13 +55,16 @@ export async function withWallet(keys,{server="default",restoreHeight=RESTORE,on
     monero.HttpClient.request=http.request;
     try{
       onProgress({progress:"node"});
-      const target=await tip(uri);
+      const head=await chainHead(uri),target=head.height;
       check(restoreHeight<target);
       onProgress({progress:"open",target});
       const listener=new monero.MoneroWalletListener();
-      let last=0;
+      let last=0,reported=restoreHeight;
       listener.onSyncProgress=async height=>{
-        if(Date.now()-last>400&&Number.isSafeInteger(height)){
+        // Initial hash-chain verification may report height 1 even though
+        // the wallet is scanning payments only from the restore height.
+        if(Date.now()-last>400&&Number.isSafeInteger(height)&&height>reported){
+          reported=height;
           last=Date.now();onProgress({progress:"scan",start:height,target});
         }
       };
@@ -66,8 +75,16 @@ export async function withWallet(keys,{server="default",restoreHeight=RESTORE,on
         check(await w.getPrimaryAddress()===keys.primary);
         if(through)through=await prepareWindow(w,keys,through);
         await w.setDaemonConnection(uri,false);
-        const start=Math.max(await w.getHeight(),restoreHeight);
+        const localHeight=await w.getHeight();
+        if(sameCheckpoint(balanceCheckpoint,head,uri,cache?.revision,localHeight,through)){
+          onProgress({progress:"verify",target});
+          // Only automatic balance requests supply this checkpoint. Still
+          // read the live transaction pool and keep the original scan time.
+          return await fn(w,monero,uri,balanceCheckpoint);
+        }
+        const start=Math.max(localHeight,restoreHeight);
         check(Number.isSafeInteger(start));
+        reported=start;
         onProgress({progress:"scan",start,target});
         await w.sync(listener,start);
         const height=await w.getHeight();
@@ -93,7 +110,9 @@ export async function withWallet(keys,{server="default",restoreHeight=RESTORE,on
         return id;
       };
       started=true;
-      return await fn(w,monero,uri);
+      const checkpoint=cache?.revision&&head.hash&&await w.getHeight()===target?
+        {...head,server:uri,revision:cache.revision,through,at:Date.now()}:undefined;
+      return await fn(w,monero,uri,checkpoint);
     }catch{
       if(started)throw Error("Wallet operation failed");
     }finally{
