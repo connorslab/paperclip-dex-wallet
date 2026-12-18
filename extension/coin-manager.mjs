@@ -109,6 +109,8 @@ export async function manageCoin({coin,account,row,body,note,button,el,live,go,l
       const next=button("Next",()=>{page++;render()});
       pager.append(previous,count,next);
       field.oninput=()=>{page=0;render()};
+      empty.setAttribute("role","status");
+      const clear=button("Clear search",()=>{field.value="";field.oninput();field.focus()},"quiet");
       function render(){
         const term=field.value.trim().toLowerCase();
         const matches=[...items.children].filter(item=>item.textContent.toLowerCase().includes(term));
@@ -118,7 +120,8 @@ export async function manageCoin({coin,account,row,body,note,button,el,live,go,l
         for(const item of items.children)item.hidden=!visible.has(item);
         items.scrollTop=0;
         pager.hidden=total<=size;previous.disabled=!page;next.disabled=end>=total;
-        count.textContent=(start+1)+"–"+end+" of "+total;
+        count.textContent=total?(start+1)+"–"+end+" of "+total:"";
+        clear.hidden=!!total||!term||!rows.length;
         empty.textContent=total?"":rows.length?"No matches.":outputs?"No unspent outputs found.":"No change addresses yet.";
       }
       for(const r of rows){
@@ -196,7 +199,7 @@ export async function manageCoin({coin,account,row,body,note,button,el,live,go,l
         content.append(generate);
         if(!remaining)content.append(el("p","All tracked addresses have been issued or used.","notice"));
       }
-      content.append(field,items,pager,empty);render();
+      content.append(field,items,pager,empty,clear);render();
       if(pair&&!outputs)content.append(button("Check address history",()=>show(kind,true),"quiet"));
       note.textContent=outputs?((data.readonly?"Local RPC is read only. ":coin==="LTC"?"Sends can combine non-mining outputs with 6 confirmations. ":"Sends can combine outputs with 6 confirmations, including mature rewards. ")+
         (data.pending===null?"Mempool unavailable. ":"")+"Freezes and labels apply only in this browser."):

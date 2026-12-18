@@ -270,7 +270,7 @@ export function confirmationTarget(row){
   }else if(stage==="owner locked"&&row.preview){
     coin=asset;id=row.preview.txid;index=row.preview.index;
   }else if(stage==="funding submitted"){
-    coin=pay;id=row.funding;
+    coin=pay;id=row.funding;index=row.fundingVout??0;
   }else if(stage==="lock evidence"&&!missedFunding(row)){
     coin=asset;id=row.makerLock;index=row.makerVout;
   }else if(["claim submitted","refund submitted","swipe submitted","recovery submitted"].includes(stage)){
@@ -290,11 +290,12 @@ export function confirmationCount(target,reply,now=Date.now()){
 
 export function renderProgress(row,{el,button}){
   const {names,title,index,complete,warning,locks,checked,meter:saved,reason}=progress(row);
-  const card=el("section","","swap-progress"+(warning?" attention":complete?" settled":""));
+  const closed=complete&&names.length===1;
+  const card=el("section","","swap-progress"+(warning?" attention":closed?" closed":complete?" settled":""));
   card.setAttribute("aria-label","Swap progress");
   if(!row.historyOnly&&row.stage!=="counterparty swipe"&&!complete&&!row.autoPaused&&row.stage!=="draft"&&!closedBeforeSubmission(row))card.classList.add("in-flight");
   const head=el("div"),track=el("ol");
-  head.append(el("strong",title),el("small",complete?"Complete":"Step "+(index+1)+" of "+names.length));
+  head.append(el("strong",title),el("small",closed?"Closed":complete?"Complete":"Step "+(index+1)+" of "+names.length));
   names.forEach((name,i)=>{
     const step=el("li","",i===index&&!complete?"current":checked[i]?"done":i<index?"unchecked":"");
     if(i<index&&!checked[i])step.title="No local confirmation saved";
@@ -302,7 +303,8 @@ export function renderProgress(row,{el,button}){
     if(i===index)step.setAttribute("aria-current","step");
     track.append(step);
   });
-  card.append(head,track);
+  card.append(head);
+  if(!closed)card.append(track);
   if(reason)card.append(el("small",reason+" No "+row.pay+" lock was submitted.","proof-note"));
   if(row.stage==="awaiting maker"&&row.receipt==="Relay acknowledged"&&Number.isSafeInteger(row.expires)&&row.expires*1000>Date.now())
     card.append(el("small","Relay acknowledged. Waiting for a verified reply by "+new Date(row.expires*1000).toLocaleTimeString()+".","proof-note"));
@@ -350,7 +352,7 @@ export function renderProgress(row,{el,button}){
     }
     transactions.append(item);
   }
-  card.append(transactions);
+  if(locks.length||!closed)card.append(transactions);
   return card;
 }
 

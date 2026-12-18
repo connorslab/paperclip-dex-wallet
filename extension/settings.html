@@ -29,10 +29,14 @@
   <button id="xmr-test">Test Monero</button>
   <p id="xmr-result" role="status"></p>
 </section>
-<label><input type="checkbox" id="auto"> Auto-refresh BTC, XBT and LTC</label>
-<p>While open, balances and prices refresh every minute. Pending deposits and immature rewards are checked every 30 seconds. Refresh checks balances now. Public BTC and XBT scans use Paperclip’s Electrum bridge. It can see your IP and script hashes. Swap checks also use independent public sources.</p>
-<label><input type="checkbox" id="auto-xmr"> Auto-sync Monero</label>
-<p>Scan on unlock and every two minutes while unlocked, even with the popup closed. The selected node can see your IP. Leave off for one scan at a time.</p>
-<button id="save">Save connections</button> <button id="reset">Use defaults</button>
-<p role="status" id="status"></p>
-<p>Testing contacts the selected server. No payment is sent.</p></body></html>
+<section class="refresh-options">
+  <label>Auto-refresh BTC, XBT and LTC <input type="checkbox" id="auto" aria-describedby="auto-note"></label>
+  <p id="auto-note">Every minute while open. Pending deposits and immature rewards refresh every 30 seconds.</p>
+  <label>Auto-sync Monero <input type="checkbox" id="auto-xmr" aria-describedby="xmr-note"></label>
+  <p id="xmr-note">On unlock and every two minutes while unlocked, even with the popup closed. Turn off for manual scans.</p>
+</section>
+<p class="privacy-note">Paperclip’s public BTC and XBT bridge sees your IP and script hashes. Swap checks also use independent public sources. Testing contacts the selected server without sending a payment.</p>
+<div class="connection-actions">
+  <p role="status" id="status"></p>
+  <button id="save">Save connections</button><button id="reset">Use defaults</button>
+</div></body></html>

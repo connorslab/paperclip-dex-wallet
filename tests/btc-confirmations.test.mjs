@@ -5,6 +5,7 @@ import {witness} from "../extension/browser-core/witness.mjs";
 import {decode,genesis} from "../extension/browser-net/headers.mjs";
 import {parseTransaction} from "../extension/browser-net/transaction.mjs";
 import {checkUtxoDeposit} from "../extension/trusted-input.mjs";
+import {confirmationTarget,confirmationCount} from "../extension/operator-progress.mjs";
 import btc from "../extension/browser-net/seed-BTC.mjs";
 import xbt from "../extension/browser-net/seed-XBT.mjs";
 
@@ -13,6 +14,17 @@ import xbt from "../extension/browser-net/seed-XBT.mjs";
 const {split,id,raw,proof}=JSON.parse(await readFile(new URL("btc-confirmations.json",import.meta.url)));
 const point={txid:id,index:0}, output={type:"btc-output",...point};
 const display={type:"swap-confirmations",coin:"BTC",...point};
+test("the progress meter checks the exact saved funding output on every refresh",()=>{
+  const row={pay:"BTC",stage:"funding submitted",funding:id};
+  assert.equal(confirmationTarget(row).index,0);
+  const target=confirmationTarget({...row,fundingVout:2});
+  assert.equal(target.index,2);
+  const reply={...target,count:6,observed:100000};
+  assert.equal(confirmationCount(target,reply,100001),6);
+  assert.equal(confirmationCount(target,{...reply,index:0},100001),undefined);
+  assert.equal(confirmationCount(target,reply,160000),undefined);
+  assert.equal(confirmationTarget({...row,fundingVout:-1}),undefined);
+});
 const {script,amount}=(await parseTransaction(raw,id)).outputs[0];
 const at=proof.block_height;
 const header=h=>btc[h-979766];

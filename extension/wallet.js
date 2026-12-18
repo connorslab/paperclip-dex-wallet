@@ -20,7 +20,7 @@ import {selection,moneroBalance,scanTicket} from "./monero.mjs";
 
 const main = document.querySelector("main"),
   status = document.querySelector("#status");
-const operator = ["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37","0.8.38","0.8.39","0.8.40","0.8.41","0.8.42","0.8.43","0.8.44","0.8.45","0.8.46","0.8.47"].includes(chrome.runtime.getManifest().version);
+const operator = ["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37","0.8.38","0.8.39","0.8.40","0.8.41","0.8.42","0.8.43","0.8.44","0.8.45","0.8.46","0.8.47","0.8.48"].includes(chrome.runtime.getManifest().version);
 const entropyNote =
   "Your browser’s cryptographic random generator creates 256 bits on this device. The 24 words encode those bits and an 8-bit checksum. BIP39 and BIP32 derive the wallet keys. Your password only encrypts the local copy.";
 let entropy,
@@ -222,6 +222,7 @@ async function home(resume = false) {
         async () => {
           if (unlock.disabled) return;
           unlock.disabled = true;
+          unlock.textContent = "Unlocking…";
           try {
             const result = open(record, pass.value);
             pass.value = "";
@@ -269,7 +270,7 @@ async function home(resume = false) {
         "primary",
       );
       actions(unlock);
-      main.append(el("p","Locks after 20 idle minutes unless an approved swap is active. Lock now or exit the browser to stop automatic signing. Monero scans run inside the extension.","info"));
+      main.append(el("p","Locks after 20 idle minutes unless an approved swap is active. Lock now or exit the browser to stop automatic signing.","info"));
       pass.onkeydown = (e) => {
         if (e.key === "Enter") unlock.click();
       };
@@ -282,12 +283,12 @@ async function home(resume = false) {
           "Manage Bitcoin Blake2b, Bitcoin, Litecoin and Monero. Connect an external wallet on the DEX for ETH and USDC on Arc.",
         ),
         el("p", "Have pen and paper ready. You’ll write down 24 recovery words and retype them before choosing a password.", "backup-note"),
-        el("p", entropyNote, "info"),
       );
       actions(
         button("Create wallet", create, "primary"),
         button("Restore wallet", () => phraseForm(false)),
       );
+      main.append(el("p",entropyNote,"info"));
     }
   } catch {
     show(
@@ -453,14 +454,19 @@ function dashboard(account, current,scanId) {
   };
   const details = el("details");
   let lastXmr,latest={balances:{},rates:{}};
-  const info = el("p", "", "notice");
+  const info = el("p", "", "notice dashboard-notice");
   info.setAttribute("role", "status");
+  details.className="sources";
   details.append(
     el("summary", "External wallets and sources"),
-    el("p", "Checks the first 20 receive and 20 change addresses per coin. The USD balance excludes pending funds, immature mining rewards and locked XMR. Sends can combine outputs with six confirmations. BTC and XBT mining rewards must also be mature. Public servers can link these scripts to your IP."),
-    el("p", "Connect MetaMask or another EVM wallet on the DEX for ETH and USDC (Arc). Those funds stay outside this wallet and its total."),
-    el("p", "Sync XMR checks your primary address and keeps scanning 100 subaddresses past the last one used. Only unlocked XMR counts toward the total. If you choose a separate wallet in Connections, keep its own backup."),
-    el("p", "XBT uses the latest amount-matched swap in the last 24 hours, then XBT.live. Other USD estimates use CoinGecko, with XBT.live as a backup for BTC. Quotes expire after 15 minutes. Unpriced assets are excluded."),
+    el("h3","BTC, XBT and LTC"),
+    el("p","Scans start with 20 receive and 20 change addresses per coin. Public servers can link requests to your IP. Sends can combine outputs after six confirmations. Mining rewards must also mature."),
+    el("h3","Monero"),
+    el("p","Sync XMR checks your primary address and scans 100 subaddresses past the last one used. Choose the node in Connections. Only unlocked XMR counts toward the total."),
+    el("h3","Ethereum and Arc"),
+    el("p","Connect MetaMask or another EVM wallet on the DEX. Your ETH and Arc USDC balances are separate from this total."),
+    el("h3","USD estimates"),
+    el("p","Pending funds, immature rewards and unpriced assets are excluded. XBT uses the latest amount-matched swap within 24 hours, then XBT.live. Other prices use CoinGecko, with XBT.live as a backup for BTC. Quotes expire after 15 minutes."),
   );
   show("unlocked", "Wallet unlocked", panel, info);
   const menu=el("section","","tool-page");
@@ -994,6 +1000,8 @@ function phraseForm(creating) {
   const fields = Array.from({ length: 24 }, (_, i) => {
     const field = input("Word " + (i + 1), "word-" + (i + 1), grid);
     field.maxLength = 10;
+    field.setAttribute("aria-describedby","status");
+    field.oninput=()=>{field.removeAttribute("aria-invalid");status.textContent=""};
     field.autocomplete = "new-password";
     field.onpaste = (e) => e.preventDefault();
     field.onbeforeinput = (e) => {
@@ -1029,6 +1037,7 @@ function phraseForm(creating) {
       if (invalid !== -1) {
         status.textContent = "Check word " + (invalid + 1) + " against your paper backup.";
         fields[invalid].value = "";
+        fields[invalid].setAttribute("aria-invalid","true");
         fields[invalid].focus();
         return;
       }

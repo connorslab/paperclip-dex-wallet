@@ -6,6 +6,8 @@ function normalize(value){
 }
 async function init(){
   const {wsURL}=await import("./browser-net/transport.mjs");
+  let revision=0;
+  const changed=()=>{revision++;$('status').classList.remove('saved');$('status').textContent='Unsaved changes'};
   function valid(value){
     try{wsURL(value);return true}catch{return false}
   }
@@ -21,7 +23,7 @@ async function init(){
     result.textContent='';
   };
   show();
-  mode.onchange=()=>{show();$('status').textContent='Unsaved changes'};
+  mode.onchange=()=>{show();changed()};
   test.onclick=async()=>{
     const server=mode.value;
     test.disabled=true;
@@ -36,12 +38,17 @@ async function init(){
   const {servers={},autoRefresh=true,autoXmr=false}=await chrome.storage.local.get(['servers','autoRefresh','autoXmr']);
   $('auto').checked=autoRefresh===true;
   $('auto-xmr').checked=autoXmr===true;
-  $('auto-xmr').onchange=$('auto').onchange=()=>{$('status').textContent='Unsaved changes'};
+  $('auto-xmr').onchange=$('auto').onchange=changed;
   for(const [coin,def] of Object.entries(defaults)){
     const make=tag=>document.createElement(tag);
     const card=make('section'),line=make('div'),label=make('label'),input=make('input'),button=make('button'),result=make('small');
     label.textContent=({XBT:'Bitcoin Blake2b',BTC:'Bitcoin',LTC:'Litecoin'})[coin]+' ('+coin+')';
     label.htmlFor=input.id=coin;button.textContent='Test';
+    button.setAttribute('aria-label','Test '+coin+' connection');
+    result.id=coin+'-result';
+    input.setAttribute('aria-describedby',result.id);
+    input.autocomplete='off';
+    input.autocapitalize='none';
     const mode=make('select');
     mode.id=coin+'-mode';
     mode.setAttribute('aria-label',coin+' connection');
@@ -69,14 +76,14 @@ async function init(){
       result.textContent=input.hidden?'Choose a server to replace this unsupported connection.':'';
     };
     apply();
-    mode.onchange=()=>{apply();$('status').textContent='Unsaved changes'};
-    input.oninput=()=>{clearTimeout(timer);result.classList.remove('connected');result.textContent='';$('status').textContent='Unsaved changes'};
+    mode.onchange=()=>{apply();input.removeAttribute('aria-invalid');changed()};
+    input.oninput=()=>{clearTimeout(timer);result.classList.remove('connected');result.textContent='';input.removeAttribute('aria-invalid');changed()};
     const selected=()=>mode.value==='default'?def:normalize(input.value);
     button.onclick=async()=>{
       clearTimeout(timer);
       result.classList.remove("connected");
       const endpoint=selected();
-      if(!valid(endpoint)||mode.value==='custom'&&endpoint===def){result.textContent='Enter a private wss:// URL or host:port:s.';return}
+      if(!valid(endpoint)||mode.value==='custom'&&endpoint===def){input.setAttribute('aria-invalid','true');result.textContent='Enter a private wss:// URL or host:port:s.';input.focus();return}
       button.disabled=true;result.textContent='Checking…';
       try{
         if(!await chrome.permissions.request({permissions:['unlimitedStorage']}))throw Error();
@@ -102,26 +109,43 @@ async function init(){
           result.textContent=r.height?(r.protocol?"Electrum "+r.protocol:"Connected")+" · Block "+r.height:
             reason[r.stage]??"Could not verify this connection.";
         }
-      }catch{result.textContent='Could not verify this server. Check the address and try again.'}
+      }catch{if(selected()===endpoint)result.textContent='Could not verify this server. Check the address and try again.'}
       finally{button.disabled=false}
     };
     line.append(input,button);card.append(label,mode,line,result);$('servers').append(card);
   }
   $('save').onclick=async()=>{
-    if(mode.value==='linked'){$('status').textContent='Choose a Monero server before saving.';return}
+    $('status').classList.remove('saved');
+    if(mode.value==='linked'){$('status').textContent='Choose a Monero server before saving.';mode.focus();return}
     const servers={};
     for(const c of Object.keys(defaults)){
+      if($(c+'-mode').value==='rpc'){$('status').textContent='Choose a supported '+c+' server before saving.';$(c+'-mode').focus();return}
       const s=$(c+'-mode').value==='default'?defaults[c]:normalize($(c).value);
-      if(!valid(s)||$(c+'-mode').value==='custom'&&s===defaults[c]){$('status').textContent='Invalid '+c+' endpoint. Enter a private wss:// URL or host:port:s.';$(c).focus();return}
+      if(!valid(s)||$(c+'-mode').value==='custom'&&s===defaults[c]){
+        $('status').textContent='Check the '+c+' connection before saving.';
+        $(c+'-result').textContent='Enter a private wss:// URL or host:port:s.';
+        $(c).setAttribute('aria-invalid','true');
+        $(c).focus();
+        return;
+      }
       servers[c]=s;
     }
     const autoRefresh=$('auto').checked,autoXmr=$('auto-xmr').checked;
-    if((autoRefresh||autoXmr) && !await chrome.permissions.request({permissions:['unlimitedStorage']})){
-      $('status').textContent='Allow wallet storage or turn off automatic refresh.';
-      return;
-    }
-    await chrome.storage.local.set({servers,autoRefresh,autoXmr,xmrConfig:{mode:mode.value}});
-    $('status').textContent='Saved locally. Test each endpoint to verify connectivity.';
+    const xmrConfig={mode:mode.value},saving=revision;
+    $('save').disabled=true;
+    $('status').textContent='Saving…';
+    try{
+      if((autoRefresh||autoXmr) && !await chrome.permissions.request({permissions:['unlimitedStorage']})){
+        $('status').textContent='Allow wallet storage or turn off automatic refresh.';
+        return;
+      }
+      await chrome.storage.local.set({servers,autoRefresh,autoXmr,xmrConfig});
+      if(revision===saving){
+        $('status').classList.add('saved');
+        $('status').textContent='Connections saved on this device.';
+      }
+    }catch{$('status').textContent='Couldn’t save connections. Check browser storage and retry.'}
+    finally{$('save').disabled=false}
   };
   $('reset').onclick=()=>{mode.value='default';show();$('auto').checked=true;$('auto-xmr').checked=false;for(const c of Object.keys(defaults)){const m=$(c+'-mode');m.value='default';m.onchange()}};
 }

@@ -158,7 +158,7 @@ export function panel(slot,account,record,visible,{el,button},directView){
     }
     if(!rows.length&&!partial){
       const empty=el("div","","swap-start");
-      empty.append(el("strong","No swaps saved."),el("p","Choose an offer on the DEX and open it here to review the amount and fees."));
+      empty.append(el("strong","No swaps yet"),el("p","Choose an offer on the DEX. Open it in this wallet to review the amount and fees."));
       body.append(empty);
       return;
     }
@@ -184,7 +184,8 @@ export function panel(slot,account,record,visible,{el,button},directView){
         const debit=compact(row.send,row.pay)+" "+row.pay;
         const title=ended||(mode==="active"?"Auto · ":mode==="paused"?"Paused · ":"")+state.title;
         select.setAttribute("aria-label",[pair(row),row.stage,debit,title,short(row.offer)].join(" · "));
-        select.dataset.tone=ended?"draft":state.warning?"warning":state.complete?"done":category==="Drafts"?"draft":"active";
+        const closed=state.complete&&state.names.length===1;
+        select.dataset.tone=ended?"draft":state.warning?"warning":closed?"draft":state.complete?"done":category==="Drafts"?"draft":"active";
         const meter=el("span","","swap-meter");
         meter.setAttribute("aria-hidden","true");
         state.names.forEach((_,i)=>meter.append(el("i","",i<=state.index?"lit":"")));
@@ -192,7 +193,12 @@ export function panel(slot,account,record,visible,{el,button},directView){
           el("small",title),meter,el("span","","record-arrow"));
         list.append(select);
       }
-      if(!list.childElementCount)list.append(el("p",partial?"No verified swaps in this view. Retrying…":"No swaps in this view.","swap-empty"));
+      if(!list.childElementCount){
+        const empty=el("div","","swap-empty");
+        empty.append(el("p",partial?"No verified swaps in this view. Retrying…":name==="Drafts"?"No saved drafts.":name==="Active"?"No active swaps.":"No finished swaps."));
+        if(name!=="All"&&rows.length)empty.append(button("Show all swaps",()=>{show("All");tabs.firstChild.focus()},"quiet"));
+        list.append(empty);
+      }
     };
     for(const name of ["All","Active","Drafts","Finished"])tabs.append(button(name,()=>show(name)));
     body.append(tabs,list);show(filter);
