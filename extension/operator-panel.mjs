@@ -230,12 +230,12 @@ export function panel(slot,account,record,visible,{el,button},directView){
   function watchDraft(read,delay=10000){
     draftWatch?.abort();
     const {signal}=draftWatch=new AbortController();
-    let running=false,next;
+    let running=false,next,retryAt=0;
     const live=()=>!signal.aborted&&showing()&&!busy;
     const wake=()=>{if(!running&&live())schedule(150)};
     function schedule(ms){
       clearTimeout(next);
-      next=setTimeout(tick,ms);
+      next=setTimeout(tick,Math.max(ms,retryAt-Date.now()));
     }
     async function tick(){
       let raw;
@@ -250,7 +250,7 @@ export function panel(slot,account,record,visible,{el,button},directView){
         }
         if(!current())return;
         raw=await sessionRaw(record);
-        if(current())await read(raw,current);
+        if(current())await read(raw,current,ms=>{retryAt=Date.now()+ms});
       }catch{
         if(current())status.textContent="Could not verify funding. Retrying automatically.";
       }finally{
@@ -569,17 +569,31 @@ export function panel(slot,account,record,visible,{el,button},directView){
       if(row.settlementAccount&&payingEvm&&["BTC","LTC"].includes(row.asset))
         parent.append(el("p","Your selected server sees the "+row.asset+" lock script hash. Escrow refunds are available only in the late refund window.","settle-note"));
       parent.append(el("p","Review the fee limits and automatic signing terms before approving this swap.","settle-note"));
-      const buttonQuote=act("Review total",loadQuote);
+      let attempts=0;
+      const buttonQuote=act("Review total",async(raw,live)=>{
+        if(!checkFunding)draftWatch?.abort();
+        await loadQuote(raw,live);
+      });
       // The popup's Review bid action already requested this read. No synthetic
       // clicks, and never start a Litecoin lookup before its privacy notice.
       if((checkFunding||generation===1&&directView?.review)&&stage==="draft"&&![row.pay,row.asset].includes("LTC")){
-        watchDraft(async(raw,live)=>{
+        watchDraft(async(raw,live,defer)=>{
           if(Date.now()>=row.expires*1000)return detail(row,returnToList);
           buttonQuote.disabled=true;
           buttonQuote.textContent="Checking fees…";
           try{
             if(checkFunding&&await checkFunding(raw,live))return;
-            if(live())await loadQuote(raw,live);
+            if(live()){
+              const retry=await loadQuote(raw,live);
+              // A one-time preview is not a deposit monitor. Keep failures
+              // visible and let the user retry without a competing timer.
+              if(live()&&!checkFunding){
+                if(retry&&++attempts<2&&Date.now()+retry<row.expires*1000){
+                  defer(retry);
+                  status.textContent+=" Retrying once in "+retry/1000+" seconds.";
+                }else draftWatch.abort();
+              }
+            }
           }finally{
             buttonQuote.textContent="Review total";
             buttonQuote.disabled=false;
@@ -591,7 +605,15 @@ export function panel(slot,account,record,visible,{el,button},directView){
           if(live())status.textContent="Allow browser storage first.";return;
         }
         if(!live())return;
-        status.textContent="Checking funds and network fees…";
+        if(Date.now()>=row.expires*1000)return detail(row,returnToList);
+        let phase="draft",done=false,timeout;
+        const progress=(step,index,count)=>{
+          if(done||!live()||Date.now()>=row.expires*1000)throw Error();
+          phase=step;
+          const labels={draft:"Checking saved bid",scan:"Checking "+row.pay+" funds",
+            select:"Selecting spendable "+row.pay,proof:"Verifying inputs and network fees",gas:"Checking gas and settlement funds"};
+          status.textContent=labels[step]+(count>1?" · "+index+" of "+count:"")+"…";
+        };
         const scope=el("section","","lock-scope swap-terms");
         const heading=el("strong","Review swap");
         const costs=el("div","","swap-limits");
@@ -602,8 +624,17 @@ export function panel(slot,account,record,visible,{el,button},directView){
         };
         let quote,expires;
         try{
-          const {lockQuote}=await import("./operator-auto.mjs");
-          quote=await lockQuote(raw,row,account);
+          // Only race the read-only preview. Approval still does its own
+          // fresh checks and must never be timed out or retried here.
+          progress("draft");
+          const limit=Math.min(50000,row.expires*1000-Date.now());
+          quote=await Promise.race([
+            import("./operator-auto.mjs").then(({lockQuote})=>{
+              progress("draft");
+              return lockQuote(raw,row,account,undefined,progress);
+            }),
+            new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error()),limit)})
+          ]);
           expires=Math.min(quote.until,row.expires*1000);
           if(!Number.isSafeInteger(expires)||expires<=Date.now())throw Error();
           // Offer amounts use eight decimals even on EVM. Only the paying
@@ -620,12 +651,20 @@ export function panel(slot,account,record,visible,{el,button},directView){
           if(!["ETH","USDC"].includes(row.asset))cost("Payout fee limit",quote.payoutLimit,row.asset);
           if(row.settlementAccount)cost("Gas limit per transaction",quote.gasLimit,evmAsset,18);
           cost("Maximum debit",quote.total,row.pay,digits);
-        }catch{
-          if(live())status.textContent=payingEvm?
-            "No bid sent. Check the finalized settlement balance, gas and network connections.":
-            "No bid sent. Check your connection and available "+row.pay+" after fees. Each input needs six confirmations.";
-          return;
-        }
+        }catch(error){
+          if(!live())return;
+          if(Date.now()>=row.expires*1000)return detail(row,returnToList);
+          const insufficient=error?.code==="NO_SPENDABLE_INPUTS";
+          const reason=insufficient?"Not enough spendable "+row.pay+" including fees. Use unfrozen, unreserved funds with six confirmations.":
+            phase==="scan"?"Couldn’t check "+row.pay+" funds. Check your wallet connection.":
+            phase==="proof"?"Couldn’t verify the inputs and network fees. Check both networks.":
+            phase==="gas"?"Check the finalized settlement balance, gas and network connection.":
+            "Couldn’t verify this draft. Reopen the saved swap.";
+          status.textContent="No bid sent. "+reason;
+          // Either chain's proof service may be in its 45-second cooldown.
+          // Wait it out before using the only automatic retry.
+          return phase==="proof"?45000:phase==="scan"?10000:0;
+        }finally{done=true;clearTimeout(timeout)}
         if(!live())return;
         clear();
         heading.tabIndex=-1;

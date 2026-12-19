@@ -133,7 +133,7 @@ export async function fundingConsent(s,row,q){
     payoutLimit:payoutCap(row),...cost};
 }
 
-export async function lockQuote(raw,row,account,deposit){
+export async function lockQuote(raw,row,account,deposit,progress){
   const s=await operatorSession(raw,row.offer);
   check(current(s,row)&&row.stage==="draft"&&!s.route&&row.event===s.outbox.id);
   const id=await identity(s);
@@ -141,12 +141,13 @@ export async function lockQuote(raw,row,account,deposit){
   const payoutLimit=payoutCap(row);
   let gasLimit;
   if(s.settlementAccount){
+    progress?.("gas");
     const {evmQuote}=await import("./operator-auto-evm.mjs");
     const cost=await evmQuote(raw,s,deposit);
     if(["ETH","USDC"].includes(row.pay))return {...cost,id,payoutLimit,until:Date.now()+60000};
     gasLimit=cost.gasLimit;
   }
-  const q=await checkBidFunds(raw,row.offer,account,row.revision);
+  const q=await checkBidFunds(raw,row.offer,account,row.revision,progress);
   return {id,payoutLimit,gasLimit,input:await inputPin(q.input,q.server),outpoints:selected(q.input),
     networkFee:String(q.networkFee),charge:String(q.coordinationFee),feeScript:q.feeScript,
     total:String(q.debit),until:Date.now()+60000};

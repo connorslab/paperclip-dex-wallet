@@ -398,15 +398,13 @@ async function available(coin,row,owner){
   return (!reserved||reserved===owner)&&!await held(frozen(coin,row));
 }
 
-// Prefer a single output, then take the largest eligible outputs first to
-// minimize witness fees. Remember the exact order across refreshes and retries.
-async function selectInput(s,account,selected,minRate=0){
-  const {pay:coin,send}=s.approved;
+async function fundingCandidates(coin,account,progress){
   check(isUtxoChain(coin));
   const keys=account.keys[coin].flat(),scripts=[...new Set(keys.map(k=>k.script))];
-  const amount=BigInt(send),candidates=new Map();
-  let rate=minRate;
+  const candidates=new Map();
+  let rate=0;
   for(let i=0;i<scripts.length;i+=40){
+    progress?.("scan",i/40+1,Math.ceil(scripts.length/40));
     const result=await wallet(coin,"coins",{scripts:scripts.slice(i,i+40),allowRewards:true});
     check(Number.isSafeInteger(result.height)&&Number.isSafeInteger(result.rate)&&result.rate>0);
     rate=Math.max(rate,result.rate);
@@ -419,6 +417,14 @@ async function selectInput(s,account,selected,minRate=0){
       candidates.set(outpoint(r),r);
     }
   }
+  return {candidates,rate};
+}
+
+// Prefer a single output, then take the largest eligible outputs first to
+// minimize witness fees. Remember the exact order across refreshes and retries.
+async function selectInput(s,{candidates,rate},selected,minRate=0){
+  const {pay:coin,send}=s.approved,amount=BigInt(send);
+  rate=Math.max(rate,minRate);
   if(selected){
     check(Array.isArray(selected)&&selected.length>0&&selected.length<=32&&new Set(selected).size===selected.length);
     const rows=selected.map(id=>candidates.get(id));
@@ -438,10 +444,10 @@ async function selectInput(s,account,selected,minRate=0){
     chosen.push(r);total+=BigInt(r.amount);
     if(total>=target+fee(rate,172+69*(chosen.length-1)))return chosen;
   }
-  throw Error("Insufficient spendable funds");
+  throw Object.assign(Error("Insufficient spendable funds"),{code:"NO_SPENDABLE_INPUTS"});
 }
 
-async function verifyFundingInputs(raw,account,coin,input,amount){
+async function verifyFundingInputs(raw,account,coin,input,amount,progress){
   const rows=fundingRows(input),keys=account.keys[coin].flat();
   check(rows.length>0&&rows.length<=32&&new Set(rows.map(outpoint)).size===rows.length);
   const paths=[],checked=new Map();
@@ -458,6 +464,7 @@ async function verifyFundingInputs(raw,account,coin,input,amount){
   }
   // Bound concurrency on the native bridge and reject stale batches.
   for(let i=0;i<rows.length;i+=4){
+    progress?.("proof",i/4+1,Math.ceil(rows.length/4));
     await Promise.all(rows.slice(i,i+4).map(async r=>{
       const point={type:coin.toLowerCase()+"-output",txid:r.txid,index:r.vout};
       const snap=await native(point);
@@ -485,21 +492,26 @@ async function verifyFundingInputs(raw,account,coin,input,amount){
 
 // Avoid inviting a maker to lock coins if this wallet cannot cover the bid.
 // Funding still rechecks the output and budget after the maker locks.
-export async function checkBidFunds(raw,id,account,revision){
+export async function checkBidFunds(raw,id,account,revision,progress){
   const s=await operatorSession(raw,id);
   check(canApprove(s)&&s.revision===revision&&["draft","refund reply"].includes(s.stage));
   const {pay:coin,send,get}=s.approved;
   if(!isUtxoChain(get))check(s.settlementAccount&&s.settlementAccount.chain===receiverChain(s.approved)&&
     s.settlementAccount.address===s.approved.destination);
-  let input=await selectInput(s,account),q;
+  const scan=await fundingCandidates(coin,account,progress);
+  progress?.("select");
+  let input=await selectInput(s,scan),q;
   try{
-    q=(await verifyFundingInputs(raw,account,coin,input,BigInt(send))).budget;
+    q=(await verifyFundingInputs(raw,account,coin,input,BigInt(send),progress)).budget;
   }catch(err){
     // A node can require a higher rate than Electrum estimated. Reselect
     // only before approval. A saved grant must never acquire another input.
     if(!Number.isSafeInteger(err.fundingRate))throw err;
-    input=await selectInput(s,account,undefined,err.fundingRate);
-    q=(await verifyFundingInputs(raw,account,coin,input,BigInt(send))).budget;
+    // Reuse this read's candidates only. Recheck reservations, ownership,
+    // amounts and fresh node proofs for the selection at the higher rate.
+    progress?.("select");
+    input=await selectInput(s,scan,undefined,err.fundingRate);
+    q=(await verifyFundingInputs(raw,account,coin,input,BigInt(send),progress)).budget;
   }
   if(isUtxoChain(get))await endpoint(get);
   return {...q,input,server:await endpoint(coin)};
@@ -510,7 +522,7 @@ export async function prepare(raw,id,account,selected){
   const kind=({"lock evidence":"funding",released:"claim",recoverable:"recovery",
     "refund ready":"refund","swipe ready":"swipe"})[s.stage];
   check(kind);
-  const input=kind==="funding"?await selectInput(s,account,selected):undefined;
+  const input=kind==="funding"?await selectInput(s,await fundingCandidates(s.approved.pay,account),selected):undefined;
   const plan=await makePlan(raw,s,account,kind,input,s.refundHash);
   return {plan,revision:s.revision,expires:Date.now()+60000};
 }

@@ -35977,13 +35977,13 @@ zoo`.split("\n"));
     const reserved = await held(reservation(coin, row2));
     return (!reserved || reserved === owner) && !await held(frozen(coin, row2));
   }
-  async function selectInput(s, account7, selected4, minRate = 0) {
-    const { pay: coin, send: send2 } = s.approved;
+  async function fundingCandidates(coin, account7, progress) {
     check29(isUtxoChain(coin));
     const keys = account7.keys[coin].flat(), scripts = [...new Set(keys.map((k) => k.script))];
-    const amount6 = BigInt(send2), candidates = /* @__PURE__ */ new Map();
-    let rate = minRate;
+    const candidates = /* @__PURE__ */ new Map();
+    let rate = 0;
     for (let i = 0; i < scripts.length; i += 40) {
+      progress?.("scan", i / 40 + 1, Math.ceil(scripts.length / 40));
       const result = await wallet(coin, "coins", { scripts: scripts.slice(i, i + 40), allowRewards: true });
       check29(Number.isSafeInteger(result.height) && Number.isSafeInteger(result.rate) && result.rate > 0);
       rate = Math.max(rate, result.rate);
@@ -35994,6 +35994,11 @@ zoo`.split("\n"));
         candidates.set(outpoint(r), r);
       }
     }
+    return { candidates, rate };
+  }
+  async function selectInput(s, { candidates, rate }, selected4, minRate = 0) {
+    const { pay: coin, send: send2 } = s.approved, amount6 = BigInt(send2);
+    rate = Math.max(rate, minRate);
     if (selected4) {
       check29(Array.isArray(selected4) && selected4.length > 0 && selected4.length <= 32 && new Set(selected4).size === selected4.length);
       const rows2 = selected4.map((id5) => candidates.get(id5));
@@ -36013,9 +36018,9 @@ zoo`.split("\n"));
       total += BigInt(r.amount);
       if (total >= target + fee(rate, 172 + 69 * (chosen.length - 1))) return chosen;
     }
-    throw Error("Insufficient spendable funds");
+    throw Object.assign(Error("Insufficient spendable funds"), { code: "NO_SPENDABLE_INPUTS" });
   }
-  async function verifyFundingInputs(raw, account7, coin, input, amount6) {
+  async function verifyFundingInputs(raw, account7, coin, input, amount6, progress) {
     const rows = fundingRows(input), keys = account7.keys[coin].flat();
     check29(rows.length > 0 && rows.length <= 32 && new Set(rows.map(outpoint)).size === rows.length);
     const paths = [], checked = /* @__PURE__ */ new Map();
@@ -36031,6 +36036,7 @@ zoo`.split("\n"));
       }
     }
     for (let i = 0; i < rows.length; i += 4) {
+      progress?.("proof", i / 4 + 1, Math.ceil(rows.length / 4));
       await Promise.all(rows.slice(i, i + 4).map(async (r) => {
         const point4 = { type: coin.toLowerCase() + "-output", txid: r.txid, index: r.vout };
         const snap = await native2(point4);
@@ -36055,18 +36061,21 @@ zoo`.split("\n"));
     }
     return { budget: budget2, change, paths, oldest };
   }
-  async function checkBidFunds(raw, id5, account7, revision) {
+  async function checkBidFunds(raw, id5, account7, revision, progress) {
     const s = await operatorSession(raw, id5);
     check29(canApprove(s) && s.revision === revision && ["draft", "refund reply"].includes(s.stage));
     const { pay: coin, send: send2, get } = s.approved;
     if (!isUtxoChain(get)) check29(s.settlementAccount && s.settlementAccount.chain === receiverChain(s.approved) && s.settlementAccount.address === s.approved.destination);
-    let input = await selectInput(s, account7), q;
+    const scan2 = await fundingCandidates(coin, account7, progress);
+    progress?.("select");
+    let input = await selectInput(s, scan2), q;
     try {
-      q = (await verifyFundingInputs(raw, account7, coin, input, BigInt(send2))).budget;
+      q = (await verifyFundingInputs(raw, account7, coin, input, BigInt(send2), progress)).budget;
     } catch (err) {
       if (!Number.isSafeInteger(err.fundingRate)) throw err;
-      input = await selectInput(s, account7, void 0, err.fundingRate);
-      q = (await verifyFundingInputs(raw, account7, coin, input, BigInt(send2))).budget;
+      progress?.("select");
+      input = await selectInput(s, scan2, void 0, err.fundingRate);
+      q = (await verifyFundingInputs(raw, account7, coin, input, BigInt(send2), progress)).budget;
     }
     if (isUtxoChain(get)) await endpoint2(get);
     return { ...q, input, server: await endpoint2(coin) };
@@ -36082,7 +36091,7 @@ zoo`.split("\n"));
       "swipe ready": "swipe"
     }[s.stage];
     check29(kind);
-    const input = kind === "funding" ? await selectInput(s, account7, selected4) : void 0;
+    const input = kind === "funding" ? await selectInput(s, await fundingCandidates(s.approved.pay, account7), selected4) : void 0;
     const plan2 = await makePlan(raw, s, account7, kind, input, s.refundHash);
     return { plan: plan2, revision: s.revision, expires: Date.now() + 6e4 };
   }
@@ -36778,19 +36787,20 @@ zoo`.split("\n"));
       ...cost
     };
   }
-  async function lockQuote(raw, row2, account7, deposit2) {
+  async function lockQuote(raw, row2, account7, deposit2, progress) {
     const s = await operatorSession(raw, row2.offer);
     check32(current5(s, row2) && row2.stage === "draft" && !s.route && row2.event === s.outbox.id);
     const id5 = await identity(s);
     const payoutLimit = payoutCap(row2);
     let gasLimit;
     if (s.settlementAccount) {
+      progress?.("gas");
       const { evmQuote: evmQuote2 } = await Promise.resolve().then(() => (init_operator_auto_evm(), operator_auto_evm_exports));
       const cost = await evmQuote2(raw, s, deposit2);
       if (["ETH", "USDC"].includes(row2.pay)) return { ...cost, id: id5, payoutLimit, until: Date.now() + 6e4 };
       gasLimit = cost.gasLimit;
     }
-    const q = await checkBidFunds(raw, row2.offer, account7, row2.revision);
+    const q = await checkBidFunds(raw, row2.offer, account7, row2.revision, progress);
     return {
       id: id5,
       payoutLimit,
