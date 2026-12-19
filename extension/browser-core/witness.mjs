@@ -1,5 +1,5 @@
 import {esplora,read,readBlock,mapLimit,Unavailable,btcPeerCoolingDown} from '../browser-net/transport.mjs';
-import {cypher} from '../browser-net/blockcypher.mjs';
+import {cypher,shared} from '../browser-net/blockcypher.mjs';
 import {origins,btcFallback} from '../browser-net/blocks.mjs';
 import {decode,verify,proof,minimum} from '../browser-net/headers.mjs';
 import {check,hash,hex,integer,reverse,txHash,sha} from '../browser-net/bytes.mjs';
@@ -16,7 +16,7 @@ function btcPeer(until){
   async function emzy(path){
     if(!fallback&&!btcPeerCoolingDown()){
       try{return await read(btcFallback+'/'+path)}
-      catch(e){if(!(e instanceof Unavailable))throw e}
+      catch(e){if(!(e instanceof Unavailable)&&e.name!=="AbortError")throw e}
     }
     fallback=true;
   }
@@ -48,12 +48,19 @@ function btcPeer(until){
     }
   };
 }
-async function currentTip(row,peer){
-  const primary=read(origins[row.chain]+'/blocks/tip/hash').then(tip=>check(tip===row.hash));
+async function currentTip(row,peer,allowAdvance){
+  const tip=await read(origins[row.chain]+'/blocks/tip/hash');
+  let head=row;
+  if(tip!==row.hash){
+    check(allowAdvance&&hash(tip));
+    const blocks=await lookup(row.chain,'blocks');
+    check(Array.isArray(blocks)&&blocks[0]?.id===tip&&integer(blocks[0].height,row.height+1,0x7fffffff));
+    head={...row,hash:tip,height:blocks[0].height};
+  }
   // A display count is never an unspent-output or signing proof.
-  const second=row.chain==='BTC'?peer?.finish(row):
-    read(xbtPeer+'blocks/tip/hash').then(tip=>check(tip===row.hash));
-  await Promise.all([primary,second]);
+  if(row.chain==='BTC')await peer?.finish(head);
+  else check(await read(xbtPeer+'blocks/tip/hash')===tip);
+  return head===row?[row]:[row,head];
 }
 async function root(ids){
   check(Array.isArray(ids)&&ids.length>0&&ids.length<=32768&&new Set(ids).size===ids.length&&ids.every(hash));
@@ -68,13 +75,36 @@ async function root(ids){
 // Never cache mempool snapshots, availability or fee decisions.
 const recent=new Map();
 let cachedBytes=0;
+// The full blocks expire quickly. For a known outpoint we can rule out
+// spends in later verified blocks using only their input transaction IDs.
+// Retain every txid for duplicate and mempool checks. No wallet identifiers,
+// spend decisions or scripts are recorded in this index.
+const summaries=new Map();
+let entries=0;
+function remember(digest,data){
+  if(summaries.has(digest))return;
+  const ids=data.map(tx=>tx.txid),parents=new Set();
+  for(const tx of data)for(const input of tx.inputs)parents.add(input.txid);
+  const size=ids.length+parents.size;
+  summaries.set(digest,{ids,parents,size});
+  entries+=size;
+  while(entries>150000||summaries.size>512){
+    const first=summaries.keys().next().value;
+    entries-=summaries.get(first).size;
+    summaries.delete(first);
+  }
+}
 async function fullBlock(block,height){
   if(recent.has(block.digest))return recent.get(block.digest).data;
+  return shared('xbt-block:'+block.digest,()=>verifiedBlock(block,height));
+}
+async function verifiedBlock(block,height){
   const raw=await readBlock(origins.XBT+'/block/'+block.digest+'/raw');
   const header=await decode('XBT',height,hex(raw.subarray(0,164)));
   check(header.digest===block.digest&&header.root===block.root);
   const data=await blockTransactions(raw);
   check(await root(data.map(tx=>tx.txid))===block.root);
+  remember(block.digest,data);
   if(!recent.has(block.digest)){
     recent.set(block.digest,{data,size:raw.length});
     cachedBytes+=raw.length;
@@ -86,7 +116,7 @@ async function fullBlock(block,height){
   }
   return data;
 }
-async function confirmedHistory(chain,start,inspect,budget){
+async function confirmedHistory(chain,start,inspect,budget,target){
   check(integer(start,minimum.XBT,chain.height)&&chain.height-start<=2048);
   const confirmed=new Set();
   for(let first=start;first<=chain.height;first+=4){
@@ -95,9 +125,18 @@ async function confirmedHistory(chain,start,inspect,budget){
     const batch=await mapLimit(heights,async h=>{
       const block=chain.blocks.get(h);
       check(block&&hash(block.digest));
-      return fullBlock(block,h);
+      const summary=target&&h>start&&summaries.get(block.digest);
+      if(summary&&!summary.parents.has(target.txid))return {ids:summary.ids};
+      return {txs:await fullBlock(block,h)};
     });
-    batch.forEach((txs,i)=>{
+    batch.forEach(({txs,ids},i)=>{
+      if(ids){
+        for(const id of ids){
+          check(!confirmed.has(id));
+          confirmed.add(id);
+        }
+        return;
+      }
       for(const tx of txs){
         check(!confirmed.has(tx.txid));
         confirmed.add(tx.txid);
@@ -164,7 +203,7 @@ async function history(net,chain,start,script,budget,target){
       tx.outputs.forEach((o,index)=>{
         if(o.script===script&&wanted(tx.txid,index))add(tx.txid,index,h,o.amount,tx.coinbase);
       });
-    },budget)
+    },budget,target)
   ]);
   if(target)check(points.has(pointKey(target.txid,target.index)));
   // Discover all pending outpoints before interpreting any inputs. A child
@@ -295,10 +334,11 @@ async function policy(coin,peer){
   const rate=Math.max(floor,perKvb(estimates[6]),perKvb(fees.hourFee));
   return {floor,rate};
 }
-async function observe(coin,msg,selected,budget,peer){
+async function observe(coin,msg,selected,budget,peer,prior){
   const net=await esplora(coin);
   try{
     const chain=await verify(net,coin);
+    if(prior)for(const anchor of prior)check(chain.blocks.get(anchor.height)?.digest===anchor.hash);
     budget();
     check(Math.abs(Date.now()/1000-chain.blocks.get(chain.height).time)<7200);
     const row={chain:coin,height:chain.height,hash:chain.tip,headerVerified:true};
@@ -336,15 +376,22 @@ export async function witness(request){
     exact(msg,fields);
     check(hash(msg.txid)&&integer(msg.index,0,65535));
   }
+  return observation(msg,coin,count,preview);
+}
+async function observation(msg,coin,count,preview,prior){
   const observed=Date.now(),start=performance.now();
   const budget=()=>check(performance.now()-start<=24000&&integer(Date.now()-observed,0,25000));
   const single=count||preview;
   const peer=single?null:btcPeer(start+24000);
-  const rows=await Promise.all((single?[coin]:['XBT','BTC']).map(c=>observe(c,msg,c===coin,budget,peer)));
+  const rows=await Promise.all((single?[coin]:['XBT','BTC']).map((c,i)=>observe(c,msg,c===coin,budget,peer,prior?.[i])));
   budget();
   // Recheck both tips after the slowest observation, including a full scan.
-  await Promise.all(rows.map(r=>currentTip(r,peer)));
+  const allowAdvance=!prior&&(msg.type==='xbt-output'||msg.type==='btc-output');
+  const anchors=await Promise.all(rows.map(r=>currentTip(r,peer,allowAdvance)));
   budget();
+  // Both providers must see the same higher tip. Discard the entire old
+  // observation, verify continuity and obtain fresh fee and spend evidence.
+  if(anchors.some(a=>a.length>1))return observation(msg,coin,count,preview,anchors);
   if(single){
     const {txid,index,count,script,amount}=rows[0];
     return {observed,coin,txid,index,count,...(preview?{script,amount}:{})};

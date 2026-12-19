@@ -230,7 +230,26 @@ export function panel(slot,account,record,visible,{el,button},directView){
   function watchDraft(read,delay=10000){
     draftWatch?.abort();
     const {signal}=draftWatch=new AbortController();
-    let running=false,next,retryAt=0;
+    let running=false,next,retryAt=0,countdown;
+    function stopCountdown(){
+      clearInterval(countdown);
+      status.querySelector(".quote-retry")?.remove();
+    }
+    function defer(ms){
+      stopCountdown();
+      retryAt=Date.now()+ms;
+      const hint=el("span","","quote-retry");
+      hint.role="timer";
+      hint.setAttribute("aria-live","off");
+      status.append(hint);
+      function update(){
+        if(signal.aborted||!hint.isConnected)return stopCountdown();
+        const left=Math.ceil((retryAt-Date.now())/1000);
+        hint.textContent=left>0?"Retrying once in "+left+(left===1?" second":" seconds"):"Ready to recheck";
+      }
+      countdown=setInterval(update,1000);
+      update();
+    }
     const live=()=>!signal.aborted&&showing()&&!busy;
     const wake=()=>{if(!running&&live())schedule(150)};
     function schedule(ms){
@@ -238,6 +257,7 @@ export function panel(slot,account,record,visible,{el,button},directView){
       next=setTimeout(tick,Math.max(ms,retryAt-Date.now()));
     }
     async function tick(){
+      stopCountdown();
       let raw;
       running=true;
       const id=actionId;
@@ -250,7 +270,7 @@ export function panel(slot,account,record,visible,{el,button},directView){
         }
         if(!current())return;
         raw=await sessionRaw(record);
-        if(current())await read(raw,current,ms=>{retryAt=Date.now()+ms});
+        if(current())await read(raw,current,defer);
       }catch{
         if(current())status.textContent="Could not verify funding. Retrying automatically.";
       }finally{
@@ -262,7 +282,7 @@ export function panel(slot,account,record,visible,{el,button},directView){
         }
       }
     }
-    signal.addEventListener("abort",()=>clearTimeout(next),{once:true});
+    signal.addEventListener("abort",()=>{clearTimeout(next);stopCountdown()},{once:true});
     window.addEventListener("focus",wake,{signal});
     document.addEventListener("visibilitychange",wake,{signal});
     schedule(delay);
@@ -467,7 +487,7 @@ export function panel(slot,account,record,visible,{el,button},directView){
     }
     fundingTime();
     function terms(scope){
-      scope.append(el("p","For this swap only, Paperclip verifies each step and signs and broadcasts locks, claims and refunds without another prompt."));
+      scope.append(el("p","Paperclip checks, signs and sends locks, claims and refunds automatically for this swap only.","swap-consent"));
       if(row.settlementAccount){
         const escrow=el("details","","swap-menu");
         escrow.append(el("summary","How escrow settles"),el("p",payingEvm?
@@ -477,8 +497,8 @@ export function panel(slot,account,record,visible,{el,button},directView){
         scope.append(escrow);
         field("Verified external address · "+(evmAsset==="ETH"?"Ethereum":"Arc"),row.settlementAccount.external,escrow);
       }
-      scope.append(el("small","Public relays see when your encrypted bid and replies are sent."));
-      scope.append(el("p","Locking the wallet or closing the browser pauses signing. Unlock to resume this approved swap within its original limits.","swap-session"));
+      scope.append(el("small","Public relays see the timing of encrypted bids and replies."));
+      scope.append(el("p","Keep the browser open and wallet unlocked. Unlock to resume within these limits.","swap-session"));
     }
     if(stage==="awaiting maker"&&inactiveBid(row)==="Bid expired")return;
     if(row.resumePending&&!diagnostics){
@@ -497,7 +517,7 @@ export function panel(slot,account,record,visible,{el,button},directView){
       explain.append(termsBox);
       const notice=el("div","","swap-live");
       const next={
-        "awaiting maker":"Waiting for the maker to accept your bid.",
+        "awaiting maker":"Paperclip will verify the maker’s reply before continuing.",
         "refund reply":"Preparing the refund transaction before locking your funds.",
         "awaiting claim":"Waiting for the maker’s signed claim details.",
         "awaiting escrow":"Waiting for the maker to lock escrow.",
@@ -511,9 +531,9 @@ export function panel(slot,account,record,visible,{el,button},directView){
         "claim submitted":"Checking the payout on "+label(row.asset)+".",
         "timeout waiting":"Watching the refund deadline on "+label(row.asset)+"."
       }[stage];
-      notice.append(el("strong","Automatic swap approved"),
+      notice.append(el("strong","Automatic settlement on"),
         el("p",next||"The wallet checks both networks before each step."),
-        el("small","You can close this popup. Keep the browser open and the wallet unlocked."));
+        el("small","You can close this popup. Leave the browser open and wallet unlocked."));
       scope.append(notice,explain);
       identifiers.before(scope);
       return;
@@ -568,19 +588,30 @@ export function panel(slot,account,record,visible,{el,button},directView){
         parent.append(el("p","Litecoin checks share the transaction ID and script hash with two public services. Both must agree.","approval-warning"));
       if(row.settlementAccount&&payingEvm&&["BTC","LTC"].includes(row.asset))
         parent.append(el("p","Your selected server sees the "+row.asset+" lock script hash. Escrow refunds are available only in the late refund window.","settle-note"));
-      parent.append(el("p","Review the fee limits and automatic signing terms before approving this swap.","settle-note"));
+      // The bid has no lock transactions yet. Keep the pair and actual
+      // amounts in view and reserve the timeline for submitted bids.
+      if(parent===body){
+        card.remove();
+        header.querySelector("h3").textContent="Review swap";
+        parent.append(identifiers);
+      }
       let attempts=0;
       const buttonQuote=act("Review total",async(raw,live)=>{
         if(!checkFunding)draftWatch?.abort();
-        await loadQuote(raw,live);
+        checking(true);
+        try{await loadQuote(raw,live)}finally{checking(false)}
       });
+      function checking(on){
+        buttonQuote.disabled=on;
+        buttonQuote.setAttribute("aria-busy",String(on));
+        buttonQuote.textContent=on?"Checking funds and fees…":"Review total";
+      }
       // The popup's Review bid action already requested this read. No synthetic
       // clicks, and never start a Litecoin lookup before its privacy notice.
       if((checkFunding||generation===1&&directView?.review)&&stage==="draft"&&![row.pay,row.asset].includes("LTC")){
         watchDraft(async(raw,live,defer)=>{
           if(Date.now()>=row.expires*1000)return detail(row,returnToList);
-          buttonQuote.disabled=true;
-          buttonQuote.textContent="Checking fees…";
+          checking(true);
           try{
             if(checkFunding&&await checkFunding(raw,live))return;
             if(live()){
@@ -590,13 +621,11 @@ export function panel(slot,account,record,visible,{el,button},directView){
               if(live()&&!checkFunding){
                 if(retry&&++attempts<2&&Date.now()+retry<row.expires*1000){
                   defer(retry);
-                  status.textContent+=" Retrying once in "+retry/1000+" seconds.";
                 }else draftWatch.abort();
               }
             }
           }finally{
-            buttonQuote.textContent="Review total";
-            buttonQuote.disabled=false;
+            checking(false);
           }
         },0);
       }
@@ -615,7 +644,7 @@ export function panel(slot,account,record,visible,{el,button},directView){
           status.textContent=labels[step]+(count>1?" · "+index+" of "+count:"")+"…";
         };
         const scope=el("section","","lock-scope swap-terms");
-        const heading=el("strong","Review swap");
+        const heading=header.querySelector("h3");
         const costs=el("div","","swap-limits");
         const cost=(title,n,asset,digits)=>{
           const item=el("div",title,"approval-line");
@@ -647,7 +676,7 @@ export function panel(slot,account,record,visible,{el,button},directView){
             costs.append(count);
           }
           cost("Coordination fee · 2%",quote.charge,row.pay,digits);
-          cost(payingEvm?"Gas included in debit":"Lock or recovery fee limit",quote.networkFee,row.pay,digits);
+          cost(payingEvm?"Gas included in debit":"Max lock or recovery fee",quote.networkFee,row.pay,digits);
           if(!["ETH","USDC"].includes(row.asset))cost("Payout fee limit",quote.payoutLimit,row.asset);
           if(row.settlementAccount)cost("Gas limit per transaction",quote.gasLimit,evmAsset,18);
           cost("Maximum debit",quote.total,row.pay,digits);
@@ -657,22 +686,22 @@ export function panel(slot,account,record,visible,{el,button},directView){
           const insufficient=error?.code==="NO_SPENDABLE_INPUTS";
           const reason=insufficient?"Not enough spendable "+row.pay+" including fees. Use unfrozen, unreserved funds with six confirmations.":
             phase==="scan"?"Couldn’t check "+row.pay+" funds. Check your wallet connection.":
-            phase==="proof"?"Couldn’t verify the inputs and network fees. Check both networks.":
+            phase==="proof"?"Couldn’t verify the inputs and network fees. Check "+row.pay+" and "+row.asset+" connections.":
             phase==="gas"?"Check the finalized settlement balance, gas and network connection.":
             "Couldn’t verify this draft. Reopen the saved swap.";
           status.textContent="No bid sent. "+reason;
           // Either chain's proof service may be in its 45-second cooldown.
           // Wait it out before using the only automatic retry.
-          return phase==="proof"?45000:phase==="scan"?10000:0;
+          return insufficient?0:phase==="proof"?45000:phase==="scan"?10000:0;
         }finally{done=true;clearTimeout(timeout)}
         if(!live())return;
         clear();
         heading.tabIndex=-1;
-        scope.append(heading,exchange(),costs);
+        heading.textContent="Final review";
+        scope.append(exchange(),costs);
         terms(scope);
-        const deadline=el("small","Quote expires at "+new Date(expires).toLocaleTimeString());
-        scope.append(deadline);
-        body.append(header,scope,identifiers);
+        const deadline=el("small","Quote expires at "+new Date(expires).toLocaleTimeString(),"quote-deadline");
+        body.append(header,scope,identifiers,deadline);
         heading.focus({preventScroll:true});
         header.scrollIntoView({block:"start"});
         const send=run("Approve swap",async(key,live)=>{
@@ -683,12 +712,17 @@ export function panel(slot,account,record,visible,{el,button},directView){
           return "Bid sent. Keep your browser open for automatic settlement.";
         });
         send.classList.add("approve-swap");
-        controls.append(button("Back to swap",e=>{
+        send.setAttribute("aria-describedby","swap-quote-deadline");
+        deadline.id="swap-quote-deadline";
+        const edit=button("Back",e=>{
           if(e.isTrusted&&!busy&&showing())detail(row,returnToList,undefined,true);
-        },"settle-back"));
-        setTimeout(()=>{
+        },"settle-back quote-back");
+        edit.setAttribute("aria-label","Back to swap");
+        controls.prepend(edit);
+        deadlineTimer=setTimeout(()=>{
           if(!send.isConnected)return;
-          deadline.textContent="Quote expired. Review the total again to continue.";
+          deadline.classList.add("expired");
+          deadline.textContent="Quote expired. Refresh the total to approve.";
           send.replaceWith(act("Review total",loadQuote));
         },Math.max(0,expires-Date.now()));
       }

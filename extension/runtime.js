@@ -5827,17 +5827,17 @@ zoo`.split("\n"));
         // `Fn.BITS` and blinded `Fn.BITS + BLIND_BITS`). Callers must not reuse the same point with
         // incompatible `transform(...)` layouts and expect a separate cache entry.
         getWnafPrecomputes(W2, point, bits, transform) {
-          let entries = this.wnafPrecomputes.get(point);
-          let comp = entries?.find((entry) => entry.W === W2 && entry.bits === bits);
+          let entries2 = this.wnafPrecomputes.get(point);
+          let comp = entries2?.find((entry) => entry.W === W2 && entry.bits === bits);
           if (!comp) {
             comp = this.buildWnafTable(point, W2, bits);
             if (typeof transform === "function")
               comp = { ...comp, comp: transform(comp.comp) };
-            if (!entries) {
-              entries = [];
-              this.wnafPrecomputes.set(point, entries);
+            if (!entries2) {
+              entries2 = [];
+              this.wnafPrecomputes.set(point, entries2);
             }
-            entries.push(comp);
+            entries2.push(comp);
           }
           return comp;
         }
@@ -9360,6 +9360,83 @@ zoo`.split("\n"));
     return s;
   }
 
+  // browser-net/blockcypher.mjs
+  var active = /* @__PURE__ */ new Map();
+  function shared(key, fn2) {
+    if (!active.has(key)) active.set(key, fn2().finally(() => active.delete(key)));
+    return active.get(key);
+  }
+  var sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  var throttleKey = "paperclipLtcBlockCypher";
+  var session = (globalThis.browser ?? globalThis.chrome)?.storage?.session;
+  var queue = Promise.resolve();
+  var nextRead = 0;
+  var cooldown = 0;
+  async function loadThrottle() {
+    if (session) {
+      const row = (await session.get(throttleKey))[throttleKey];
+      if (row) {
+        if (Number.isFinite(row.cooldown)) cooldown = Math.max(cooldown, row.cooldown);
+        if (Number.isFinite(row.nextRead)) nextRead = Math.max(nextRead, row.nextRead);
+      }
+    }
+    check(Date.now() >= cooldown);
+  }
+  async function saveThrottle() {
+    if (session) await session.set({ [throttleKey]: { cooldown, nextRead } });
+  }
+  function pause(value) {
+    const now = Date.now();
+    const retry = /^\d+$/.test(value ?? "") ? now + Number(value) * 1e3 : Date.parse(value);
+    cooldown = Math.max(cooldown, now + 6e4, Number.isFinite(retry) ? retry : 0);
+  }
+  async function cypherRead(url, until) {
+    await loadThrottle();
+    const wait = nextRead - Date.now();
+    check(performance.now() + Math.max(0, wait) < until);
+    if (wait > 0) await sleep(wait);
+    check(performance.now() < until && Date.now() >= cooldown);
+    nextRead = Date.now() + 370;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), Math.min(12e3, until - performance.now()));
+    try {
+      const res = await fetch(url, {
+        credentials: "omit",
+        redirect: "error",
+        cache: "no-store",
+        referrerPolicy: "no-referrer",
+        signal: controller.signal
+      });
+      if (res.status === 429) pause(res.headers.get("Retry-After"));
+      check(res.ok && Number(res.headers.get("Content-Length")) <= 16e5);
+      const reader = res.body.getReader(), decoder = new TextDecoder("utf-8", { fatal: true });
+      let size = 0, text2 = "";
+      for (; ; ) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.length;
+        check(size <= 16e5);
+        text2 += decoder.decode(value, { stream: true });
+      }
+      return JSON.parse(text2 + decoder.decode());
+    } finally {
+      clearTimeout(timer);
+      controller.abort();
+      await saveThrottle();
+    }
+  }
+  function cypher(path, until, coin = "ltc") {
+    check(coin === "btc" || coin === "ltc");
+    const url = "https://api.blockcypher.com/v1/" + coin + "/main" + path;
+    return shared(url, () => {
+      const run2 = () => cypherRead(url, until);
+      const task = queue.then(() => globalThis.navigator?.locks && session ? navigator.locks.request(throttleKey, run2) : run2());
+      queue = task.catch(() => {
+      });
+      return task;
+    });
+  }
+
   // browser-net/transport.mjs
   var defaults = Object.freeze({
     BTC: "bitcoin.stackwallet.com:50002:s",
@@ -9393,6 +9470,9 @@ zoo`.split("\n"));
         referrerPolicy: "no-referrer",
         signal: controller.signal,
         ...body === void 0 ? {} : { method: "POST", body, headers: { "Content-Type": "text/plain" } }
+      }).catch((error) => {
+        if (body === void 0 && url.startsWith(btcFallback + "/") && error instanceof TypeError) throw new Unavailable();
+        throw error;
       });
       if (response.status === 429) {
         const base = [...Object.values(origins), btcFallback].find((origin) => url.startsWith(origin + "/"));
@@ -9508,7 +9588,7 @@ zoo`.split("\n"));
         const ends = [];
         for (let h = lo + n - 1; h >= lo; h -= 10) ends.push(h);
         const pages = await mapLimit(ends, async (h) => {
-          const page = h === height ? latest : await json3("blocks/" + h);
+          const page = h === height ? latest : await shared(base + "blocks/" + h, () => json3("blocks/" + h));
           const len = Math.min(10, h - lo + 1);
           check(Array.isArray(page) && integer(page.length, len, 10));
           return page.slice(0, len).map((b, i) => {
@@ -10719,83 +10799,6 @@ zoo`.split("\n"));
       }
     }
     return { events: events.sort(order2), complete: accepted === relays.length && events.length === found.size };
-  }
-
-  // browser-net/blockcypher.mjs
-  var active = /* @__PURE__ */ new Map();
-  function shared(key, fn2) {
-    if (!active.has(key)) active.set(key, fn2().finally(() => active.delete(key)));
-    return active.get(key);
-  }
-  var sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  var throttleKey = "paperclipLtcBlockCypher";
-  var session = (globalThis.browser ?? globalThis.chrome)?.storage?.session;
-  var queue = Promise.resolve();
-  var nextRead = 0;
-  var cooldown = 0;
-  async function loadThrottle() {
-    if (session) {
-      const row = (await session.get(throttleKey))[throttleKey];
-      if (row) {
-        if (Number.isFinite(row.cooldown)) cooldown = Math.max(cooldown, row.cooldown);
-        if (Number.isFinite(row.nextRead)) nextRead = Math.max(nextRead, row.nextRead);
-      }
-    }
-    check(Date.now() >= cooldown);
-  }
-  async function saveThrottle() {
-    if (session) await session.set({ [throttleKey]: { cooldown, nextRead } });
-  }
-  function pause(value) {
-    const now = Date.now();
-    const retry = /^\d+$/.test(value ?? "") ? now + Number(value) * 1e3 : Date.parse(value);
-    cooldown = Math.max(cooldown, now + 6e4, Number.isFinite(retry) ? retry : 0);
-  }
-  async function cypherRead(url, until) {
-    await loadThrottle();
-    const wait = nextRead - Date.now();
-    check(performance.now() + Math.max(0, wait) < until);
-    if (wait > 0) await sleep(wait);
-    check(performance.now() < until && Date.now() >= cooldown);
-    nextRead = Date.now() + 370;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), Math.min(12e3, until - performance.now()));
-    try {
-      const res = await fetch(url, {
-        credentials: "omit",
-        redirect: "error",
-        cache: "no-store",
-        referrerPolicy: "no-referrer",
-        signal: controller.signal
-      });
-      if (res.status === 429) pause(res.headers.get("Retry-After"));
-      check(res.ok && Number(res.headers.get("Content-Length")) <= 16e5);
-      const reader = res.body.getReader(), decoder = new TextDecoder("utf-8", { fatal: true });
-      let size = 0, text2 = "";
-      for (; ; ) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        size += value.length;
-        check(size <= 16e5);
-        text2 += decoder.decode(value, { stream: true });
-      }
-      return JSON.parse(text2 + decoder.decode());
-    } finally {
-      clearTimeout(timer);
-      controller.abort();
-      await saveThrottle();
-    }
-  }
-  function cypher(path, until, coin = "ltc") {
-    check(coin === "btc" || coin === "ltc");
-    const url = "https://api.blockcypher.com/v1/" + coin + "/main" + path;
-    return shared(url, () => {
-      const run2 = () => cypherRead(url, until);
-      const task = queue.then(() => globalThis.navigator?.locks && session ? navigator.locks.request(throttleKey, run2) : run2());
-      queue = task.catch(() => {
-      });
-      return task;
-    });
   }
 
   // browser-net/xbt-index.mjs
@@ -15454,7 +15457,7 @@ zoo`.split("\n"));
         try {
           return await read(btcFallback + "/" + path);
         } catch (e) {
-          if (!(e instanceof Unavailable)) throw e;
+          if (!(e instanceof Unavailable) && e.name !== "AbortError") throw e;
         }
       }
       fallback = true;
@@ -15484,10 +15487,18 @@ zoo`.split("\n"));
       }
     };
   }
-  async function currentTip(row, peer) {
-    const primary2 = read(origins[row.chain] + "/blocks/tip/hash").then((tip) => check(tip === row.hash));
-    const second = row.chain === "BTC" ? peer?.finish(row) : read(xbtPeer + "blocks/tip/hash").then((tip) => check(tip === row.hash));
-    await Promise.all([primary2, second]);
+  async function currentTip(row, peer, allowAdvance) {
+    const tip = await read(origins[row.chain] + "/blocks/tip/hash");
+    let head = row;
+    if (tip !== row.hash) {
+      check(allowAdvance && hash(tip));
+      const blocks = await lookup(row.chain, "blocks");
+      check(Array.isArray(blocks) && blocks[0]?.id === tip && integer(blocks[0].height, row.height + 1, 2147483647));
+      head = { ...row, hash: tip, height: blocks[0].height };
+    }
+    if (row.chain === "BTC") await peer?.finish(head);
+    else check(await read(xbtPeer + "blocks/tip/hash") === tip);
+    return head === row ? [row] : [row, head];
   }
   async function root(ids) {
     check(Array.isArray(ids) && ids.length > 0 && ids.length <= 32768 && new Set(ids).size === ids.length && ids.every(hash));
@@ -15500,13 +15511,32 @@ zoo`.split("\n"));
   }
   var recent = /* @__PURE__ */ new Map();
   var cachedBytes = 0;
+  var summaries = /* @__PURE__ */ new Map();
+  var entries = 0;
+  function remember(digest2, data) {
+    if (summaries.has(digest2)) return;
+    const ids = data.map((tx) => tx.txid), parents = /* @__PURE__ */ new Set();
+    for (const tx of data) for (const input of tx.inputs) parents.add(input.txid);
+    const size = ids.length + parents.size;
+    summaries.set(digest2, { ids, parents, size });
+    entries += size;
+    while (entries > 15e4 || summaries.size > 512) {
+      const first = summaries.keys().next().value;
+      entries -= summaries.get(first).size;
+      summaries.delete(first);
+    }
+  }
   async function fullBlock(block, height) {
     if (recent.has(block.digest)) return recent.get(block.digest).data;
+    return shared("xbt-block:" + block.digest, () => verifiedBlock(block, height));
+  }
+  async function verifiedBlock(block, height) {
     const raw = await readBlock(origins.XBT + "/block/" + block.digest + "/raw");
     const header = await decode("XBT", height, hex(raw.subarray(0, 164)));
     check(header.digest === block.digest && header.root === block.root);
     const data = await blockTransactions(raw);
     check(await root(data.map((tx) => tx.txid)) === block.root);
+    remember(block.digest, data);
     if (!recent.has(block.digest)) {
       recent.set(block.digest, { data, size: raw.length });
       cachedBytes += raw.length;
@@ -15518,7 +15548,7 @@ zoo`.split("\n"));
     }
     return data;
   }
-  async function confirmedHistory(chain, start, inspect, budget) {
+  async function confirmedHistory(chain, start, inspect, budget, target3) {
     check(integer(start, minimum.XBT, chain.height) && chain.height - start <= 2048);
     const confirmed = /* @__PURE__ */ new Set();
     for (let first = start; first <= chain.height; first += 4) {
@@ -15527,9 +15557,18 @@ zoo`.split("\n"));
       const batch = await mapLimit(heights, async (h) => {
         const block = chain.blocks.get(h);
         check(block && hash(block.digest));
-        return fullBlock(block, h);
+        const summary = target3 && h > start && summaries.get(block.digest);
+        if (summary && !summary.parents.has(target3.txid)) return { ids: summary.ids };
+        return { txs: await fullBlock(block, h) };
       });
-      batch.forEach((txs, i) => {
+      batch.forEach(({ txs, ids }, i) => {
+        if (ids) {
+          for (const id of ids) {
+            check(!confirmed.has(id));
+            confirmed.add(id);
+          }
+          return;
+        }
         for (const tx of txs) {
           check(!confirmed.has(tx.txid));
           confirmed.add(tx.txid);
@@ -15590,7 +15629,7 @@ zoo`.split("\n"));
         tx.outputs.forEach((o, index) => {
           if (o.script === script && wanted(tx.txid, index)) add(tx.txid, index, h, o.amount, tx.coinbase);
         });
-      }, budget)
+      }, budget, target3)
     ]);
     if (target3) check(points.has(pointKey(target3.txid, target3.index)));
     for (const row of before) {
@@ -15726,10 +15765,11 @@ zoo`.split("\n"));
     const rate = Math.max(floor, perKvb(estimates[6]), perKvb(fees2.hourFee));
     return { floor, rate };
   }
-  async function observe2(coin, msg, selected, budget, peer) {
+  async function observe2(coin, msg, selected, budget, peer, prior) {
     const net = await esplora(coin);
     try {
       const chain = await verify(net, coin);
+      if (prior) for (const anchor of prior) check(chain.blocks.get(anchor.height)?.digest === anchor.hash);
       budget();
       check(Math.abs(Date.now() / 1e3 - chain.blocks.get(chain.height).time) < 7200);
       const row = { chain: coin, height: chain.height, hash: chain.tip, headerVerified: true };
@@ -15767,14 +15807,19 @@ zoo`.split("\n"));
       exact(msg, fields);
       check(hash(msg.txid) && integer(msg.index, 0, 65535));
     }
+    return observation(msg, coin, count, preview);
+  }
+  async function observation(msg, coin, count, preview, prior) {
     const observed = Date.now(), start = performance.now();
     const budget = () => check(performance.now() - start <= 24e3 && integer(Date.now() - observed, 0, 25e3));
     const single = count || preview;
     const peer = single ? null : btcPeer(start + 24e3);
-    const rows = await Promise.all((single ? [coin] : ["XBT", "BTC"]).map((c) => observe2(c, msg, c === coin, budget, peer)));
+    const rows = await Promise.all((single ? [coin] : ["XBT", "BTC"]).map((c, i) => observe2(c, msg, c === coin, budget, peer, prior?.[i])));
     budget();
-    await Promise.all(rows.map((r) => currentTip(r, peer)));
+    const allowAdvance = !prior && (msg.type === "xbt-output" || msg.type === "btc-output");
+    const anchors = await Promise.all(rows.map((r) => currentTip(r, peer, allowAdvance)));
     budget();
+    if (anchors.some((a) => a.length > 1)) return observation(msg, coin, count, preview, anchors);
     if (single) {
       const { txid, index, count: count2, script, amount } = rows[0];
       return { observed, coin, txid, index, count: count2, ...preview ? { script, amount } : {} };

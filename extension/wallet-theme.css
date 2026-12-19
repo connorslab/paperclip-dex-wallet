@@ -901,31 +901,106 @@ header span {box-shadow:inset 0 0 0 1px #ffbd893d;border-radius:7px}
 }
 
 /* Keep both token amounts and the network visible at toolbar width. */
+/* Swap amounts share one compact receipt across review and tracking. */
 #setup .swap-activity .swap-values {
-  display:grid;grid-template-columns:minmax(0,1fr);gap:3px;margin:8px 0;position:relative;
+  display:grid;grid-template-columns:minmax(0,1fr);gap:0;position:relative;
+  margin:10px 0;padding:0 14px;border-radius:18px;
+  background:radial-gradient(ellipse at 110% 120%,#196069,transparent 74%),linear-gradient(118deg,#0d243c,#153955);
+  color:white;box-shadow:inset 0 1px #ffffff19,0 4px 12px #152f4310;
 }
 #setup .swap-values .token-leg {
-  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
-  background:#f0f3f6;border-radius:14px 14px 6px 6px;gap:1px 5px;padding:8px 11px;
+  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;
+  gap:1px 8px;padding:8px 0;margin:0;
 }
-#setup .swap-values .token-leg:last-child {background:#e8f5f0;border-radius:6px 6px 14px 14px}
-#setup .swap-values .token-leg small {font-size:11px;line-height:1.3;color:#425a6c;font-weight:650}
-#setup .swap-activity .token-leg strong {grid-column:1;font-size:18px;line-height:1.25;letter-spacing:-.035em}
+#setup .swap-values .token-leg:last-child {border-top:1px solid #ffffff26}
+#setup .swap-values .token-leg small {
+  grid-column:2;text-align:right;color:#c6d7e6;font-size:11px;line-height:1.3;font-weight:600
+}
+#setup .swap-activity .token-leg strong {
+  grid-column:2;text-align:right;font-size:18px;line-height:1.22;letter-spacing:-.025em;
+  color:white;font-variant-numeric:tabular-nums;overflow-wrap:anywhere
+}
+#setup .swap-values .token-leg:last-child strong {color:#95f0cf}
 #setup .token-leg .token-label {
-  grid-column:2;grid-row:1/3;display:flex;align-items:center;gap:5px;
-  border-radius:22px;padding:4px 8px 4px 4px;background:#fffefa;
-  box-shadow:0 1px 4px #0e263f14;font-size:12px;font-weight:800;white-space:nowrap
+  grid-column:1;grid-row:1/3;display:flex;align-items:center;gap:7px;
+  color:white;font-size:13px;font-weight:750;white-space:nowrap
 }
-#setup .token-label img {width:20px;height:20px;object-fit:contain}
+#setup .token-label img {width:25px;height:25px;object-fit:contain;border-radius:50%;background:#fff}
 #setup .swap-activity .swap-values:after {
-  content:"↓";position:absolute;top:50%;left:55%;transform:translate(-50%,-50%);
-  border:3px solid #fffefa;border-radius:50%;color:white;background:#12344e;
-  font:700 15px/21px system-ui;text-align:center;width:21px;height:21px;
+  content:"↓";position:absolute;top:50%;left:26px;transform:translate(-50%,-50%);
+  color:#c3d3e0;background:#13334b;border:1px solid #ffffff30;border-radius:50%;
+  font:700 12px/17px system-ui;text-align:center;width:17px;height:17px;pointer-events:none;
 }
-#setup .swap-activity .swap-terms {padding:0;border:0;gap:6px;margin:8px 0;box-shadow:none}
-#setup .swap-terms .swap-values {margin:1px 0 4px}
-#setup .swap-activity .swap-terms .approval-line:not(:last-child) {padding:4px 0}
-#setup .swap-activity .swap-terms .swap-session {font-size:11.5px;padding:6px 9px}
+#setup .swap-activity .swap-terms {padding:0;border:0;gap:5px;margin:7px 0;box-shadow:none;background:transparent}
+#setup .swap-activity .swap-values .token-leg :is(strong,small,.token-label) {margin:0}
+#setup .swap-activity .swap-terms .swap-values {margin:0 0 3px}
+#setup .swap-activity .swap-terms .approval-line:not(:last-child) {padding:3px 0}
+#setup .swap-activity .swap-terms .swap-session {
+  font-size:11.5px;padding:7px 10px;background:#eaf1f5;color:#27495f;border-radius:11px
+}
+#setup .swap-activity .swap-heading .swap-back {
+  min-height:32px;padding:5px 11px;border-radius:18px;border:1px solid #dce5e9;background:#ffffffbc;
+}
+#setup .swap-activity .swap-heading .swap-back:hover {background:#edf4f6}
+#setup .swap-activity .actions:has(>.quote-back) {
+  grid-template-columns:minmax(62px,.38fr) minmax(0,1fr);align-items:stretch;margin-top:8px;gap:8px;
+}
+#setup .swap-activity .actions button.settle-back.quote-back:enabled {
+  background:#fffefa;border:1px solid #d5dfe2;color:#223e54;margin:0;border-radius:14px;
+}
+#setup .swap-activity .actions button.settle-back.quote-back:enabled:hover {background:#edf3f6}
+#setup .swap-activity .actions button:not(.quiet,.settle-back),
+#setup .swap-activity .deposit-view button.deposit-approve {
+  border-radius:14px;min-height:44px;letter-spacing:-.012em;padding:10px 12px;
+}
+#setup .swap-activity .actions button:enabled:not(.quiet,.settle-back):only-child,
+#setup .swap-activity .actions button.approve-swap:enabled,
+#setup .swap-activity .deposit-view button.deposit-approve:enabled {
+  background:linear-gradient(110deg,#ff9a55,#ff752f);border:1px solid #f87835;
+  color:#101f32;font-size:14px;font-weight:800;box-shadow:inset 0 1px #ffffff46,0 3px 8px #b8551821;
+}
+#setup .swap-activity .actions .approve-swap:after,#setup .swap-activity .deposit-approve:after {
+  content:"";display:inline-block;vertical-align:1px;margin-left:10px;
+  width:6px;height:6px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg);
+}
+#setup .swap-activity :is(button,summary):focus-visible {outline:2px solid #08796b;outline-offset:2px}
+#setup .swap-activity .actions button:enabled:not(.quiet,.settle-back):hover,
+#setup .swap-activity .deposit-view button.deposit-approve:enabled:hover {filter:brightness(1.045)}
+@media(prefers-reduced-motion:no-preference) {
+  #setup .swap-activity :is(button,summary) {transition:background-color .16s,transform .16s,box-shadow .16s,filter .16s}
+  #setup .swap-activity button:enabled:active {transform:scale(.98)}
+}
+#setup .swap-activity .swap-terms .swap-limits {
+  padding:5px 10px 0;border:1px solid #dce3e1;background:#fffefa;border-radius:14px;
+}
+#setup .swap-activity .swap-terms .swap-limits .approval-line:last-child {
+  margin:4px -11px -1px;border-radius:0 0 14px 14px;padding:10px 11px;
+  background:#def2e9;color:#114c3e;border:1px solid #cbe8db;
+}
+#setup .swap-activity .swap-terms .swap-limits .approval-line:last-child b {color:#0a5840}
+#setup .swap-terms .swap-consent {font-size:12.5px;margin-top:2px;color:#18354e}
+#setup .swap-activity .quote-deadline {
+  display:block;text-align:center;font-variant-numeric:tabular-nums;color:#425f74;margin:7px 0 0;
+}
+#setup .swap-activity .quote-deadline.expired {color:#963907;font-weight:700}
+#setup .swap-activity .actions button[aria-busy=true] {
+  background:#edf3f6;color:#264660;opacity:1;display:flex;align-items:center;justify-content:center;gap:9px;
+}
+#setup .swap-activity .notice:has(.quote-retry) {
+  background:#fff3e3;border:1px solid #ffd3aa;border-radius:12px;
+  color:#82350b;padding:10px 12px;line-height:1.45;
+}
+#setup .quote-retry {
+  display:block;font-variant-numeric:tabular-nums;font-weight:700;margin-top:5px;
+}
+#setup .actions button[aria-busy=true]:before,#setup .quote-retry:before {
+  content:"";display:inline-block;vertical-align:-1px;margin-right:6px;
+  width:9px;height:9px;border:2px solid #f1bd96;border-top-color:currentColor;border-radius:50%;
+}
+@media (prefers-reduced-motion:no-preference) {
+  #setup .actions button[aria-busy=true]:before,#setup .quote-retry:before {animation:quote-wait 1.2s linear infinite}
+  @keyframes quote-wait {to{transform:rotate(360deg)}}
+}
 #setup .swap-activity .approval-panel>.approval-line:not(.total) {padding:5px 0;font-size:12px}
 #setup .swap-activity .approval-panel>.approval-step {font-size:13px;padding:8px 11px;margin:8px 0}
 #setup .swap-activity .approval-panel>.receive-address {margin:4px 0 8px;font-size:11px;padding:8px 10px}
@@ -937,7 +1012,7 @@ header span {box-shadow:inset 0 0 0 1px #ffbd893d;border-radius:7px}
 @media(max-width:355px){
   #setup .swap-activity .token-leg strong {font-size:16px}
   #setup .token-leg .token-label {font-size:11px}
-  #setup .swap-values .token-leg {padding:8px}
+  #setup .swap-values .token-leg {padding:8px 0}
 }
 
 #setup .swap-progress .swap-depth {display:block;margin:0;padding:0 12px 14px;color:#435d70;font-size:12px}

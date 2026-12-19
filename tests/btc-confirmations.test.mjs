@@ -31,6 +31,18 @@ const header=h=>btc[h-979766];
 const block=(await decode("BTC",at,header(at))).digest;
 const status={confirmed:true,block_hash:block,block_height:at};
 const heads={};
+// Public BTC header immediately following the embedded history.
+const nextBlock={
+  "id": "00000000000000000000924385fad0fb113bcfdeed6d3acf09fd5859e9916256",
+  "height": 980502,
+  "version": 577773568,
+  "previousblockhash": "0000000000000000000162b66367d2b795584f12b31744b034e8fb0abaa9e52f",
+  "merkle_root": "22afb5839200894dbe0dad33926885a13d959564d230725c5dfbf7d79bf569c5",
+  "timestamp": 1797475071,
+  "bits": 386012937,
+  "nonce": 583283577
+};
+heads[nextBlock.height]=nextBlock.id;
 for(const [c,h] of [["BTC",980500],["BTC",980501],["XBT",986449]]){
   heads[h]=(await decode(c,h,c==="BTC"?header(h):xbt[h-985813])).digest;
 }
@@ -49,6 +61,9 @@ function replay(t){
     const path=pathname.slice(5);
     if(hostname==="mempool.emzy.de"){
       state.checks++;
+      if(state.emzy==="offline")throw new TypeError("fetch failed");
+      if(state.emzy==="invalid")return new Response("{");
+      if(state.lag&&path==="blocks/tip/hash")return new Response(heads[980501]);
       if(state.emzy!==200)return new Response("",{status:state.emzy});
       if(path.endsWith("outspend/0")&&state.disagree)return Response.json({spent:true});
     }
@@ -67,14 +82,22 @@ function replay(t){
       case "block/"+forks[coin]+"/header":return new Response(split[coin]);
       case "block-height/"+at:return new Response(block);
       case "block/"+block+"/header":return new Response(header(at));
-      case "blocks":return Response.json([{height:h,id:heads[h]}]);
-      case "blocks/tip/hash":return new Response(heads[h]);
+      case "blocks":return Response.json([h===nextBlock.height?nextBlock:{height:h,id:heads[h]}]);
+      case "blocks/tip/hash":
+        if(coin==="BTC"&&state.advance&&hostname==="mempool.space"){
+          state.height=nextBlock.height;
+          return new Response(nextBlock.id);
+        }
+        return new Response(heads[h]);
       case "fee-estimates":return Response.json({6:1});
       case "v1/fees/recommended":return Response.json({minimumFee:1,hourFee:1});
       case "tx/"+id+"/hex":return new Response(raw);
       case "tx/"+id+"/status":return Response.json(state.status);
       case "tx/"+id+"/merkle-proof":return Response.json(state.proof);
-      case "tx/"+id+"/outspend/0":state.checks++;return Response.json({spent:false});
+      case "tx/"+id+"/outspend/0":
+        state.checks++;
+        state.spendChecks=(state.spendChecks||0)+1;
+        return Response.json({spent:!!state.newSpend&&h===nextBlock.height});
       default:throw Error("Unexpected fixture request: "+url);
     }
   });
@@ -110,6 +133,33 @@ test("BTC settlement enforces depth and never retries contrary evidence",async t
   const snap=await witness(output);
   assert.equal(checkUtxoDeposit("BTC",point,script,snap).depth,6);
   assert.equal(state.cypher,0);
+});
+
+test("a block arriving during funding requires a fresh proof at the agreed tip",async t=>{
+  const state=replay(t);
+  state.advance=true;
+  const snap=await witness(output);
+  assert.equal(checkUtxoDeposit("BTC",point,script,snap).depth,7);
+  assert.equal(state.spendChecks,4);
+  state.height=980501;
+  state.newSpend=true;
+  await assert.rejects(witness(output));
+  state.height=980501;
+  state.lag=true;
+  state.newSpend=false;
+  await assert.rejects(witness(output));
+  assert.equal(state.cypher,0);
+});
+
+test("only an unavailable BTC response can switch peers",async t=>{
+  const state=replay(t);
+  state.emzy="invalid";
+  await assert.rejects(witness(output));
+  assert.equal(state.cypher,0);
+  state.emzy="offline";
+  const snap=await witness(output);
+  assert.equal(checkUtxoDeposit("BTC",point,script,snap).depth,6);
+  assert.equal(state.cypher,2);
 });
 
 test("rate-limited peer requires independent matching BTC output and tip",async t=>{

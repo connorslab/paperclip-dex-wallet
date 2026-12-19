@@ -352,7 +352,7 @@ export function renderProgress(row,{el,button}){
     }
     transactions.append(item);
   }
-  if(locks.length||!closed)card.append(transactions);
+  if(locks.length&&!(row.stage==="awaiting maker"&&locks.every(lock=>!txid(lock.id))))card.append(transactions);
   return card;
 }
 

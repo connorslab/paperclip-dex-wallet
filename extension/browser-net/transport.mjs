@@ -1,6 +1,7 @@
 import {bytes, check, hash, integer, reverse} from "./bytes.mjs";
 import {decode, genesis, fork} from "./headers.mjs";
 import {origins, wire, btcFallback} from "./blocks.mjs";
+import {shared} from "./blockcypher.mjs";
 
 export const defaults = Object.freeze({
   BTC:"bitcoin.stackwallet.com:50002:s",
@@ -33,7 +34,12 @@ async function download(url,body,limit,timeout) {
   try {
     const response=await fetch(url,{credentials:"omit",redirect:"error",cache:"no-store",
       referrerPolicy:"no-referrer",signal:controller.signal,
-      ...(body===undefined ? {} : {method:"POST",body,headers:{"Content-Type":"text/plain"}})});
+      ...(body===undefined ? {} : {method:"POST",body,headers:{"Content-Type":"text/plain"}})}).catch(error=>{
+        // A connection failure before a response can use the independent
+        // BTC peer. Never switch on malformed data or a contrary spend.
+        if(body===undefined&&url.startsWith(btcFallback+"/")&&error instanceof TypeError)throw new Unavailable();
+        throw error;
+      });
     if (response.status===429) {
       const base=[...Object.values(origins),btcFallback].find(origin=>url.startsWith(origin+"/"));
       if (base) cooldowns.set(base,Date.now()+45000);
@@ -139,7 +145,7 @@ export async function esplora(coin,origin=origins[coin]) {
       const ends=[];
       for (let h=lo+n-1;h>=lo;h-=10) ends.push(h);
       const pages=await mapLimit(ends,async h=>{
-        const page=h===height ? latest : await json("blocks/"+h);
+        const page=h===height ? latest : await shared(base+"blocks/"+h,()=>json("blocks/"+h));
         const len=Math.min(10,h-lo+1);
         check(Array.isArray(page) && integer(page.length,len,10));
         return page.slice(0,len).map((b,i)=>{
