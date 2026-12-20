@@ -148,7 +148,7 @@ export function panel(slot,account,record,visible,{el,button},directView){
       records(rows,"All",partial);
     });
   }
-  function records(rows,filter="All",partial=false){
+  function records(rows,filter="All",partial=false,query=""){
     clear();
     currentOffer=undefined;
     if(partial){
@@ -166,11 +166,24 @@ export function panel(slot,account,record,visible,{el,button},directView){
     tabs.setAttribute("role","group");
     tabs.setAttribute("aria-label","Filter swaps");
     list.setAttribute("aria-live","polite");
+    const lookup=el("div","","swap-lookup"),search=el("input");
+    search.type="search";
+    search.placeholder="Search by coin, bid or offer ID";
+    search.setAttribute("aria-label",search.placeholder);
+    search.autocomplete="off";
+    search.spellcheck=false;
+    search.value=query;
+    const reset=button("Clear",()=>{search.value="";show(filter);search.focus()},"quiet");
+    lookup.append(search,reset);
+    search.oninput=()=>show(filter);
     const show=name=>{
+      const term=search.value.trim().toLowerCase();
+      reset.hidden=!search.value;
       filter=name;
       list.replaceChildren();
       for(const tab of tabs.children)tab.setAttribute("aria-pressed",String(tab.textContent===name));
       for(const row of rows){
+        if(term&&![pair(row),row.bid,row.offer].some(value=>value.toLowerCase().includes(term)))continue;
         const state=progress(row);
         const mode=automation(row);
         const ended=inactiveBid(row);
@@ -178,30 +191,36 @@ export function panel(slot,account,record,visible,{el,button},directView){
         if(name!=="All"&&category!==name)continue;
         const select=button("",e=>{
           if(e.isTrusted&&showing()&&!busy)detail(row,latest=>{
-            records(rows.map(item=>item.offer===latest.offer?latest:item),name,partial);
+            records(rows.map(item=>item.offer===latest.offer?latest:item),name,partial,search.value);
           });
         },"swap-record");
         const debit=compact(row.send,row.pay)+" "+row.pay;
         const title=ended||(mode==="active"?"Auto · ":mode==="paused"?"Paused · ":"")+state.title;
-        select.setAttribute("aria-label",[pair(row),row.stage,debit,title,short(row.offer)].join(" · "));
+        const ref=el("span","","swap-ref"),bid="Bid …"+row.bid.slice(-8);
+        const sent=parseInt(row.bid.slice(0,16),16)*1000;
+        const when=sent>0&&sent<=Date.now()+3600000?new Date(sent).toLocaleString(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
+        ref.append(el("span",when),el("span",bid));
+        select.setAttribute("aria-label",[pair(row),row.stage,debit,title,when,bid,short(row.offer)].join(" · "));
         const closed=state.complete&&state.names.length===1;
         select.dataset.tone=ended?"draft":state.warning?"warning":closed?"draft":state.complete?"done":category==="Drafts"?"draft":"active";
         const meter=el("span","","swap-meter");
         meter.setAttribute("aria-hidden","true");
         state.names.forEach((_,i)=>meter.append(el("i","",i<=state.index?"lit":"")));
         select.append(icons(row),el("strong",pair(row)),el("span",debit,"swap-debit"),
-          el("small",title),meter,el("span","","record-arrow"));
+          el("small",title),meter,el("span","","record-arrow"),ref);
         list.append(select);
       }
       if(!list.childElementCount){
         const empty=el("div","","swap-empty");
-        empty.append(el("p",partial?"No verified swaps in this view. Retrying…":name==="Drafts"?"No saved drafts.":name==="Active"?"No active swaps.":"No finished swaps."));
+        empty.append(el("p",term?"No matching swaps.":partial?"No verified swaps in this view. Retrying…":name==="Drafts"?"No saved drafts.":name==="Active"?"No active swaps.":"No finished swaps."));
         if(name!=="All"&&rows.length)empty.append(button("Show all swaps",()=>{show("All");tabs.firstChild.focus()},"quiet"));
         list.append(empty);
       }
     };
     for(const name of ["All","Active","Drafts","Finished"])tabs.append(button(name,()=>show(name)));
-    body.append(tabs,list);show(filter);
+    body.append(tabs);
+    if(rows.length>=5||query)body.append(lookup);
+    body.append(list);show(filter);
     let endedCount=rows.filter(r=>inactiveBid(r)).length;
     const gen=generation;
     async function syncList(){
@@ -211,7 +230,7 @@ export function panel(slot,account,record,visible,{el,button},directView){
         raw=await sessionRaw(record);
         const {rows:latest,partial:incomplete}=await history(raw);
         if(gen!==generation||busy||!showing()||!await unlocked(record)||gen!==generation)return;
-        if(incomplete!==partial)return records(latest,filter,incomplete);
+        if(incomplete!==partial)return records(latest,filter,incomplete,search.value);
         const inactive=latest.filter(r=>inactiveBid(r)).length;
         if(inactive!==endedCount||latest.length!==rows.length||latest.some((r,i)=>changed(r,rows[i]))){
           endedCount=inactive;

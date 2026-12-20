@@ -2,6 +2,12 @@
 export function sendMax(qty,button,el,onChange){
   const label=qty.parentElement,head=el("span","","send-amount-head");
   head.append(label.firstChild);
+  qty.addEventListener("input",()=>{
+    if(!/^\.\d+$/.test(qty.value))return;
+    const cursor=qty.selectionStart;
+    qty.value="0"+qty.value;
+    if(cursor!==null)qty.setSelectionRange(cursor+1,cursor+1);
+  });
   let manual="";
   const toggle=button("Send max",async b=>{
     if(!qty.readOnly)manual=qty.value;

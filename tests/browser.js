@@ -6,6 +6,28 @@ async () => {
     const api = globalThis.browser ?? chrome;
     check(api.runtime.id && !api.runtime.getManifest().permissions.includes("nativeMessaging"));
     check(typeof globalThis.paperclip?.dispatch === "function");
+    stage = "wallet send amounts";
+    {
+      const {sendMax}=await import("./send-max.mjs");
+      const {el}=await import("./controls.mjs");
+      const label=el("label","Amount"),qty=el("input");
+      label.append(qty);
+      // Match the wallet's button handler, which supplies the clicked button.
+      const max=sendMax(qty,(text,action)=>{
+        const button=el("button",text);
+        button.onclick=()=>action(button);
+        return button;
+      },el,()=>{});
+      for(const value of [".012","-.1","1e3","1.2.3","0.012"]){
+        qty.value=value;
+        qty.dispatchEvent(new Event("input"));
+        check(qty.value===(value===".012"?"0.012":value));
+      }
+      await max.onclick();
+      check(qty.readOnly && !qty.value);
+      await max.onclick();
+      check(!qty.readOnly && qty.value==="0.012");
+    }
     stage = "pending, reserved and immature balances";
     {
       const {overview,availableBalance}=await import("./portfolio.mjs");

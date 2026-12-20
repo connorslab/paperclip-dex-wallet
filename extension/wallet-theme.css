@@ -1143,3 +1143,14 @@ header span {box-shadow:inset 0 0 0 1px #ffbd893d;border-radius:7px}
 }
 #setup .tool-page .sources h3 {font-size:14px;margin:14px 0 4px;color:#102840}
 #setup .tool-page .sources p {font-size:13px;line-height:1.5;margin:0}
+
+.swap-record .swap-ref {
+  grid-column:1 / -1;display:flex;justify-content:space-between;gap:6px;
+  font-size:11px;font-weight:500;color:#496078;font-variant-numeric:tabular-nums;
+}
+.swap-ref span:last-child {white-space:nowrap}
+.swap-lookup {display:flex;align-items:center;gap:6px;margin:8px 0}
+#setup .swap-lookup input {margin:0;min-width:0;flex:1;padding:9px 10px;font-size:13px}
+.swap-lookup input::-webkit-search-cancel-button {display:none}
+#setup .swap-lookup button {width:auto;padding:8px 10px;margin:0;font-size:12px}
+#setup .swap-lookup button[hidden] {display:none}
