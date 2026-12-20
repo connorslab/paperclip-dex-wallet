@@ -167,6 +167,10 @@ function handleDex(msg,sender,reply){
         catch{pending.invalidBudget=true}
       }
     }
+    // Legacy pages may omit both the budget and the selected amount. Pin a
+    // single explicit minimum for every reviewer, including Monero.
+    if(offer&&!offer.flexible&&!pending.requested&&!pending.invalidBudget)
+      pending.requested=String(tradeBounds(offer).low);
     if(msg.signature!==undefined||!offer){
       const {challenge}=await chrome.storage.session.get("challenge");
       if(!sameDocument(challenge,sender)||challenge.tab!==tab||challenge.expires<=Date.now()||

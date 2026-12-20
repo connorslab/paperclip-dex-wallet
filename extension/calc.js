@@ -6,6 +6,34 @@ const digits = c => c==='XMR'?12:8;
 const scale = c => 10n**BigInt(digits(c));
 const evm = c => c==='ETH'||c==='USDC';
 const label = c => c==='USDC'?'USDC (Arc)':c;
+const accountMax={ETH:1000000000n,USDC:1500000000000n};
+// Only the paying side creates a coordination output. Invert ceil(net / 49)
+// exactly, leaving the advertised receive-side minimum unchanged.
+function minimumPayment(chain){
+  const floor={BTC:546n,XBT:546n,LTC:3000n}[chain];
+  if(!floor)return minimum[chain];
+  const relay=(floor-1n)*9800n/200n+1n;
+  return relay>minimum[chain]?relay:minimum[chain];
+}
+function tradeBounds(o){
+  const full=BigInt(o.receive),payment=BigInt(o.send),minPay=minimumPayment(o.pay);
+  const partial=o.variable&&!o.flexible;
+  const advertised=partial?BigInt(o.minimum):full;
+  let low=advertised,high=full;
+  // Maker payment is rounded upwards. Find the first integer receive
+  // amount that reaches the paying floor and the last within either cap.
+  const first=(minPay-1n)*full/payment+1n;
+  if(low<first)low=first;
+  if(low<minimum[o.get])low=minimum[o.get];
+  if(evm(o.pay)&&payment>accountMax[o.pay])high=accountMax[o.pay]*full/payment;
+  if(evm(o.get)&&high>accountMax[o.get])high=accountMax[o.get];
+  const outside=low>high||BigInt(o.minimum)<minimum[o.get];
+  return {full,payment,low:outside?advertised:low,high:outside?full:high,outside};
+}
+function paymentFor(o,receive){
+  const full=BigInt(o.receive);
+  return (BigInt(o.send)*BigInt(receive)+full-1n)/full;
+}
 function units(value,n){
   if(typeof value==='string'&&/^\.\d/.test(value))value='0'+value;
   if(typeof value!=='string'||!/^\d{1,15}(\.\d{0,12})?$/.test(value)) throw Error('Enter a positive decimal amount.');
@@ -32,7 +60,8 @@ function preview({pay,get,amount,rate}){
   const fee=((gross*200n+9999n)/10000n),net=gross-fee;
   const receive=net*r*scale(get)/(scale(pay)*10n**12n);
   for(const [c,v] of [[pay,net],[get,receive]]){
-    if(v<minimum[c]) throw Error('Minimum '+label(c)+' swap amount is '+coin(minimum[c],c)+' after fees.');
+    const floor=c===pay?minimumPayment(c):minimum[c];
+    if(v<floor) throw Error('Minimum '+label(c)+' swap amount is '+coin(floor,c)+' after fees.');
     if(v>9223372036854775807n)throw Error('Amount exceeds the preview limit.');
   }
   return {fee:coin(fee,pay),net:coin(net,pay),receive:coin(receive,get)};

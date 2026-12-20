@@ -1,7 +1,7 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const manifest=chrome.runtime.getManifest();
-const operator=["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37","0.8.38","0.8.39","0.8.40","0.8.41","0.8.42","0.8.43","0.8.44","0.8.45","0.8.46","0.8.47","0.8.48","0.8.49","0.8.50"].includes(manifest.version);
+const operator=["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37","0.8.38","0.8.39","0.8.40","0.8.41","0.8.42","0.8.43","0.8.44","0.8.45","0.8.46","0.8.47","0.8.48","0.8.49","0.8.50","0.8.51"].includes(manifest.version);
 const heading=$("review").querySelector("h2");
 let reviewTimer,cutoffTimer;
 async function walletHome(){
@@ -251,6 +251,12 @@ function showTerms(rows) {
 const swapUtxo=coin=>["BTC","XBT","LTC"].includes(coin);
 const evmPair=o=>o.kind===7&&[o.pay,o.get].some(swapUtxo)&&[o.pay,o.get].some(c=>["ETH","USDC"].includes(c));
 
+function reviewLock(o){
+  if([1,3].includes(o.unit))return o.lock+" blocks";
+  const h=Math.floor(o.lock/3600),m=Math.floor(o.lock%3600/60),s=o.lock%60;
+  return [h&&h+" h",m&&m+" min",s&&s+" s"].filter(Boolean).join(" ");
+}
+
 async function moneroReview(pending,event) {
   const o=checkOffer(pending.offer);
   const note=$("read-only"),message=$("message");
@@ -270,7 +276,7 @@ async function moneroReview(pending,event) {
     ["For swap",coin(fill.send,o.pay)+" "+label(o.pay)],
     ["Coordination fee (2%)",cost.fee+" "+label(o.pay)],
     ["Total pay",cost.gross+" "+label(o.pay)],
-    ["Lock",o.lock+([1,3].includes(o.unit)?" blocks":" seconds")],
+    ["Lock",reviewLock(o)],
     ["Expires",new Date(o.expires*1000).toISOString().slice(5,19).replace("T"," ")+" UTC"],
     ["Offer ID",o.id]
     ];
@@ -463,7 +469,7 @@ async function operatorReview(o, event, pending) {
     ["For swap", pay(fill.send)],
     ["Coordination fee (2%)", pay(fee)],
     ["Before network fees", pay(BigInt(fill.send)+fee)],
-    ["Lock", [1,3].includes(o.unit) ? o.lock+" blocks" : o.lock%3600===0 ? o.lock/3600+" h" : o.lock%60===0 ? o.lock/60+" min" : o.lock+" s"],
+    ["Lock", reviewLock(o)],
     ["Expires",new Date(o.expires*1000).toISOString().slice(11,19)+" UTC"],
     ["Offer ID",o.id],
   ];
@@ -540,10 +546,13 @@ function amountEditor(pending){
   box.id="fill-size";
   box.open=!!pending.invalidBudget;
   caption.textContent=o.variable?"Adjust amount":"Full offer only";
-  title.textContent="Pay up to · "+label(o.pay)+" including 2%";
+  title.textContent="Pay up to · "+label(o.pay)+" incl. 2% fee";
   field.inputMode="decimal";field.maxLength=32;field.autocomplete="off";
-  const total=offerCost(o).gross;
-  field.value=pending.budget??"";
+  const {low,high}=tradeBounds(o);
+  const grossFor=n=>offerCost({...o,send:String(paymentFor(o,n))}).gross;
+  const total=grossFor(high);
+  const original=pending.budget??grossFor(pending.requested??low);
+  field.value=original;
   field.placeholder=total;
   title.append(field);
   apply.textContent="Update review";
@@ -552,16 +561,19 @@ function amountEditor(pending){
   $("private-bid").before(box);
   function preview(){
     try{
-      const requested=receiveForBudget(o,field.value.trim());
-      const send=(BigInt(o.send)*BigInt(requested)+BigInt(o.receive)-1n)/BigInt(o.receive);
-      if(send<minimum[o.pay])throw Error();
+      // Several receive amounts can round to the same payment atom. Keep
+      // the exact selected fill unless the user edits the budget.
+      const value=field.value.trim();
+      const requested=value===original&&pending.requested&&
+        BigInt(pending.requested)>=low&&BigInt(pending.requested)<=high&&
+        grossFor(pending.requested)===original?pending.requested:receiveForBudget(o,value);
+      const send=paymentFor(o,requested);
       const cost=offerCost({...o,send:String(send)});
       hint.textContent="Pay "+cost.gross+" "+o.pay+" · Receive "+coin(requested,o.get)+" "+label(o.get)+" before network fees";
       apply.disabled=false;
       return requested;
     }catch{
-      const min=(BigInt(o.send)*BigInt(o.variable?o.minimum:o.receive)+BigInt(o.receive)-1n)/BigInt(o.receive);
-      hint.textContent="Pay "+offerCost({...o,send:String(min>minimum[o.pay]?min:minimum[o.pay])}).gross+(o.variable?" to "+total:"")+" "+o.pay+" including the fee";
+      hint.textContent="Pay "+grossFor(low)+(low!==high?" to "+total:"")+" "+o.pay+" including the fee";
       apply.disabled=true;
     }
   }
@@ -643,6 +655,25 @@ async function render() {
   $("wallet").hidden = false;
   if(operator&&pending.offer&&!pending.offer.flexible){
     const o=checkOffer(pending.offer);
+    const {low,high,outside}=tradeBounds(o);
+    if(outside){
+      $("message").textContent=BigInt(o.send)<minimumPayment(o.pay)
+        ?"Too little "+o.pay+" to cover the minimum payment and fee. Choose a larger offer."
+        :"No fill fits the wallet limits. Choose another offer.";
+      $("summary").hidden=$("private-bid").hidden=$("read-only").hidden=true;
+      $("discard").hidden=false;
+      reviewTimer=setTimeout(()=>location.reload(),pending.expires-Date.now());
+      return;
+    }
+    if(pending.requested&&(BigInt(pending.requested)<low||BigInt(pending.requested)>high)){
+      $("message").textContent="This amount is outside the wallet limits. Review a new amount.";
+      $("summary").hidden=$("private-bid").hidden=$("read-only").hidden=true;
+      $("discard").hidden=false;
+      amountEditor(pending);
+      $("fill-size").open=true;
+      reviewTimer=setTimeout(()=>location.reload(),pending.expires-Date.now());
+      return;
+    }
     if(o.variable||pending.invalidBudget||pending.budget)amountEditor(pending);
     if(pending.invalidBudget){
       $("message").textContent="Your budget is below the offer minimum or invalid. Nothing sent.";
@@ -677,7 +708,9 @@ async function render() {
         const o=checkOffer(pending.offer);
         tooLate=!(await import("./peer.mjs")).hasOfferTime(o.expires);
         reviewRoute([o.pay,o.get],"Check account");
-        let fill=o;
+        // A failed or expired funding check must never substitute the full
+        // maker amount for the selected fill in the verified account view.
+        let fill=pending.requested?{...o,receive:pending.requested,send:String(paymentFor(o,pending.requested))}:o;
         const chain=paying?o.get:o.pay;
         if(!tooLate&&swapUtxo(chain)){
           try{
@@ -723,21 +756,23 @@ async function render() {
     $("review").classList.add("live-offer");
     reviewRoute([o.pay,o.get],"Offer review");
     heading.textContent = "Review offer";
+    const selected=!o.flexible&&pending.requested?pending.requested:o.receive;
+    const net=String(paymentFor(o,selected));
     $("message").textContent =
-      "Full offer estimate · Network fees excluded";
-    const cost = offerCost(o);
+      (selected===o.receive?"Full offer":"Selected fill")+" estimate · Network fees excluded";
+    const cost = offerCost({...o,send:net});
     showTerms([
       ["Total pay", cost.gross + " " + label(o.pay)],
       ["Fee (2%)", cost.fee + " " + o.pay],
-      ["For swap", coin(o.send, o.pay) + " " + o.pay],
-      ["Receive", coin(o.receive, o.get) + " " + label(o.get)],
+      ["For swap", coin(net, o.pay) + " " + o.pay],
+      ["Receive", coin(selected, o.get) + " " + label(o.get)],
       ["Minimum", coin(o.minimum, o.get) + " " + o.get],
       ["Partial fills", o.variable ? "Yes" : "No"],
       ["Rate", o.flexible ? "Negotiable" : "Fixed"],
       ["Protocol", o.kind === 7 ? "EVM escrow" : "Adaptor signature"],
       [
         "Lock setting",
-        o.lock + ([1, 3].includes(o.unit) ? " blocks" : " seconds"),
+        reviewLock(o),
       ],
       [
         "Expires",
@@ -789,7 +824,7 @@ async function render() {
                 ["For swap",coin(fill.send,o.pay)+" "+label(o.pay)],
                 ["Coordination fee (2%)",amount.fee+" "+label(o.pay)],
                 ["Total pay",amount.gross+" "+label(o.pay)],
-                ["Lock",o.lock%3600===0?o.lock/3600+" h":o.lock+" s"],
+                ["Lock",reviewLock(o)],
                 ["Expires",new Date(o.expires*1000).toISOString().slice(5,19).replace("T"," ")+" UTC"]
               ]);
               const details=document.createElement("details"),title=document.createElement("summary"),id=document.createElement("code");

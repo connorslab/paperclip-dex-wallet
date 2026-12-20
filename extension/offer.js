@@ -54,8 +54,9 @@ function checkOffer(o, now = Math.floor(Date.now() / 1000)) {
 function receiveForBudget(o,value){
   const gross=units(value,digits(o.pay));
   const net=gross-((gross*200n+9999n)/10000n);
-  const full=BigInt(o.receive),payment=BigInt(o.send);
-  const receive=net>=payment?full:net*full/payment;
-  if(receive<BigInt(o.minimum)||(!o.variable&&receive!==full))throw Error("Below offer minimum");
+  const {low,high,full,payment,outside}=tradeBounds(o);
+  const available=net*full/payment;
+  const receive=available>high?high:available;
+  if(outside||receive<low)throw Error("Outside offer limits");
   return String(receive);
 }
