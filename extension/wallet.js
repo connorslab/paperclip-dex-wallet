@@ -20,7 +20,7 @@ import {selection,moneroBalance,scanTicket} from "./monero.mjs";
 
 const main = document.querySelector("main"),
   status = document.querySelector("#status");
-const operator = ["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37","0.8.38","0.8.39","0.8.40","0.8.41","0.8.42","0.8.43","0.8.44","0.8.45","0.8.46","0.8.47","0.8.48","0.8.49","0.8.50","0.8.51","0.8.52"].includes(chrome.runtime.getManifest().version);
+const operator = ["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37","0.8.38","0.8.39","0.8.40","0.8.41","0.8.42","0.8.43","0.8.44","0.8.45","0.8.46","0.8.47","0.8.48","0.8.49","0.8.50","0.8.51","0.8.52","0.8.53"].includes(chrome.runtime.getManifest().version);
 const entropyNote =
   "Your browser’s cryptographic random generator creates 256 bits on this device. The 24 words encode those bits and an 8-bit checksum. BIP39 and BIP32 derive the wallet keys. Your password only encrypts the local copy.";
 let entropy,
@@ -286,7 +286,7 @@ async function home(resume = false) {
         "primary",
       );
       actions(unlock);
-      main.append(el("p","Locks after 20 idle minutes unless an approved swap is active. Lock now or exit the browser to stop automatic signing.","info"));
+      main.append(el("p","Locks after 20 idle minutes, except during approved swaps. Locking or quitting stops automatic signing.","info"));
       pass.onkeydown = (e) => {
         if (e.key === "Enter") unlock.click();
       };
@@ -296,15 +296,17 @@ async function home(resume = false) {
         "Set up your wallet",
         el(
           "p",
-          "Manage Bitcoin Blake2b, Bitcoin, Litecoin and Monero. Connect an external wallet on the DEX for ETH and USDC on Arc.",
+          "XBT, BTC, LTC and XMR are built in. Connect an external wallet for ETH and Arc USDC.",
         ),
-        el("p", "Have pen and paper ready. You’ll write down 24 recovery words and retype them before choosing a password.", "backup-note"),
+        el("p", "Write down all 24 recovery words. You’ll retype them before setting a password.", "backup-note"),
       );
       actions(
         button("Create wallet", create, "primary"),
         button("Restore wallet", () => phraseForm(false)),
       );
-      main.append(el("p",entropyNote,"info"));
+      const entropyInfo=el("details","","wallet-help");
+      entropyInfo.append(el("summary","How recovery words are generated"),el("p",entropyNote,"info"));
+      main.append(entropyInfo);
     }
   } catch {
     show(
@@ -472,17 +474,18 @@ function dashboard(account, current,scanId) {
   let lastXmr,latest={balances:{},rates:{}};
   const info = el("p", "", "notice dashboard-notice");
   info.setAttribute("role", "status");
+  function source(title,text){
+    const item=el("details","","wallet-help");
+    item.append(el("summary",title),el("p",text));
+    return item;
+  }
   details.className="sources";
   details.append(
     el("summary", "External wallets and sources"),
-    el("h3","BTC, XBT and LTC"),
-    el("p","Scans start with 20 receive and 20 change addresses per coin. Public servers can link requests to your IP. Sends can combine outputs after six confirmations. Mining rewards must also mature."),
-    el("h3","Monero"),
-    el("p","Sync XMR checks your primary address and scans 100 subaddresses past the last one used. Choose the node in Connections. Only unlocked XMR counts toward the total."),
-    el("h3","Ethereum and Arc"),
-    el("p","Connect MetaMask or another EVM wallet on the DEX. Your ETH and Arc USDC balances are separate from this total."),
-    el("h3","USD estimates"),
-    el("p","Pending funds, immature rewards and unpriced assets are excluded. XBT uses the latest amount-matched swap within 24 hours, then XBT.live. Other prices use CoinGecko, with XBT.live as a backup for BTC. Quotes expire after 15 minutes."),
+    source("BTC, XBT and LTC","Scans start with 20 receive and 20 change addresses per coin. Public servers can link requests to your IP. Sends can combine outputs after six confirmations. Mining rewards must also mature."),
+    source("Monero","Sync XMR checks your primary address and scans 100 subaddresses past the last one used. Choose the node in Connections. Only unlocked XMR counts toward the total."),
+    source("Ethereum and Arc","Connect MetaMask or another EVM wallet on the DEX. Your ETH and Arc USDC balances are separate from this total."),
+    source("USD estimates","Pending funds, immature rewards and unpriced assets are excluded. XBT uses the latest amount-matched swap within 24 hours, then XBT.live. Other prices use CoinGecko, with XBT.live as a backup for BTC. Quotes expire after 15 minutes."),
   );
   show("unlocked", "Wallet unlocked", panel, info);
   const menu=el("section","","tool-page");
@@ -530,18 +533,34 @@ function dashboard(account, current,scanId) {
   menu.onkeydown=e=>{if(e.key==="Escape"){e.preventDefault();goBack()}};
   menu.append(back,heading,menuList);
   main.append(menu);
-  function tool(title,description,open){
+  const toolPaths={
+    connections:"M4 6h9m4 0h3M4 12h3m4 0h9M4 18h9m4 0h3M13 4h4v4h-4zM7 10h4v4H7zM13 16h4v4h-4z",
+    password:"M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3",
+    recovery:"M3 3h6v6H3zM15 15h6v6h-6zM9 6h4a5 5 0 0 1 5 5v4M6 9v8h5m-2-2 2 2-2 2",
+    sources:"M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2M14 11a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l2-2",
+    proof:"M6 3h9l4 4v14H6zM14 3v5h5M9 14l2 2 4-4",
+    verify:"M19 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0M17 16l5 5M8 10l2 2 4-4",
+    backups:"M3 4h18v5H3zM5 9v11h14V9m-9 4h4",
+    swaps:"M3 7h17l-4-4M21 17H4l4 4"
+  };
+  function tool(title,icon,open){
     const row=button("",()=>open(row),"tool-link");
-    row.append(el("strong",title),el("span",description));
+    const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+    const path=document.createElementNS(svg.namespaceURI,"path");
+    svg.setAttribute("aria-hidden","true");
+    svg.setAttribute("viewBox","0 0 24 24");
+    path.setAttribute("d",toolPaths[icon]);
+    svg.append(path);
+    row.append(svg,el("strong",title));
     menuList.append(row);
     return row;
   }
-  function register(page,description){
+  function register(page,icon){
     const summary=page.querySelector("summary");
     const title=summary.textContent;
     summary.hidden=page.hidden=true;
     menu.append(page);
-    return tool(title,description,row=>{
+    return tool(title,icon,row=>{
       trigger=row;
       selected=page;
       menuList.hidden=true;
@@ -551,10 +570,10 @@ function dashboard(account, current,scanId) {
       back.focus();
     });
   }
-  tool("Connections","Servers, Monero sync and balance refresh",()=>location.replace("settings.html"));
+  tool("Connections","connections",()=>location.replace("settings.html"));
   const passwordPage=el("details","","password-change");
   passwordPage.append(el("summary","Change password"),
-    el("p","This changes the password on this device only. Your recovery words, addresses and saved swaps stay the same."));
+    el("p","Only this device changes. Your recovery words, addresses and swaps stay the same."));
   const oldPass=input("Current password","current-password",passwordPage);
   const newPass=input("New password","new-password",passwordPage);
   const again=input("Repeat new password","repeat-password",passwordPage);
@@ -593,11 +612,11 @@ function dashboard(account, current,scanId) {
   },"primary");
   passwordPage.append(message,savePassword);
   passwordPage.onkeydown=e=>{if(e.key==="Enter"&&e.target.tagName==="INPUT")savePassword.click()};
-  register(passwordPage,"Update how you unlock this wallet");
+  register(passwordPage,"password");
   const recovery=recoveryInfo(record.version);
   recovery.prepend(el("p","Master fingerprint · "+account.fingerprint,"identifier"));
-  register(recovery,"Account fingerprint and derivation paths");
-  register(details,"EVM wallets, price feeds and balance rules");
+  register(recovery,"recovery");
+  register(details,"sources");
   const tools = el("div", "", "wallet-tools");
   let activity;
   if(operator){
@@ -625,10 +644,10 @@ function dashboard(account, current,scanId) {
   {
     const receive = el("details");
     receive.id = "xbt-receive";
-    receive.append(el("summary","Original XBT address proof · index 0"),
+    receive.append(el("summary","XBT address proof"),
       el("p","Bitcoin Blake2b only. BTC uses the same address prefix. Keep this wallet empty until the swap checks pass."),
       el("code",account.receive.address,"receive-address"),
-      el("p","Native SegWit · " + account.receive.path),
+      el("p","Original address · index 0 · Native SegWit · " + account.receive.path),
       el("p","The wallet signed a local ownership check. The file below contains only the public address, derivation path, public key and signature."));
     receive.append(button("Save public address proof", e => {
       if (!e.isTrusted || current !== session || document.hidden) return;
@@ -639,8 +658,8 @@ function dashboard(account, current,scanId) {
       a.click();
       setTimeout(()=>URL.revokeObjectURL(a.href),5000);
     }));
-    register(receive,"Save a signed public address proof");
-    if(operator)register(depositCheck(account,current),"Check a transaction output against your node");
+    register(receive,"proof");
+    if(operator)register(depositCheck(account,current),"verify");
   }
   let lastRead=0,lastCheck=0,lastPrice=0,previousXmr,lastScan=0,scanError="",prompt;
   const xmrRow=panel.querySelector('[aria-label="XMR details"]')?.closest(".asset");
@@ -878,12 +897,12 @@ function dashboard(account, current,scanId) {
         showRecords=panel(slot,account,record,
           ()=>session===current&&stage==="unlocked"&&!document.hidden&&window===top,
           {el,input,button});
-        activity=register(slot.firstElementChild,"Review saved offers and settlement progress");
+        activity=register(slot.firstElementChild,"swaps");
         swaps.disabled=false;
         if(location.hash==="#activity"&&current===session){openTools.click();activity.click()}
       }).catch(()=>menuList.append(el("p","Swap records unavailable.")));
     }
-    register(swapBackups(current,operator),"Export or restore an encrypted swap file");
+    register(swapBackups(current,operator),"backups");
   }
   // Keep open forms in place. Background reads never request permissions or
   // extend the unlock period, and a slow native read cannot overlap the next.

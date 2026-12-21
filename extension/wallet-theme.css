@@ -316,10 +316,18 @@ header #wallet-home:focus-visible{outline:2px solid #ffb588;outline-offset:2px}
   #setup .tool-list{grid-template-columns:1fr 1fr}
   #setup .tool-list .tool-link:last-child:nth-child(odd){grid-column:1/-1}
 }
-#setup .tool-link{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;width:100%;margin:0;text-align:left;background:#f7f6ef;color:#122c41;border:1px solid #e6e5dc;border-radius:12px;padding:12px 14px;font-size:14px}
+#setup .tool-link{display:grid;grid-template-columns:22px minmax(0,1fr) 9px;gap:10px;align-items:center;width:100%;margin:0;text-align:left;background:#f7f6ef;color:#122c41;border:1px solid #e6e5dc;border-radius:12px;padding:12px 14px;font-size:14px}
 #setup .tool-link:hover{background:#fff0df;border-color:#ef9e70}
-.tool-link span{font-size:12px;color:#506578;font-weight:550}
-.tool-link:after{grid-column:2;grid-row:1/3;content:"";border:solid #b3430c;border-width:2px 2px 0 0;width:7px;height:7px;transform:rotate(45deg)}
+.tool-link svg{width:20px;height:20px;stroke:#a63e10;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;fill:none}
+#setup .tool-list .tool-link{min-height:45px;padding:10px 12px;line-height:1.35}
+#setup details.wallet-help{padding:0;margin:8px 0;border:1px solid #dce1dc;border-radius:12px;background:#fffefa}
+#setup details.wallet-help>summary{cursor:pointer;padding:12px;font-size:13px;color:#18374f;font-weight:650;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px}
+#setup details.wallet-help>summary::-webkit-details-marker{display:none}
+#setup details.wallet-help>summary:after{content:"";flex:none;width:6px;height:6px;margin-right:3px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+#setup details.wallet-help[open]>summary:after{transform:rotate(225deg)}
+#setup details.wallet-help>p{padding:6px 12px 12px;margin:0}
+#setup details.wallet-help>summary:focus-visible{outline:2px solid #b2440c;outline-offset:-2px;border-radius:12px}
+.tool-link:after{grid-column:3;grid-row:1;content:"";border:solid #b3430c;border-width:2px 2px 0 0;width:7px;height:7px;transform:rotate(45deg)}
 .tool-page .identifier{text-align:left;color:#17364c;font-weight:700;font-size:14px}
 .tool-page code,.tool-page p{overflow-wrap:anywhere}
 .tool-page input[type=file]{max-width:100%}
@@ -1154,3 +1162,24 @@ header span {box-shadow:inset 0 0 0 1px #ffbd893d;border-radius:7px}
 .swap-lookup input::-webkit-search-cancel-button {display:none}
 #setup .swap-lookup button {width:auto;padding:8px 10px;margin:0;font-size:12px}
 #setup .swap-lookup button[hidden] {display:none}
+
+/* Server and network selectors */
+.connections .connection-intro{font-size:13px;line-height:1.45;margin:4px 0 12px}
+.connections #servers section,.connections #xmr-settings{
+  display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px;align-items:center;
+  margin:9px 0;padding:12px;
+}
+.connections :is(#servers,#xmr-settings) label{
+  display:flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap;padding:0;
+}
+.connections :is(#servers,#xmr-settings) label img{width:20px;height:20px}
+.connections :is(#servers,#xmr-settings) select{
+  width:100%;margin:0;min-width:0;font-size:13px;
+}
+.connections #xmr-settings :is(p,button){grid-column:1/-1}
+.connections #xmr-settings p{font-size:12px;line-height:1.45}
+.connections #servers section:has(input[hidden]) :is(div,small){grid-column:1/-1;grid-row:auto}
+.connections .refresh-options p{line-height:1.45}
+@media(max-width:336px){
+  .connections #xmr-settings select{grid-column:1/-1}
+}

@@ -3,10 +3,10 @@
 <link rel="stylesheet" href="wallet-theme.css">
 <body class="popup connections"><header><button id="wallet-home" type="button" aria-label="Wallet home" title="Wallet home"><img src="mark.svg" alt="">Paperclip DEX Wallet <span>Beta</span></button><button id="back-wallet">Back</button></header>
 <h1>Wallet connections</h1>
-<p>Choose a server for each asset. The wallet scans and signs in your browser.</p>
+<p class="connection-intro">Keys stay in your browser. Public servers see your IP.</p>
 <details class="setup-check">
 <summary>Check swap setup</summary>
-<p>Check network access and encrypted backup storage before depositing. For Monero swaps, choose Public RPC with fallback.</p>
+<p>Test network access and encrypted backup storage. Monero swaps require Public RPC with fallback.</p>
 <label for="check-route">Swap pair</label>
 <select id="check-route"></select>
 <button type="button" id="test-route">Check setup</button>
@@ -18,7 +18,7 @@
 <p>Fulcrum and ElectrumX can serve WSS directly. For TCP or TLS ports, <a href="https://github.com/connorslab/paperclip-electrum-adapter#quick-start" target="_blank" rel="noreferrer">set up the Paperclip Electrum Adapter ↗</a> on your server. Keep credentials out of URLs.</p></details>
 <div id="servers"></div>
 <section id="xmr-settings">
-  <label for="xmr-mode">Monero (XMR)</label>
+  <label for="xmr-mode" title="Monero"><img src="XMR.png" alt="">XMR</label>
   <select id="xmr-mode">
     <option value="default">Public RPC with fallback</option>
     <option value="us.node.monero.one">Monero.one only</option>
@@ -31,11 +31,11 @@
 </section>
 <section class="refresh-options">
   <label>Auto-refresh BTC, XBT and LTC <input type="checkbox" id="auto" aria-describedby="auto-note"></label>
-  <p id="auto-note">Every minute while open. Pending deposits and immature rewards refresh every 30 seconds.</p>
+  <p id="auto-note">Every minute while open. Pending and immature balances update every 30 seconds.</p>
   <label>Auto-sync Monero <input type="checkbox" id="auto-xmr" aria-describedby="xmr-note"></label>
-  <p id="xmr-note">On unlock and every two minutes while unlocked, even with the popup closed. Turn off for manual scans.</p>
+  <p id="xmr-note">On unlock, then every two minutes while unlocked, even with the popup closed.</p>
 </section>
-<p class="privacy-note">Paperclip’s public BTC and XBT bridge sees your IP and script hashes. Swap checks also use independent public sources. Testing contacts the selected server without sending a payment.</p>
+<p class="privacy-note">Paperclip’s BTC and XBT bridge sees your IP and script hashes. Swap checks also use independent public sources. Tests contact servers without sending funds.</p>
 <div class="connection-actions">
   <p role="status" id="status"></p>
   <button id="save">Save connections</button><button id="reset">Use defaults</button>

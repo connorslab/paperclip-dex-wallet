@@ -17,7 +17,7 @@ async function init(){
   const show=()=>{
     $('xmr-description').textContent=mode.value==='linked'
       ? 'The previous external wallet is separate. Choose a server to switch to your built-in Monero account. Your external funds stay in the original wallet.'
-      : (mode.value==='default'?'Monero.one, then Seth for Privacy if unavailable. Swap verification also uses a second node and can fall back to xmr.marritt.ca. ':'Only '+mode.value+' will be contacted for sync. Choose the default for swaps. ')+
+      : (mode.value==='default'?'Monero.one → Seth for Privacy. Swaps check two nodes, with xmr.marritt.ca as backup. ':'Only '+mode.value+' will be contacted for sync. Choose the default for swaps. ')+
         'Nodes see your IP. Your keys stay on this device.';
     test.disabled=mode.value==='linked';
     result.textContent='';
@@ -42,11 +42,16 @@ async function init(){
   for(const [coin,def] of Object.entries(defaults)){
     const make=tag=>document.createElement(tag);
     const card=make('section'),line=make('div'),label=make('label'),input=make('input'),button=make('button'),result=make('small');
-    label.textContent=({XBT:'Bitcoin Blake2b',BTC:'Bitcoin',LTC:'Litecoin'})[coin]+' ('+coin+')';
+    const icon=make('img');
+    icon.src=coin+'.png';
+    icon.alt='';
+    label.title=({XBT:'Bitcoin Blake2b',BTC:'Bitcoin',LTC:'Litecoin'})[coin];
+    label.append(icon,coin);
     label.htmlFor=input.id=coin;button.textContent='Test';
     button.setAttribute('aria-label','Test '+coin+' connection');
     result.id=coin+'-result';
     input.setAttribute('aria-describedby',result.id);
+    input.setAttribute('aria-label',label.title+' ('+coin+') server');
     input.autocomplete='off';
     input.autocapitalize='none';
     const mode=make('select');

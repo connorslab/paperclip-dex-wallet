@@ -6,6 +6,14 @@ async () => {
     const api = globalThis.browser ?? chrome;
     check(api.runtime.id && !api.runtime.getManifest().permissions.includes("nativeMessaging"));
     check(typeof globalThis.paperclip?.dispatch === "function");
+    stage = "wallet setup help";
+    {
+      const help=document.querySelector("#setup details.wallet-help");
+      check(help && !help.open && help.querySelector("summary"));
+      help.open=true;
+      check(help.innerText.includes("256 bits"));
+      help.open=false;
+    }
     stage = "wallet send amounts";
     {
       const {sendMax}=await import("./send-max.mjs");

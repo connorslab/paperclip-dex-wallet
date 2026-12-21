@@ -16,6 +16,8 @@ check = """typeof globalThis.paperclip?.dispatch === "function" &&
  !/[�□ÃÂ]|desktop helper|WSL2|Linux components/i.test(document.body.innerText) &&
  (!location.pathname.endsWith("/settings.html") ||
    (document.querySelectorAll("#check-route option").length === 14 &&
+    document.querySelectorAll("#servers label img, #xmr-settings label img").length === 4 &&
+    ["BTC","XBT","LTC"].every(coin => document.querySelector('label[for="'+coin+'"]')?.textContent === coin) &&
     document.getElementById("xmr-mode").value === "default" &&
     document.getElementById("BTC")?.value === "bitcoin.stackwallet.com" &&
     document.getElementById("XBT")?.value === "pool.paperclip-xbt.xyz")) &&
