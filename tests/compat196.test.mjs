@@ -205,3 +205,39 @@ test("recompute both txid and index before pinning, reject missing, unreadable o
   s.funding={txid:first.txid,vout:0};
   await assert.rejects(findPayerOutput(s,io,next.txid));
 });
+
+test("0.19.7 short Nostr offers expire with the signed offer, legacy tags still work",async()=>{
+  const active=(ttl,t=now)=>activeListing([event(fixture.offer,ttl)],fixture.offer.id,fixture.maker,t);
+  assert.equal(await active(1800),true);
+  assert.equal(await active(3600),true);
+  assert.equal(await active(1800,now+1800),false);
+  for(const bad of [1799,1801,3601])assert.equal(await active(bad),false);
+  await assert.rejects(openEvent(event(fixture.revoke,1800),key,now));
+  await assert.rejects(openEvent(event(fixture.v23,1800),key,now));
+});
+test("unknown transports do not substitute for a direct Nostr route",async()=>{
+  const {hasDirectNostr}=await import("../extension/peer.mjs");
+  const ok=s=>hasDirectNostr(new TextEncoder().encode(s));
+  assert.equal(ok("newnet,b.other,nostr"),true);
+  for(const bad of ["newnet","b.nostr","nostr,b.nostr","nostr,nostr","x".repeat(251)+",nostr"])
+    assert.equal(ok(bad),false);
+});
+test("EVM/XMR funding windows preserve previously signed locks",async()=>{
+  const {xmrFundingDeadline:deadline}=await import("../extension/operator-xmr-evm.mjs");
+  assert.equal(deadline(now,14400,false),now+5558);
+  assert.equal(deadline(now,14400,true),now+7200);
+  assert.equal(deadline(now,28800,true),now+10800);
+  assert.equal(deadline(now,14400,false,now+4375),now+4375);
+  assert.throws(()=>deadline(now,14400,false,now+7201));
+  assert.throws(()=>deadline(now,14400,false,now+1800));
+});
+
+test("0.19.7 fork SMSG 2.3 short offer with an additional network",async()=>{
+  const {default:stock}=await import("./fork197.json",{with:{type:"json"}});
+  const {verifyOfferEvent}=await import("../extension/peer.mjs");
+  const listing={id:stock.offer.id,pay:"BTC",get:"XBT",send:"31000",receive:"10000000",
+    minimum:"10000000",variable:false,flexible:false,unit:2,lock:28800,kind:5,protocol:9,expires:now+1800};
+  const e=event(stock.offer,1800);
+  assert.equal(await verifyOfferEvent(listing,e,now),stock.maker);
+  await assert.rejects(verifyOfferEvent(listing,e,now+1800));
+});

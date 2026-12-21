@@ -6236,6 +6236,63 @@ zoo`.split("\n"));
     }
   });
 
+  // message-decode.mjs
+  function requireThat(ok, why) {
+    if (!ok) throw Error(why);
+  }
+  function decode2(raw, type, layout2 = schema[type], required = type !== 1) {
+    const b = unhex(raw);
+    requireThat(b[0] === type && b.length <= 65536, "Unexpected swap message");
+    let at = 1, last = 0;
+    function read3() {
+      let n = 0n;
+      for (let i = 0; i < 9 && at < b.length; i++) {
+        const x = b[at++];
+        n |= BigInt(x & 127) << BigInt(i * 7);
+        if (x < 128) {
+          requireThat(!i || x !== 0, "Nonminimal integer");
+          return n;
+        }
+      }
+      throw Error("Malformed integer");
+    }
+    const fields = [];
+    while (at < b.length) {
+      const tag2 = Number(read3()), field2 = Math.floor(tag2 / 8), wire2 = tag2 % 8;
+      requireThat(
+        field2 > last && layout2[field2 - 1] === (wire2 === 0 ? "i" : wire2 === 2 ? "b" : "!"),
+        "Unexpected field"
+      );
+      last = field2;
+      const value = read3();
+      requireThat(value > 0n, "Default field");
+      if (!wire2) fields[field2] = value;
+      else {
+        requireThat(value <= BigInt(b.length - at), "Truncated field");
+        fields[field2] = b.slice(at, at + Number(value));
+        at += Number(value);
+      }
+    }
+    if (required)
+      for (let i = 1; i <= layout2.length; i++)
+        requireThat(fields[i] !== void 0, "Missing field");
+    return fields;
+  }
+  var schema;
+  var init_message_decode = __esm({
+    "message-decode.mjs"() {
+      init_transaction();
+      schema = {
+        1: "iiiiiiiiii----iii--ib",
+        5: "ibiiibbbbb",
+        7: "bbbbbbbbbb",
+        8: "bbb",
+        9: "bbb",
+        10: "bb"
+      };
+    }
+  });
+
   // envelope.mjs
   function signedHash(header, recipient, payload) {
     check4(header.length === 64 && header[0] === 2 && header[1] === 3 && recipient.length === 33);
@@ -6279,9 +6336,10 @@ zoo`.split("\n"));
     check4(
       raw.length >= 124 && raw[8] === 2 && (bound || raw[9] === 1) && raw[10] === 0 && read2(raw.slice(104, 108)) === raw.length - 108 && raw[39] >= 2 && raw[39] <= 3
     );
+    const expiration = Number(tag2("expiration")[0]);
     const stamp = raw.slice(11, 19), sent = read2(stamp), ttl = read2(raw.slice(19, 23));
     check4(
-      Number.isSafeInteger(sent) && sent <= now + 60 && sent <= created_at + 60 && ttl > 0 && ttl <= 7 * 86400 && sent + ttl > now && String(sent + ttl) === tag2("expiration")[0]
+      Number.isSafeInteger(sent) && sent <= now + 60 && sent <= created_at + 60 && ttl > 0 && ttl <= 7 * 86400 && sent + ttl > now && Number.isSafeInteger(expiration) && String(expiration) === tag2("expiration")[0] && expiration > now && expiration <= sent + ttl
     );
     if (requiredWork !== void 0) await verifyWork(raw, requiredWork);
     const iv = raw.slice(23, 39), cipher = raw.slice(108);
@@ -6333,6 +6391,11 @@ zoo`.split("\n"));
         format: "compact"
       })
     );
+    if (expiration !== sent + ttl) {
+      check4(payload[0] === 1 && ttl === 3600);
+      const duration = decode2(hex3(payload), 1, "iiiiiiiiii----iiii-ibb")[7];
+      check4(duration >= 600n && duration < 3600n && expiration === sent + Number(duration));
+    }
     return {
       id: hex3(concat(stamp.reverse(), ripemd160(raw.slice(8)))),
       sent,
@@ -6346,6 +6409,7 @@ zoo`.split("\n"));
   var utf8, read2, hash160, check4, tagHash;
   var init_envelope = __esm({
     "envelope.mjs"() {
+      init_message_decode();
       init_crypto_lib();
       init_transaction();
       utf8 = (s) => new TextEncoder().encode(s);
@@ -10466,6 +10530,7 @@ zoo`.split("\n"));
   init_envelope();
 
   // peer.mjs
+  init_message_decode();
   init_crypto_lib();
   init_transaction();
   init_swap_sign();
@@ -10595,55 +10660,6 @@ zoo`.split("\n"));
   var directCoins = { 2: "BTC", 22: "XBT", 3: "LTC" };
   var reviewCoins = { ...directCoins, 6: "XMR", 19: "ETH", 21: "USDC" };
   var maximum = 10000000n * 100000000n;
-  function requireThat(ok, why) {
-    if (!ok) throw Error(why);
-  }
-  var schema = {
-    1: "iiiiiiiiii----iii--ib",
-    5: "ibiiibbbbb",
-    7: "bbbbbbbbbb",
-    8: "bbb",
-    9: "bbb",
-    10: "bb"
-  };
-  function decode2(raw, type, layout2 = schema[type], required = type !== 1) {
-    const b = unhex(raw);
-    requireThat(b[0] === type && b.length <= 65536, "Unexpected swap message");
-    let at = 1, last = 0;
-    function read3() {
-      let n = 0n;
-      for (let i = 0; i < 9 && at < b.length; i++) {
-        const x = b[at++];
-        n |= BigInt(x & 127) << BigInt(i * 7);
-        if (x < 128) {
-          requireThat(!i || x !== 0, "Nonminimal integer");
-          return n;
-        }
-      }
-      throw Error("Malformed integer");
-    }
-    const fields = [];
-    while (at < b.length) {
-      const tag2 = Number(read3()), field2 = Math.floor(tag2 / 8), wire2 = tag2 % 8;
-      requireThat(
-        field2 > last && layout2[field2 - 1] === (wire2 === 0 ? "i" : wire2 === 2 ? "b" : "!"),
-        "Unexpected field"
-      );
-      last = field2;
-      const value = read3();
-      requireThat(value > 0n, "Default field");
-      if (!wire2) fields[field2] = value;
-      else {
-        requireThat(value <= BigInt(b.length - at), "Truncated field");
-        fields[field2] = b.slice(at, at + Number(value));
-        at += Number(value);
-      }
-    }
-    if (required)
-      for (let i = 1; i <= layout2.length; i++)
-        requireThat(fields[i] !== void 0, "Missing field");
-    return fields;
-  }
 
   // listing.mjs
   init_transaction();

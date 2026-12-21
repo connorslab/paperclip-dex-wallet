@@ -1,3 +1,4 @@
+import {decode} from "./message-decode.mjs";
 // Verify both layers. A relay event signer can differ from the inner SMSG maker.
 import { sha256, ripemd160, secp256k1 as ec, schnorr } from "./crypto-lib.js";
 import { hex, unhex, concat } from "./transaction.mjs";
@@ -72,6 +73,7 @@ export async function openEvent(event, recipient, now, requiredWork) {
       raw[39] >= 2 &&
       raw[39] <= 3,
   );
+  const expiration = Number(tag("expiration")[0]);
   const stamp = raw.slice(11, 19),
     sent = read(stamp),
     ttl = read(raw.slice(19, 23));
@@ -82,7 +84,9 @@ export async function openEvent(event, recipient, now, requiredWork) {
       ttl > 0 &&
       ttl <= 7 * 86400 &&
       sent + ttl > now &&
-      String(sent + ttl) === tag("expiration")[0],
+      Number.isSafeInteger(expiration) &&
+      String(expiration) === tag("expiration")[0] &&
+      expiration > now && expiration <= sent + ttl,
   );
   if (requiredWork !== undefined) await verifyWork(raw,requiredWork);
   const iv = raw.slice(23, 39),
@@ -145,6 +149,13 @@ export async function openEvent(event, recipient, now, requiredWork) {
         format: "compact",
       }),
   );
+  if (expiration !== sent + ttl) {
+    // Short offers retain an hour-long SMSG envelope. Only the signed
+    // offer lifetime can shorten the relay tag, never a bid or a reply.
+    check(payload[0] === 1 && ttl === 3600);
+    const duration = decode(hex(payload), 1, "iiiiiiiiii----iiii-ibb")[7];
+    check(duration >= 600n && duration < 3600n && expiration === sent + Number(duration));
+  }
   return {
     id: hex(concat(stamp.reverse(), ripemd160(raw.slice(8)))),
     sent,

@@ -8233,6 +8233,63 @@ zoo`.split("\n"));
     }
   });
 
+  // message-decode.mjs
+  function requireThat(ok, why) {
+    if (!ok) throw Error(why);
+  }
+  function decode(raw, type, layout2 = schema[type], required = type !== 1) {
+    const b2 = unhex(raw);
+    requireThat(b2[0] === type && b2.length <= 65536, "Unexpected swap message");
+    let at = 1, last = 0;
+    function read2() {
+      let n2 = 0n;
+      for (let i = 0; i < 9 && at < b2.length; i++) {
+        const x = b2[at++];
+        n2 |= BigInt(x & 127) << BigInt(i * 7);
+        if (x < 128) {
+          requireThat(!i || x !== 0, "Nonminimal integer");
+          return n2;
+        }
+      }
+      throw Error("Malformed integer");
+    }
+    const fields2 = [];
+    while (at < b2.length) {
+      const tag2 = Number(read2()), field2 = Math.floor(tag2 / 8), wire = tag2 % 8;
+      requireThat(
+        field2 > last && layout2[field2 - 1] === (wire === 0 ? "i" : wire === 2 ? "b" : "!"),
+        "Unexpected field"
+      );
+      last = field2;
+      const value2 = read2();
+      requireThat(value2 > 0n, "Default field");
+      if (!wire) fields2[field2] = value2;
+      else {
+        requireThat(value2 <= BigInt(b2.length - at), "Truncated field");
+        fields2[field2] = b2.slice(at, at + Number(value2));
+        at += Number(value2);
+      }
+    }
+    if (required)
+      for (let i = 1; i <= layout2.length; i++)
+        requireThat(fields2[i] !== void 0, "Missing field");
+    return fields2;
+  }
+  var schema;
+  var init_message_decode = __esm({
+    "message-decode.mjs"() {
+      init_transaction();
+      schema = {
+        1: "iiiiiiiiii----iii--ib",
+        5: "ibiiibbbbb",
+        7: "bbbbbbbbbb",
+        8: "bbb",
+        9: "bbb",
+        10: "bb"
+      };
+    }
+  });
+
   // envelope.mjs
   var envelope_exports = {};
   __export(envelope_exports, {
@@ -8282,9 +8339,10 @@ zoo`.split("\n"));
     check(
       raw.length >= 124 && raw[8] === 2 && (bound || raw[9] === 1) && raw[10] === 0 && read(raw.slice(104, 108)) === raw.length - 108 && raw[39] >= 2 && raw[39] <= 3
     );
+    const expiration = Number(tag2("expiration")[0]);
     const stamp = raw.slice(11, 19), sent2 = read(stamp), ttl = read(raw.slice(19, 23));
     check(
-      Number.isSafeInteger(sent2) && sent2 <= now5 + 60 && sent2 <= created_at + 60 && ttl > 0 && ttl <= 7 * 86400 && sent2 + ttl > now5 && String(sent2 + ttl) === tag2("expiration")[0]
+      Number.isSafeInteger(sent2) && sent2 <= now5 + 60 && sent2 <= created_at + 60 && ttl > 0 && ttl <= 7 * 86400 && sent2 + ttl > now5 && Number.isSafeInteger(expiration) && String(expiration) === tag2("expiration")[0] && expiration > now5 && expiration <= sent2 + ttl
     );
     if (requiredWork !== void 0) await verifyWork(raw, requiredWork);
     const iv = raw.slice(23, 39), cipher = raw.slice(108);
@@ -8336,6 +8394,11 @@ zoo`.split("\n"));
         format: "compact"
       })
     );
+    if (expiration !== sent2 + ttl) {
+      check(payload[0] === 1 && ttl === 3600);
+      const duration = decode(hex2(payload), 1, "iiiiiiiiii----iiii-ibb")[7];
+      check(duration >= 600n && duration < 3600n && expiration === sent2 + Number(duration));
+    }
     return {
       id: hex2(concat(stamp.reverse(), ripemd160(raw.slice(8)))),
       sent: sent2,
@@ -8349,6 +8412,7 @@ zoo`.split("\n"));
   var utf8, read, hash1602, check, tagHash;
   var init_envelope = __esm({
     "envelope.mjs"() {
+      init_message_decode();
       init_crypto_lib();
       init_transaction();
       utf8 = (s) => new TextEncoder().encode(s);
@@ -8605,19 +8669,19 @@ zoo`.split("\n"));
     return standard !== null && (version2 === standard || version2 === 9);
   }
   function utxoMinimum(chain2) {
-    requireThat(Object.values(directCoins).includes(chain2), "Unsupported UTXO chain");
+    requireThat2(Object.values(directCoins).includes(chain2), "Unsupported UTXO chain");
     return chain2 === "LTC" ? 100000n : 25000n;
   }
   function validAmounts(a, b2, o, payment) {
     return o[6] >= utxoMinimum(a) && o[6] <= o[4] && o[4] <= maximum && o[5] >= utxoMinimum(b2) && o[5] <= maximum && payment >= utxoMinimum(b2);
   }
-  function requireThat(ok, why) {
+  function requireThat2(ok, why) {
     if (!ok) throw Error(why);
   }
   function varint(n2) {
     const out = [];
     n2 = BigInt(n2);
-    requireThat(n2 >= 0n && n2 <= 0x7fffffffffffffffn, "Bad integer");
+    requireThat2(n2 >= 0n && n2 <= 0x7fffffffffffffffn, "Bad integer");
     while (n2 > 127n) {
       out.push(Number(n2 & 127n) | 128);
       n2 >>= 7n;
@@ -8635,44 +8699,6 @@ zoo`.split("\n"));
     });
     return hex2(concat(...chunks));
   }
-  function decode(raw, type, layout2 = schema[type], required = type !== 1) {
-    const b2 = unhex(raw);
-    requireThat(b2[0] === type && b2.length <= 65536, "Unexpected swap message");
-    let at = 1, last = 0;
-    function read2() {
-      let n2 = 0n;
-      for (let i = 0; i < 9 && at < b2.length; i++) {
-        const x = b2[at++];
-        n2 |= BigInt(x & 127) << BigInt(i * 7);
-        if (x < 128) {
-          requireThat(!i || x !== 0, "Nonminimal integer");
-          return n2;
-        }
-      }
-      throw Error("Malformed integer");
-    }
-    const fields2 = [];
-    while (at < b2.length) {
-      const tag2 = Number(read2()), field2 = Math.floor(tag2 / 8), wire = tag2 % 8;
-      requireThat(
-        field2 > last && layout2[field2 - 1] === (wire === 0 ? "i" : wire === 2 ? "b" : "!"),
-        "Unexpected field"
-      );
-      last = field2;
-      const value2 = read2();
-      requireThat(value2 > 0n, "Default field");
-      if (!wire) fields2[field2] = value2;
-      else {
-        requireThat(value2 <= BigInt(b2.length - at), "Truncated field");
-        fields2[field2] = b2.slice(at, at + Number(value2));
-        at += Number(value2);
-      }
-    }
-    if (required)
-      for (let i = 1; i <= layout2.length; i++)
-        requireThat(fields2[i] !== void 0, "Missing field");
-    return fields2;
-  }
   function proofHash(label2, pub4, id5) {
     return sha256(
       concat(utf82("proof " + label2 + " owned for swap"), pub4, unhex(id5, 28))
@@ -8684,8 +8710,8 @@ zoo`.split("\n"));
     const seen2 = /* @__PURE__ */ new Set();
     for (const route2 of routes) {
       const name = route2.startsWith("b.") ? route2.slice(2) : route2;
-      if (!["smsg", "simplex", "nostr"].includes(name) || seen2.has(name))
-        return false;
+      if (!["smsg", "simplex", "nostr"].includes(name)) continue;
+      if (seen2.has(name)) return false;
       seen2.add(name);
     }
     return routes.includes("nostr");
@@ -8701,7 +8727,7 @@ zoo`.split("\n"));
     const direct2 = utxoProtocol(o.get, o.pay);
     const xmr = o.get === "XMR" || o.pay === "XMR";
     const matchProtocol = evmCount ? evmCount === 1 && (o.protocol === 1 || o.protocol === 2 || o.protocol === 9 && [o.pay, o.get].includes("XBT")) && o.kind === 7 && text7.decode(m[22]).toLowerCase() === escrow3 : (direct2 ? matchesProtocol(o.get, o.pay, o.protocol) : xmr && [8, 9].includes(o.protocol)) && o.kind === 5 && m[15] > 0n && m[16] > 0n && (!direct2 || m[7] >= 600n && m[7] <= 172800n && validAmounts(o.get, o.pay, m, m[5]));
-    requireThat(
+    requireThat2(
       msg.id === o.id && matchProtocol && Number(m[1]) === o.protocol && reviewCoins[m[2]] === o.get && reviewCoins[m[3]] === o.pay && o.pay !== o.get && String(m[4]) === o.receive && String(m[5]) === o.send && String(m[6]) === o.minimum && msg.sent + Number(m[7]) === o.expires && o.expires > now5 && Number(m[8]) === o.unit && Number(m[9]) === o.lock && Number(m[10]) === o.kind && (m[17] ?? 0n) === BigInt(o.variable) && (m[18] ?? 0n) === BigInt(o.flexible) && hasDirectNostr(m[21]),
       "Signed offer differs from displayed terms"
     );
@@ -8709,16 +8735,16 @@ zoo`.split("\n"));
   }
   function proven(proof, label2, id5) {
     const pub4 = proof.slice(0, 33);
-    requireThat(
+    requireThat2(
       proof.length === 97 && secp256k1.verify(proof.slice(33), proofHash(label2, pub4, id5), pub4, options),
       "Invalid " + label2 + " ownership proof"
     );
     return pub4;
   }
   function fillAmount(full, payment, min2, variable, requested) {
-    requireThat(min2 > 0n && payment > 0n && requested >= min2 && requested <= full && (requested === full || variable === true), "Invalid fill size");
+    requireThat2(min2 > 0n && payment > 0n && requested >= min2 && requested <= full && (requested === full || variable === true), "Invalid fill size");
     const amount6 = (payment * requested + full - 1n) / full;
-    requireThat(
+    requireThat2(
       (amount6 * full - payment * requested) * 10000n <= payment * requested,
       "Partial fill outside fixed rate"
     );
@@ -8729,12 +8755,12 @@ zoo`.split("\n"));
     const ids = directCoins;
     const a = ids[o[2]], b2 = ids[o[3]];
     const protocol = utxoProtocol(a, b2);
-    requireThat(
+    requireThat2(
       approved2.network === network && approved2.offer === offer.id && o[7] > 0n && (network !== "main" || (approved2.minimum === void 0 || BigInt(approved2.minimum) === o[6]) && (approved2.variable === void 0 || approved2.variable === (o[17] === 1n)) && (approved2.flexible === void 0 || approved2.flexible === false)) && (offer.sent === void 0 || Number.isSafeInteger(offer.sent) && BigInt(approved2.expires) <= BigInt(offer.sent) + o[7]) && approved2.maker === offer.src && !!approved2.maker && !!approved2.taker && approved2.maker !== approved2.taker && a && b2 && a !== b2 && a === approved2.get && b2 === approved2.pay && (network === "main" ? matchesProtocol(a, b2, Number(o[1])) && (approved2.protocol ?? protocol) === Number(o[1]) : matchesProtocol(a, b2, Number(o[1])) && (approved2.protocol ?? protocol) === Number(o[1])) && o[10] === 5n && !o[18] && (!o[17] || o[17] === 1n) && fillAmount(o[4], o[5], o[6], o[17] === 1n, BigInt(approved2.receive)) === BigInt(approved2.send) && validAmounts(a, b2, o, BigInt(approved2.send)) && o[8] === BigInt(approved2.unit) && o[9] === BigInt(approved2.lock) && o[15] > 0n && o[16] > 0n && o[15] <= BigInt(approved2.maxRate) && o[16] <= BigInt(approved2.maxRate) && hasDirectNostr(o[21]),
       "Offer outside approval"
     );
     const n2 = o[8] === 1n ? o[9] : (o[9] + 511n) / 512n;
-    requireThat(
+    requireThat2(
       [1n, 2n].includes(o[8]) && n2 > 0n && n2 <= 65535n,
       "Unsafe relative lock"
     );
@@ -8749,7 +8775,7 @@ zoo`.split("\n"));
   }
   function operatorBid(approved2, offer, keys, now5) {
     operatorTerms(approved2, offer);
-    requireThat(
+    requireThat2(
       Number.isSafeInteger(now5) && now5 >= 0 && hasOfferTime(approved2.expires, now5) && (offer.sent === void 0 || now5 >= offer.sent - 60) && (keys.identity === void 0 || hex2(secp256k1.getPublicKey(keys.identity)) === approved2.taker),
       "Invalid operator bid deadline or identity"
     );
@@ -8758,7 +8784,7 @@ zoo`.split("\n"));
   function messageTime(id5) {
     unhex(id5, 28);
     const time3 = Number(BigInt("0x" + id5.slice(0, 16)));
-    requireThat(Number.isSafeInteger(time3) && time3 > 0, "Invalid SMSG time");
+    requireThat2(Number.isSafeInteger(time3) && time3 > 0, "Invalid SMSG time");
     return time3;
   }
   function hasEnvelope(offer) {
@@ -8767,23 +8793,23 @@ zoo`.split("\n"));
   function operatorTerms(approved2, offer) {
     const protocol = utxoProtocol(approved2.get, approved2.pay);
     if (hasEnvelope(offer)) {
-      requireThat(
+      requireThat2(
         offer.signer === approved2.maker && offer.sent === messageTime(offer.id) && Number.isSafeInteger(offer.ttl) && offer.ttl > 0 && offer.ttl <= 7 * 86400 && Number.isSafeInteger(approved2.expires) && approved2.expires > offer.sent,
         "Invalid offer envelope"
       );
     }
-    requireThat(
+    requireThat2(
       protocol && approved2.maxRate === 1e5 && (approved2.protocol === void 0 || matchesProtocol(approved2.get, approved2.pay, approved2.protocol)) && (approved2.kind === void 0 || approved2.kind === 5) && (approved2.id === void 0 || approved2.id === offer.id) && (offer.signer === void 0 || offer.signer === offer.src) && [1, 2].includes(approved2.unit) && Number.isSafeInteger(approved2.lock) && unhex(approved2.destination, 20).some(Boolean) && secp256k1.utils.isValidPublicKey(unhex(approved2.maker, 33)) && secp256k1.utils.isValidPublicKey(unhex(approved2.taker, 33)),
       "Unsupported operator terms"
     );
     return terms(approved2, offer, "main");
   }
   function bidPayload(approved2, offer, keys, validFor, now5) {
-    requireThat(
+    requireThat2(
       Number.isSafeInteger(now5) && Number.isSafeInteger(approved2.expires) && now5 < approved2.expires && Number.isSafeInteger(validFor) && validFor >= 600 && validFor <= 3600,
       "Invalid bid time"
     );
-    requireThat(secp256k1.utils.isValidSecretKey(keys.view), "Invalid view key");
+    requireThat2(secp256k1.utils.isValidSecretKey(keys.view), "Invalid view key");
     const pub4 = secp256k1.getPublicKey(keys.share);
     const lock3 = secp256k1.getPublicKey(keys.lock);
     const local6 = [pub4, lock3, secp256k1.getPublicKey(keys.view)];
@@ -8808,11 +8834,11 @@ zoo`.split("\n"));
     );
   }
   function checkSwapKeys(keys) {
-    requireThat(keys.every((k) => k.length === 33 && secp256k1.utils.isValidPublicKey(k)) && new Set(keys.map((k) => hex2(k.slice(1)))).size === keys.length, "Repeated or invalid swap key");
+    requireThat2(keys.every((k) => k.length === 33 && secp256k1.utils.isValidPublicKey(k)) && new Set(keys.map((k) => hex2(k.slice(1)))).size === keys.length, "Repeated or invalid swap key");
   }
   function checkSpend(raw, prev, script, sequence, fee4, destination3) {
     const t2 = transaction(raw), [input] = t2.inputs, [out] = t2.outputs;
-    requireThat(
+    requireThat2(
       t2.version === 2 && !t2.segwit && t2.locktime === 0 && t2.inputs.length === 1 && !input.script.length && hex2(input.txid) === prev.txid && input.vout === prev.vout && input.sequence === sequence && t2.outputs.length === 1 && out.amount >= 546n && prev.amount - out.amount === fee4 && (destination3 ? hex2(out.script) === destination3 : /^0014[0-9a-f]{40}$/.test(hex2(out.script))),
       "Invalid spend outpoint, sequence, destination or fee"
     );
@@ -8826,7 +8852,7 @@ zoo`.split("\n"));
     };
   }
   function verifySig(chain2, tx, pub4, sig) {
-    requireThat(
+    requireThat2(
       sig.at(-1) === (chain2 === "XBT" ? 33 : 1) && secp256k1.verify(sig.slice(0, -1), spendDigest(chain2, tx), pub4, {
         ...options,
         format: "der"
@@ -8845,9 +8871,9 @@ zoo`.split("\n"));
   }
   function checkTimeline(approved2, messages) {
     const [offer, bid] = messages;
-    if (approved2.kind === 5) requireThat(messages.slice(1).every((m) => negotiated(approved2, m)), "Wrong SMSG version");
+    if (approved2.kind === 5) requireThat2(messages.slice(1).every((m) => negotiated(approved2, m)), "Wrong SMSG version");
     const start = messageTime(bid.id);
-    requireThat(
+    requireThat2(
       start >= offer.sent - 60 && hasOfferTime(approved2.expires, start),
       "Bid outside offer lifetime"
     );
@@ -8855,11 +8881,11 @@ zoo`.split("\n"));
     for (let i = 2; i < messages.length; i++) {
       const m = messages[i], stock = i !== 3 && stockReply(approved2, offer, bid, m);
       const time3 = stock ? m.received : messageTime(m.id);
-      if (i !== 3 && !stock) requireThat(
+      if (i !== 3 && !stock) requireThat2(
         m.bound === true && m.signer === approved2.maker && m.sent === time3 && Number.isSafeInteger(m.ttl) && m.ttl > 0 && m.ttl <= 7 * 86400,
         "Unauthenticated maker reply"
       );
-      requireThat(
+      requireThat2(
         time3 >= prior - 60 && (i !== 2 || time3 < start + 600 + 60),
         "Out-of-order swap message"
       );
@@ -8867,7 +8893,7 @@ zoo`.split("\n"));
     }
   }
   async function inspectTranscript(approved2, messages, network) {
-    requireThat(
+    requireThat2(
       messages.length >= 3 && messages.length <= 6,
       "Incomplete transcript"
     );
@@ -8878,19 +8904,19 @@ zoo`.split("\n"));
     const ids = /* @__PURE__ */ new Set();
     const [, f2, l, s, c, r] = messages.map(({ id: id5, src, dst, payload, signer, bound }, i) => {
       unhex(id5, 28);
-      requireThat(!ids.has(id5), "Duplicate envelope");
+      requireThat2(!ids.has(id5), "Duplicate envelope");
       ids.add(id5);
       const forward = i === 1 || i === 3;
       if (i)
-        requireThat(
+        requireThat2(
           src === (forward ? approved2.taker : approved2.maker) && (network !== "main" || (signer === void 0 || signer === src) && (bound === void 0 || bound === true || !forward && authenticated && stockReply(approved2, offer, bid, messages[i]))) && dst === (forward ? approved2.maker : approved2.taker),
           "Unexpected peer"
         );
       const m = decode(payload, types[i]);
-      if (i > 1) requireThat(hex2(m[1]) === bid.id, "Wrong bid");
+      if (i > 1) requireThat2(hex2(m[1]) === bid.id, "Wrong bid");
       return m;
     });
-    requireThat(
+    requireThat2(
       f2[1] === BigInt(approved2.kind === 5 ? bidVersion(approved2) : 8) && hex2(f2[2]) === offer.id && f2[3] >= 600n && f2[3] <= (authenticated ? 600n : 3600n) && f2[4] === BigInt(approved2.receive) && f2[5] === BigInt(approved2.send) && hex2(f2[9]) === approved2.destination && f2[9].length === 20 && hex2(f2[10]) === hex2(utf82("nostr")) && secp256k1.utils.isValidSecretKey(f2[7]) && secp256k1.utils.isValidSecretKey(l[3]),
       "Changed bid"
     );
@@ -8899,7 +8925,7 @@ zoo`.split("\n"));
     checkSwapKeys([x, y2, follower, leader, secp256k1.getPublicKey(f2[7]), secp256k1.getPublicKey(l[3])]);
     const joint2 = secp256k1.Point.fromBytes(x).add(secp256k1.Point.fromBytes(y2)).toBytes(true);
     const script = lockScript(leader, follower), back = refundScript(leader, follower, csv);
-    requireThat(
+    requireThat2(
       hex2(script) === hex2(l[6]) && hex2(back) === hex2(l[8]),
       "Bad lock or refund script"
     );
@@ -8926,7 +8952,7 @@ zoo`.split("\n"));
     }
     let claim;
     if (c) {
-      requireThat(
+      requireThat2(
         hex2(proven(c[3], "key", bid.id)) === hex2(leader),
         "Wrong leader"
       );
@@ -8958,7 +8984,7 @@ zoo`.split("\n"));
     };
   }
   async function verifyLocks(approved2, messages, locks) {
-    requireThat(
+    requireThat2(
       [5, 6].includes(messages.length) && locks.length === messages.length - 4,
       "Missing lock proof"
     );
@@ -8970,7 +8996,7 @@ zoo`.split("\n"));
     return t2;
   }
   async function fundSecond(approved2, messages, locks, deposit2, key2, changeKey) {
-    requireThat(messages.length === 5, "Unexpected funding stage");
+    requireThat2(messages.length === 5, "Unexpected funding stage");
     const { b: b2, second, joint: joint2 } = await verifyLocks(approved2, messages, locks);
     const { raw, proof, anchor: anchor3 } = deposit2;
     const { txid, vout, fee: fee4, coordinator, coordinationFee } = approved2.funding;
@@ -8988,7 +9014,7 @@ zoo`.split("\n"));
       approved2.depth
     );
     const change = amount6 - second.amount - BigInt(fee4) - BigInt(coordinationFee);
-    requireThat(change === 0n || change >= 546n && changeKey?.length === 33 && secp256k1.utils.isValidPublicKey(changeKey), "Invalid wallet change");
+    requireThat2(change === 0n || change >= 546n && changeKey?.length === 33 && secp256k1.utils.isValidPublicKey(changeKey), "Invalid wallet change");
     const prev = { txid: unhex(txid, 32), vout, amount: amount6, script };
     const signed2 = fundLock(b2, key2, prev, {
       chain: b2,
@@ -9005,11 +9031,11 @@ zoo`.split("\n"));
     });
     const out = lockOutput(signed2.raw, second.script, second.amount);
     const outputs = transaction(signed2.raw).outputs;
-    requireThat(
+    requireThat2(
       outputs.length === (change ? 3 : 2) && outputs[1].amount === BigInt(coordinationFee) && (!change || outputs[2].amount === change && hex2(outputs[2].script) === "0014" + hex2(keyScript(changeKey).slice(3, 23))),
       "Unexpected payment or change"
     );
-    requireThat(
+    requireThat2(
       out.txid === hex2(signed2.id) && out.vout === 0,
       "Unexpected funding output"
     );
@@ -9020,7 +9046,7 @@ zoo`.split("\n"));
   }
   async function prepareFunding(entropy2, approved2, messages, locks, deposit2, keys) {
     const t2 = await verifyLocks(approved2, messages, locks);
-    requireThat(approved2.network === "regtest" && messages.length === 5 && hex2(secp256k1.getPublicKey(keys.lock)) === hex2(t2.follower) && hex2(secp256k1.getPublicKey(keys.share)) === hex2(t2.x), "Wrong funding state");
+    requireThat2(approved2.network === "regtest" && messages.length === 5 && hex2(secp256k1.getPublicKey(keys.lock)) === hex2(t2.follower) && hex2(secp256k1.getPublicKey(keys.share)) === hex2(t2.x), "Wrong funding state");
     const { branch = 0, index = 0 } = approved2.funding;
     return withAddressKey(entropy2, t2.b, branch, index, async (secret, change) => {
       const raw = await fundSecond(approved2, messages, locks, deposit2, secret, change);
@@ -9037,10 +9063,10 @@ zoo`.split("\n"));
           limit: BigInt(p.maxFee),
           change: "0014" + hex2(keyScript(change).slice(3, 23))
         };
-        requireThat(verifyPayment(plan2, raw) === jointId, "Unverified funding transaction");
+        requireThat2(verifyPayment(plan2, raw) === jointId, "Unverified funding transaction");
       }
       const existing = await withCheckpoint(entropy2, recordId(messages[1].id), async (stored) => {
-        requireThat(stored.raw === raw && stored.jointId === jointId, "Conflicting lock");
+        requireThat2(stored.raw === raw && stored.jointId === jointId, "Conflicting lock");
         return stored.raw;
       }, true);
       if (existing) return existing;
@@ -9069,7 +9095,7 @@ zoo`.split("\n"));
   }
   async function resumeClaim(entropy2, bid, release, locks) {
     return withCheckpoint(entropy2, recordId(bid), async (t2, share) => {
-      requireThat(t2.messages[1].id === bid && t2.approved.secondTxid === t2.jointId && transaction(unhex(t2.raw)).id === t2.jointId, "Wrong funding record");
+      requireThat2(t2.messages[1].id === bid && t2.approved.secondTxid === t2.jointId && transaction(unhex(t2.raw)).id === t2.jointId, "Wrong funding record");
       const lock3 = unhex(t2.lockKey, 32);
       try {
         return await claimSignatures(t2.approved, [...t2.messages, release], locks, { lock: lock3, share });
@@ -9079,20 +9105,20 @@ zoo`.split("\n"));
     });
   }
   async function claimSignatures(approved2, messages, locks, keys) {
-    requireThat(messages.length === 6, "Missing lock release");
+    requireThat2(messages.length === 6, "Missing lock release");
     const { a, leader, follower, x, claim, release } = await verifyLocks(
       approved2,
       messages,
       locks
     );
-    requireThat(
+    requireThat2(
       locks[1].anchor.txid === approved2.secondTxid && locks[1].anchor.vout === 0,
       "Wrong second lock"
     );
     return signClaim(approved2, { a, leader, follower, x, claim, release }, keys);
   }
   async function operatorClaim(approved2, messages, keys) {
-    requireThat(messages.length === 6, "Missing release");
+    requireThat2(messages.length === 6, "Missing release");
     checkLocalBid(approved2, messages, keys);
     const t2 = await inspectOperator(approved2, messages);
     const sigs = await signClaim(approved2, t2, keys);
@@ -9100,7 +9126,7 @@ zoo`.split("\n"));
     return { txid: t2.claim.id, raw: hex2(signedBytes2(t2.claim, [new Uint8Array(), ...sigs.map((s) => unhex(s)), t2.claim.script])) };
   }
   async function signClaim(approved2, { a, leader, follower, x, claim, release }, keys) {
-    requireThat(
+    requireThat2(
       hex2(secp256k1.getPublicKey(keys.lock)) === hex2(follower) && hex2(secp256k1.getPublicKey(keys.share)) === hex2(x),
       "Wrong local keys"
     );
@@ -9133,18 +9159,18 @@ zoo`.split("\n"));
     return buildReply(approved2, messages, keys, inspectOperator);
   }
   function checkLocalBid(approved2, messages, keys) {
-    requireThat(
+    requireThat2(
       (keys.identity === void 0 || hex2(secp256k1.getPublicKey(keys.identity)) === approved2.taker) && (keys.view === void 0 || hex2(keys.view) === hex2(decode(messages[1].payload, 5)[7])),
       "Wrong local keys"
     );
   }
   async function buildReply(approved2, messages, keys, verify4) {
-    requireThat(messages.length === 3, "Unexpected negotiation stage");
+    requireThat2(messages.length === 3, "Unexpected negotiation stage");
     const { a, leader, follower, x, y: y2, refund, refundSpend } = await verify4(
       approved2,
       messages
     );
-    requireThat(
+    requireThat2(
       hex2(secp256k1.getPublicKey(keys.lock)) === hex2(follower) && hex2(secp256k1.getPublicKey(keys.share)) === hex2(x),
       "Wrong local keys"
     );
@@ -9162,9 +9188,10 @@ zoo`.split("\n"));
     const encrypted = await encrypt(keys.lock, y2, spendDigest(a, refundSpend));
     return encode3(8, unhex(messages[1].id, 28), encrypted, signature2);
   }
-  var utf82, bytes3, directCoins, reviewCoins, maximum, types, options, schema, p2wsh;
+  var utf82, bytes3, directCoins, reviewCoins, maximum, types, options, p2wsh;
   var init_peer = __esm({
     "peer.mjs"() {
+      init_message_decode();
       init_negotiated();
       init_crypto_lib();
       init_transaction();
@@ -9181,14 +9208,6 @@ zoo`.split("\n"));
       maximum = 10000000n * 100000000n;
       types = [1, 5, 7, 8, 9, 10];
       options = { prehash: false, lowS: true, format: "compact" };
-      schema = {
-        1: "iiiiiiiiii----iii--ib",
-        5: "ibiiibbbbb",
-        7: "bbbbbbbbbb",
-        8: "bbb",
-        9: "bbb",
-        10: "bb"
-      };
       p2wsh = (s) => "0020" + hex2(sha256(s));
     }
   });
@@ -38306,13 +38325,17 @@ zoo`.split("\n"));
   });
 
   // operator-xmr-evm.mjs
+  function xmrFundingDeadline(start, duration, legacy2, advertised) {
+    const latest = Math.min(start + 7200 + legacyAllowance, start + duration - 2 * margin4);
+    const deadline2 = advertised ?? (legacy2 ? latest : Math.min(start + 3600 + allowance, latest));
+    check36(positive3(deadline2) && deadline2 > start + 1800 && deadline2 <= latest, "funding deadline");
+    return deadline2;
+  }
   function shape2(c, start, deadline2) {
     const { owner, claimer: claimer2, claim, refund, nonce, duration, arc: arc4, value: value2, contract } = c;
     check36(positive3(start) && start < 1e11, "start");
     const deadlines = [1, 2, 3].map((i) => start + i * duration);
-    const limit2 = Math.min(start + 7200 + allowance, deadlines[0] - 2 * margin4);
-    deadline2 ??= limit2;
-    check36(positive3(deadline2) && deadline2 > start + 1800 && deadline2 <= limit2, "funding deadline");
+    deadline2 = xmrFundingDeadline(start, duration, c.legacyLock, deadline2);
     const tuple = [owner, claimer2, claim, refund, ...deadlines, ...arc4 ? [] : [ZeroAddress], value2, nonce];
     const type = contract.getFunction("claim").inputs[0];
     const id5 = keccak256(AbiCoder.defaultAbiCoder().encode([type], [tuple]));
@@ -38362,7 +38385,7 @@ zoo`.split("\n"));
       if (locking) {
         if (!arc4) return { finalized };
         const swap2 = shape2(c, priorStart ?? finalized);
-        check36(swap2.start <= finalized && clock5() < swap2.deadline - allowance, "expired Arc draft");
+        check36(swap2.start <= finalized && Math.max(clock5(), finalized) < swap2.deadline - (c.legacyLock ? legacyAllowance : allowance), "expired Arc draft");
         await arcChecks(req, c, swap2, head.number, true);
         return { finalized, start: swap2.start };
       }
@@ -38455,9 +38478,12 @@ zoo`.split("\n"));
     const terms9 = ownerSide ? { owner: s.account.toLowerCase(), lock: s.lock, start: s.start } : readNotice(s.notice, evmPeer, xmrPeer, a);
     check36(terms9.owner !== claimer2.toLowerCase() && (!s.lock || s.lock === terms9.lock) && (!ownerSide || !s.notice && (arc4 && s.lock ? positive3(s.start) : s.start === void 0)) && (s.settlement === void 0 || word7(s.settlement)), "escrow pins");
     const atoms6 = Number(paysEvm ? a.send : a.receive), value2 = BigInt(atoms6) * 10000000000n;
+    check36(s.xmrEvm?.timingVersion === void 0 || s.xmrEvm.timingVersion === 2, "timing version");
+    const legacyLock = ownerSide && s.xmrEvm?.timingVersion === void 0 && !!(s.lock || s.xmrEvm?.attempt);
     const c = {
       ...review3.evm,
       ...terms9,
+      legacyLock,
       claimer: claimer2.toLowerCase(),
       arc: arc4,
       abi: abi2,
@@ -38492,7 +38518,7 @@ zoo`.split("\n"));
     }
     async function inspect5() {
       const { reveal, ...state } = await read2();
-      if (ownerSide && state.stage === 1 && clock5() < state.deadline - allowance)
+      if (ownerSide && state.stage === 1 && Math.max(clock5(), state.finalized) < state.deadline - (legacyLock ? legacyAllowance : allowance))
         state.noticePayload = encode3(
           19,
           unhex(bid, 28),
@@ -38608,7 +38634,7 @@ zoo`.split("\n"));
     await live2();
     return Object.freeze({ role, chain: chain2, inspect: inspect5, funding: funding4, plan: plan2, withRevealed });
   }
-  var margin4, confirmations, allowance, clock5, positive3, hash7, word7, account6, check36, text5;
+  var margin4, confirmations, allowance, legacyAllowance, clock5, positive3, hash7, word7, account6, check36, text5;
   var init_operator_xmr_evm = __esm({
     "operator-xmr-evm.mjs"() {
       init_lock_policy();
@@ -38625,7 +38651,8 @@ zoo`.split("\n"));
       init_peer();
       margin4 = 3600;
       confirmations = 10;
-      allowance = confirmations * 120 * 3;
+      allowance = Math.floor((confirmations + 2 * Math.sqrt(confirmations)) * 120);
+      legacyAllowance = confirmations * 120 * 3;
       clock5 = () => Math.floor(Date.now() / 1e3);
       positive3 = (n2) => Number.isSafeInteger(n2) && n2 > 0;
       hash7 = (h) => typeof h === "string" && /^[a-f0-9]{64}$/.test(h) && BigInt("0x" + h) > 0n;
@@ -39180,6 +39207,7 @@ zoo`.split("\n"));
       const draft = await signXmrEvmDraft(raw, s, action, caps(action), io2);
       check38(reserved + amount5(draft.fees.maxTotalFee) <= amount5(c.networkFee) && await current7(), "fee reserve");
       s.xmrEvm = e;
+      if (action === "lock") e.timingVersion = 2;
       e.attempt = draft;
       s.pending = true;
       s.receipt = "EVM submission uncertain";

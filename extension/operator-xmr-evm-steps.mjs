@@ -254,6 +254,7 @@ async function run(raw,input,grant,live){
     const draft=await signXmrEvmDraft(raw,s,action,caps(action),io);
     check(reserved+amount(draft.fees.maxTotalFee)<=amount(c.networkFee)&&await current(),"fee reserve");
     s.xmrEvm=e;
+    if(action==="lock")e.timingVersion=2;
     e.attempt=draft;
     s.pending=true;
     s.receipt="EVM submission uncertain";

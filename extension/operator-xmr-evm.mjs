@@ -27,7 +27,19 @@ import {ed25519} from "./monero-lib.mjs";
 import {hex,unhex} from "./transaction.mjs";
 import {encode,decode} from "./peer.mjs";
 
-const margin=3600, confirmations=10, allowance=confirmations*120*3;
+const margin=3600, confirmations=10;
+// BasicSwap 0.19.7 getConfirmAllowance. Still require ten confirmed blocks.
+const allowance=Math.floor((confirmations+2*Math.sqrt(confirmations))*120);
+const legacyAllowance=confirmations*120*3;
+
+// Arc binds the funding deadline into the transaction. Reconstruct pending
+// and mined locks with the policy used when signing, even after a restart.
+export function xmrFundingDeadline(start,duration,legacy,advertised){
+  const latest=Math.min(start+7200+legacyAllowance,start+duration-2*margin);
+  const deadline=advertised??(legacy?latest:Math.min(start+3600+allowance,latest));
+  check(positive(deadline)&&deadline>start+1800&&deadline<=latest,"funding deadline");
+  return deadline;
+}
 const clock=()=>Math.floor(Date.now()/1000);
 const positive=n=>Number.isSafeInteger(n)&&n>0;
 const hash=h=>typeof h==="string"&&/^[a-f0-9]{64}$/.test(h)&&BigInt("0x"+h)>0n;
@@ -42,11 +54,7 @@ function shape(c,start,deadline){
   const {owner,claimer,claim,refund,nonce,duration,arc,value,contract}=c;
   check(positive(start)&&start<1e11,"start");
   const deadlines=[1,2,3].map(i=>start+i*duration);
-  const limit=Math.min(start+7200+allowance,deadlines[0]-2*margin);
-  // Stock peers may use a shorter confirmation allowance. Only shorten
-  // the local send window, never relax the local confirmation requirement.
-  deadline??=limit;
-  check(positive(deadline)&&deadline>start+1800&&deadline<=limit,"funding deadline");
+  deadline=xmrFundingDeadline(start,duration,c.legacyLock,deadline);
   const tuple=[owner,claimer,claim,refund,...deadlines,...(arc?[]:[ZeroAddress]),value,nonce];
   const type=contract.getFunction("claim").inputs[0];
   const id=keccak256(AbiCoder.defaultAbiCoder().encode([type],[tuple]));
@@ -109,7 +117,7 @@ async function snapshot(c,readers,locking=false,priorStart){
     if(locking){
       if(!arc)return {finalized};
       const swap=shape(c,priorStart??finalized);
-      check(swap.start<=finalized&&clock()<swap.deadline-allowance,"expired Arc draft");
+      check(swap.start<=finalized&&Math.max(clock(),finalized)<swap.deadline-(c.legacyLock?legacyAllowance:allowance),"expired Arc draft");
       await arcChecks(req,c,swap,head.number,true);
       return {finalized,start:swap.start};
     }
@@ -207,7 +215,9 @@ export async function openXmrEvm(session,io){
     (!ownerSide||(!s.notice&&(arc&&s.lock?positive(s.start):s.start===undefined)))&&
     (s.settlement===undefined||word(s.settlement)),"escrow pins");
   const atoms=Number(paysEvm?a.send:a.receive),value=BigInt(atoms)*10000000000n;
-  const c={...review.evm,...terms,claimer:claimer.toLowerCase(),arc,abi,contract:new Interface(abi),
+  check(s.xmrEvm?.timingVersion===undefined||s.xmrEvm.timingVersion===2,"timing version");
+  const legacyLock=ownerSide&&s.xmrEvm?.timingVersion===undefined&&!!(s.lock||s.xmrEvm?.attempt);
+  const c={...review.evm,...terms,legacyLock,claimer:claimer.toLowerCase(),arc,abi,contract:new Interface(abi),
     duration:a.lock,atoms,value,settlement:s.settlement};
   const {owner,claim,refund,nonce,duration,lock,contract}=c;
   const expected={address,amount:paysEvm?a.receive:a.send,firstHeight,minConfirmations:confirmations,
@@ -227,7 +237,7 @@ export async function openXmrEvm(session,io){
   }
   async function inspect(){
     const {reveal,...state}=await read();
-    if(ownerSide&&state.stage===1&&clock()<state.deadline-allowance)
+    if(ownerSide&&state.stage===1&&Math.max(clock(),state.finalized)<state.deadline-(legacyLock?legacyAllowance:allowance))
       state.noticePayload=encode(19,unhex(bid,28),text(owner),...state.deadlines,
         unhex(lock.slice(2),32),state.deadline);
     return state;
