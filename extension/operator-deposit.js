@@ -1,7 +1,7 @@
 "use strict";
 // Private worker only. The page cannot initiate a request through the review
 // bridge. The selected EIP-1193 provider owns approval and network fees.
-async function requestNativeDeposit({from,to,chainId,value,expires}) {
+async function requestNativeDeposit({from,to,chainId,value,expires,calls}) {
   const asset=chainId==="0x1"?"ETH":"USDC";
   const matches=()=>window===top&&location.origin==="https://dex.paperclip-xbt.xyz"&&
     ["/","/dex/","/dex/index.html"].includes(location.pathname)&&!document.hidden&&
@@ -26,6 +26,17 @@ async function requestNativeDeposit({from,to,chainId,value,expires}) {
     const accounts=await provider.request({method:"eth_accounts"});
     const chain=await provider.request({method:"eth_chainId"});
     if(!matches()||chain!==chainId||!Array.isArray(accounts)||accounts[0]?.toLowerCase()!==from)return "connect";
+    if(calls){
+      let capabilities;
+      try{capabilities=await provider.request({method:"wallet_getCapabilities",params:[from,[chainId]]})}
+      catch(error){return error?.code===4001?"declined":"unsupported"}
+      if(capabilities?.[chainId]?.atomic?.status!=="supported")return "unsupported";
+      if(!matches())return "expired";
+      requested=true;
+      const result=await provider.request({method:"wallet_sendCalls",
+        params:[{version:"2.0.0",chainId,from,atomicRequired:true,calls}]});
+      return typeof result?.id==="string"&&result.id.length>0?"sent":"unknown";
+    }
     requested=true;
     const hash=await provider.request({method:"eth_sendTransaction",params:[{chainId,from,to,value}]});
     return typeof hash==="string"&&/^0x[a-f0-9]{64}$/i.test(hash)?"sent":"unknown";
@@ -89,3 +100,40 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
   }
   return true;
 });
+
+// Only the extension's internal Smart Buy worker can call this function.
+// Never split an unsupported batch into a series of transfer prompts.
+globalThis.requestSmartFunding=async({calls,from,chain,expires})=>{
+  const store=chrome.storage.local,keys=calls.map(c=>c.key);
+  if(new Set(keys).size!==keys.length||!calls.every(c=>c.value===c.consent.total))throw Error();
+  const lock=i=>i<keys.length?navigator.locks.request(keys[i],()=>lock(i+1)):submit();
+  async function submit(){
+    if(Object.keys(await store.get(keys)).length)return "pending";
+    const [tab]=await chrome.tabs.query({active:true,lastFocusedWindow:true});
+    if(!tab?.url||!/^https:\/\/dex\.paperclip-xbt\.xyz\/(?:dex\/(?:index\.html)?)?$/.test(tab.url))return "connect";
+    if(expires<=Date.now())return "expired";
+    await store.set(Object.fromEntries(calls.map(c=>[c.key,c.value])));
+    const params={chainId:"0x"+chain.toString(16),from,expires,
+      calls:calls.map(c=>({to:c.to,value:"0x"+BigInt(c.value).toString(16),data:"0x"}))};
+    const [frame]=await chrome.scripting.executeScript({target:{tabId:tab.id},world:"MAIN",func:requestNativeDeposit,args:[params]});
+    const result=frame?.result;
+    if(["connect","declined","unsupported","expired"].includes(result)){
+      await store.remove(keys);
+      return result;
+    }
+    if(result!=="sent")return "unknown";
+    // Do not trust a provider response as evidence of a deposit. The watcher
+    // independently verifies every finalized balance against its signed cap.
+    return navigator.locks.request("paperclip-wallet-view",async()=>{
+      const session=chrome.storage.session;
+      const {swapUnlock,viewUntil,depositBids={}}=await session.get(["swapUnlock","viewUntil","depositBids"]);
+      if(!swapUnlock||!(viewUntil>Date.now())||!calls.every(({consent:c})=>
+        c.login===String(swapUnlock.iv)&&c.until>Date.now()&&!depositBids[c.offer]))return "unknown";
+      for(const {consent} of calls)depositBids[consent.offer]=consent;
+      await session.set({depositBids});
+      return "funding";
+    });
+  }
+  keys.sort();
+  return lock(0);
+};

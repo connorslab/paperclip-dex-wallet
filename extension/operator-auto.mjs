@@ -133,7 +133,7 @@ export async function fundingConsent(s,row,q){
     payoutLimit:payoutCap(row),...cost};
 }
 
-export async function lockQuote(raw,row,account,deposit,progress){
+export async function lockQuote(raw,row,account,deposit,progress,excluded,batch){
   const s=await operatorSession(raw,row.offer);
   check(current(s,row)&&row.stage==="draft"&&!s.route&&row.event===s.outbox.id);
   const id=await identity(s);
@@ -147,13 +147,13 @@ export async function lockQuote(raw,row,account,deposit,progress){
     if(["ETH","USDC"].includes(row.pay))return {...cost,id,payoutLimit,until:Date.now()+60000};
     gasLimit=cost.gasLimit;
   }
-  const q=await checkBidFunds(raw,row.offer,account,row.revision,progress);
+  const q=await checkBidFunds(raw,row.offer,account,row.revision,progress,excluded,batch);
   return {id,payoutLimit,gasLimit,input:await inputPin(q.input,q.server),outpoints:selected(q.input),
     networkFee:String(q.networkFee),charge:String(q.coordinationFee),feeScript:q.feeScript,
     total:String(q.debit),until:Date.now()+60000};
 }
 
-export async function approveSwap(raw,row,account,quote,live,expires){
+export async function approveSwap(raw,row,account,quote,live,expires,excluded,batch){
   const valid=()=>live()&&Date.now()<expires&&expires<=quote.until;
   check(valid());
   if(quote.login){
@@ -162,7 +162,7 @@ export async function approveSwap(raw,row,account,quote,live,expires){
       quote.bid===row.bid&&quote.revision===row.revision&&row.expires*1000===quote.until&&
       ["ETH","USDC"].includes(row.pay)&&["XBT","BTC","LTC"].includes(row.asset));
   }
-  const next=await lockQuote(raw,row,account,quote.login?quote:undefined);
+  const next=await lockQuote(raw,row,account,quote.login?quote:undefined,undefined,excluded,batch);
   check(next.id===quote.id&&next.input===quote.input&&next.feeScript===quote.feeScript&&
     next.charge===quote.charge&&next.payoutLimit===quote.payoutLimit&&
     BigInt(next.gasLimit??0)<=BigInt(quote.gasLimit??0)&&BigInt(next.total)<=BigInt(quote.total)&&

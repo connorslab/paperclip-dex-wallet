@@ -17,7 +17,7 @@ if (window === top && location.origin === "https://dex.paperclip-xbt.xyz") {
     port.onmessage=async ({data:request})=>{
       port.onmessage=null;
       try {
-        if (!["ping","offer","challenge","recipient"].includes(request?.type))return;
+        if (!["ping","offer","smart-buy","challenge","recipient"].includes(request?.type))return;
         const result=await chrome.runtime.sendMessage({type:"dex-review",documentKey,request});
         port.postMessage({ok:result?.ok===true,feeBasisPoints:result?.feeBasisPoints,nonce:result?.nonce,expires:result?.expires,
           role:result?.role,reason:result?.reason==="pending"?"pending":undefined});

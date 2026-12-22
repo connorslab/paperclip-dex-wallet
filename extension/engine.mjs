@@ -336,8 +336,20 @@ export async function recordSubmission(state, action, chain, raw, save) {
     check(prior.chain===chain && prior.txid===txid && prior.raw===raw, "Changed submission");
     throw new RefreshRequired("Submission outcome unknown");
   }
-  receipts[action]={chain,txid,raw};
+  const receipt = {chain,txid,raw};
+  receipts[action] = receipt;
   await save();
+  // This callback is only valid inside the preflight, before submission.
+  return async () => {
+    check(receipts[action] === receipt, "Changed submission");
+    delete receipts[action];
+    try {
+      await save();
+    } catch (error) {
+      receipts[action] = receipt;
+      throw error;
+    }
+  };
 }
 
 // No secret or raw transaction is returned to the caller. Resume uses only

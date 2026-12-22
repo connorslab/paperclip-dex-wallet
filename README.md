@@ -1,4 +1,4 @@
-# Paperclip DEX Wallet · Browser beta 0.8.56
+# Paperclip DEX Wallet · Browser beta 0.8.57
 
 **For testing in a fresh, empty browser profile only. This build can sign and broadcast on mainnet. Do not import an existing wallet, deposit funds or use it to manage an active swap.** The invite-only [Paperclip DEX](https://dex.paperclip-xbt.xyz/) uses BasicSwap-compatible orders advertised over Nostr.
 
@@ -10,7 +10,7 @@ Open [Paperclip DEX](https://dex.paperclip-xbt.xyz/) and enter your invite code 
 
 ## Setup
 
-Download the browser ZIP and SHA256SUMS from the [0.8.56 release](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.56). Compare the SHA-256 digest for your file before loading it.
+Download the browser ZIP and SHA256SUMS from the [0.8.57 release](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.57). Compare the SHA-256 digest for your file before loading it.
 
 - **Chromium-based desktop browsers** · Extract paperclip-dex-wallet-chromium.zip to a permanent folder. Open the browser's Extensions manager, enable developer mode, select Load unpacked and choose the folder containing manifest.json. Use a new profile. The Chromium extension ID matches the older desktop build.
 - **Firefox desktop** · In a new test profile, open about:debugging, choose This Firefox, then Load Temporary Add-on and select paperclip-dex-wallet-firefox.zip. This build is unsigned. [Mozilla signing](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/) is required for normal installation. Temporary installations can disappear on restart.
@@ -22,6 +22,12 @@ The dashboard reuses confirmed balances and prices for up to one minute within a
 **Sync XMR** checks Monero directly. With **Auto-sync Monero** enabled, the wallet checks every two minutes while unlocked. If the node, block height, block hash and saved wallet are unchanged, it can reuse a scan less than five minutes old while checking pending transactions again. A manual sync, a send or a swap still runs its own checks.
 
 Create a disposable wallet inside the extension. Choose a unique wallet password of at least 12 characters. Leading and trailing spaces do not count toward the minimum. Keep the recovery words private. Never type them on the website. Open Connections → Check swap setup for a read-only check. Offer review and a successful setup check do not establish that a funded swap will settle.
+
+## Smart Buy
+
+Review the combined amount, fees and individual offers in the wallet. One approval covers the listed bids within the displayed limits. Each maker can accept or decline independently. A split order can fill only in part.
+
+Keep the browser open and wallet unlocked. Follow each bid in **Swaps**. If a bid is delayed, check its saved status before starting another order. Each funded swap has its own deadlines and recovery steps.
 
 ## Sending funds
 

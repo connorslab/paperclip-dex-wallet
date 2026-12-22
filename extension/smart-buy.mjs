@@ -1,0 +1,224 @@
+// One toolbar decision, separate authenticated BasicSwap journals.
+// No credentials or authorization data are sent to the DEX page.
+import {storage,sessionRaw,watch} from "./vault.mjs";
+import {addresses} from "./receive.mjs";
+import {operatorSession} from "./recovery.mjs";
+import {draftBid,resumeDrafts} from "./operator-peer.mjs";
+import {reviewMarket} from "./trusted-input.mjs";
+import {lockQuote,approveSwap,fundingConsent} from "./operator-auto.mjs";
+import {reviewMoneroEntry,openMoneroDraft} from "./operator-xmr-entry.mjs";
+import {quoteMonero,approveMonero} from "./operator-xmr-auto.mjs";
+import {withSwapLock} from "./operator-poll.mjs";
+import {fundingQuote} from "./operator-evm.mjs";
+import {fundingStillFits} from "./operator-evm-gas.mjs";
+import {compatible} from "./operator-capability.mjs";
+import {checkListing} from "./listing.mjs";
+import {hex} from "./transaction.mjs";
+import {sha256} from "./crypto-lib.js";
+import {feePreview} from "./operator-fees.mjs";
+
+const check=(ok,reason="changed")=>{if(!ok)throw Error(reason)};
+const evm=c=>c==="ETH"||c==="USDC";
+const session=()=>chrome.storage.session;
+const active=s=>s.swapUnlock&&s.viewUntil>Date.now()&&String(s.swapUnlock.iv);
+const native=m=>globalThis.paperclip.dispatch(m);
+const outpoints=input=>input?(input.inputs??[input]).map(r=>r.txid+":"+r.vout):[];
+const points=q=>q.outpoints??outpoints(q.chain?.input);
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const unit=10000000000n;
+let prepared;
+
+export function reserve(points,used){
+  for(const id of points){
+    check(/^[a-f0-9]{64}:\d+$/.test(id)&&!used.has(id),"inputs");
+    used.add(id);
+  }
+}
+
+export function totals(legs){
+  let debit=0n,receive=0n,charge=0n,claim=0n,gas=0n;
+  const pay=legs[0].row.pay,get=legs[0].row.asset;
+  const factor=evm(pay)?unit:1n;
+  const ids=new Set(),used=new Set();
+  for(const {row:r,q} of legs){
+    check(!ids.has(r.offer)&&r.pay===pay&&r.asset===get&&r.stage==="draft"&&!r.route&&r.approvals);
+    ids.add(r.offer);
+    reserve(points(q),used);
+    const fee=feePreview(pay,r.send).amount;
+    const max=pay==="XMR"?q.xmrRequired:q.chain?.total??q.total;
+    check(BigInt(max)>=(BigInt(r.send)+fee)*factor);
+    if(pay==="XMR")check(q.xmrShortfall==="0");
+    else check(BigInt(q.chain?.charge??q.charge)===fee*factor);
+    debit+=BigInt(max);charge+=fee*factor;receive+=BigInt(r.receive);
+    claim+=BigInt(get==="XMR"?q.xmrFee:q.payoutLimit??q.chain?.payoutLimit??0);
+    if(evm(get))gas+=BigInt(q.chain?.required??q.gasLimit??0);
+  }
+  if(pay==="XMR")check(legs.every(l=>BigInt(l.q.xmrAvailable)>=debit),"balance");
+  return {pay,get,receive:String(receive),debit:String(debit),charge:String(charge),
+    fees:String(debit-charge-legs.reduce((s,l)=>s+BigInt(l.row.send)*factor,0n)),
+    claim:String(claim),gas:String(gas)};
+}
+
+async function review(pending,events){
+  const legs=[];
+  for(const l of pending.legs){
+    const o=l.offer,event=events[o.id];
+    const request={...l,expires:pending.expires};
+    if(pending.recipient)request.recipient={...pending.recipient,id:o.id};
+    const xmr=[o.pay,o.get].includes("XMR");
+    const result=xmr?await reviewMoneroEntry(request,event):await reviewMarket(request,event);
+    check(result.fill&&!result.reason&&!result.needsAccount&&result.fill.receive===l.requested,"offer");
+    if(!xmr)check(await compatible(o,event,result.maker,Math.floor(Date.now()/1000),true,l.requested),"offer");
+    legs.push({request,event,xmr,fill:result.fill});
+  }
+  return legs;
+}
+async function prepare(raw,account,state,live){
+  const {pending,peerEvents}=state;
+  const {pay,get}=pending.offer;
+  const verified=await review(pending,peerEvents);
+  check(live());
+  const ready=await native({type:"wallet-readiness",pay,get});
+  check(ready?.ready,"setup");
+  const used=new Set(),legs=[],batch=new Map();
+  for(const g of Object.values(state.lockGrants??{}))if(g.until>Date.now())
+    for(const id of points(g))used.add(id);
+  for(const {request,event,xmr,fill} of verified){
+    const id=fill.id;
+    const leg=await withSwapLock(id,async()=>{
+      check(live());
+      const s=await operatorSession(raw,id);
+      check(!s||s.stage==="draft"&&!s.historyOnly&&!s.route&&!s.resumeApproval&&!s.transferPending&&!s.imported,"existing");
+      let row;
+      if(xmr)row=await openMoneroDraft(raw,request,event,live);
+      else{
+        if(!s)await draftBid(raw,request,event);
+        [row]=await resumeDrafts(raw,id);
+      }
+      check(row?.approvals&&row.stage==="draft"&&!row.route&&!row.autoId&&!row.historyOnly&&
+        row.send===fill.send&&row.receive===fill.receive&&row.asset===get&&row.pay===pay&&
+        row.offer===id&&(!request.recipient||row.settlementAccount?.external===request.recipient.address),"existing");
+      check(live());
+      const excluded=[...used];
+      let q,deposit;
+      if(evm(pay)&&!xmr){
+        const journal=await operatorSession(raw,id);
+        deposit=await fundingQuote(raw,journal);
+        check(!deposit.unsettled&&deposit.available===0n&&deposit.shortfall===deposit.required,"deposit");
+        q=await fundingConsent(journal,row,deposit);
+      }else if(xmr){
+        q=await quoteMonero(raw,row,account,undefined,used);
+        check(!q.chain.returnOnly,"deposit");
+        if(row.settlementAccount){
+          check(q.chain.available==="0"&&q.chain.shortfall===q.chain.required,"deposit");
+          deposit=q.chain;
+        }
+      }else q=await lockQuote(raw,row,account,undefined,undefined,used,batch);
+      if(!evm(pay)&&pay!=="XMR")check(points(q).length,"inputs");
+      reserve(points(q),used);
+      return {row,q,deposit,excluded};
+    });
+    check(leg&&live());legs.push(leg);
+  }
+  return legs;
+}
+
+async function externalFunding(raw,legs,live,expires){
+  const calls=[];
+  const from=legs[0].row.settlementAccount.external;
+  const login=active(await session().get(["swapUnlock","viewUntil"]));
+  check(login);
+  for(const {row,q,deposit} of legs){
+    const s=await operatorSession(raw,row.offer);
+    check(live()&&s.stage==="draft"&&s.revision===row.revision&&
+      s.settlementAccount.address===deposit.address&&s.settlementAccount.external===from);
+    let consent=q;
+    if(row.monero){
+      const fresh=await quoteMonero(raw,row,null,q.chain);
+      check(fresh.id===q.id&&same(fresh.chain,q.chain)&&fresh.xmrFee===q.xmrFee&&fresh.xmrRequired===q.xmrRequired);
+      consent={monero:true,id:q.id,login,until:row.expires*1000,bid:row.bid,offer:row.offer,
+        revision:row.revision,total:q.chain.required,quote:q};
+    }else{
+      const fresh=await fundingQuote(raw,s);
+      check(fundingStillFits(deposit,fresh)&&same(q,await fundingConsent(s,row,deposit)));
+    }
+    const key="deposit-"+hex(sha256(new TextEncoder().encode(deposit.chain+"/"+deposit.address)));
+    calls.push({to:deposit.address,key,value:String(deposit.shortfall),consent});
+  }
+  const {deposit}=legs[0];
+  check(live()&&legs.every(l=>l.deposit.chain===deposit.chain));
+  return globalThis.requestSmartFunding({calls,from,chain:deposit.chain,expires});
+}
+
+// Only the finalized balance may change. Never raise an approved gas
+// ceiling, substitute another account, or re-submit the batch deposit.
+export async function approveFundedMonero(raw,row,consent,live){
+  const approved=consent.quote;
+  const fresh=await quoteMonero(raw,row,null,approved.chain);
+  check(live()&&consent.until>Date.now()&&approved.id===fresh.id&&fresh.id===consent.id&&
+    fresh.xmrFee===approved.xmrFee&&fresh.xmrRequired===approved.xmrRequired&&
+    fresh.chain.shortfall==="0"&&BigInt(fresh.chain.available)>=BigInt(approved.chain.required)&&
+    same(fresh.chain,{...approved.chain,available:fresh.chain.available,shortfall:"0"}));
+  await approveMonero(raw,row,null,fresh,()=>live()&&consent.until>Date.now());
+}
+
+async function execute(raw,account,plan,live){
+  const {legs,expires}=plan;
+  check(live()&&same(totals(legs),plan.total));
+  const {lockGrants={}}=await session().get("lockGrants");
+  const used=new Set();
+  for(const g of Object.values(lockGrants))if(g.until>Date.now())for(const id of points(g))used.add(id);
+  for(const l of legs)reserve(points(l.q),used);
+  // Check the entire set before any leg is handed to the existing approver.
+  for(const {row} of legs){
+    const s=await operatorSession(raw,row.offer);
+    check(live()&&s.stage==="draft"&&!s.route&&s.revision===row.revision);
+    await checkListing(s,native);
+  }
+  if(legs[0].deposit)return {result:await externalFunding(raw,legs,live,expires)};
+  const batch=new Map();
+  const results=await Promise.allSettled(legs.map(({row,q,excluded})=>
+    withSwapLock(row.offer,async()=>{
+      check(live());
+      if(row.monero)await approveMonero(raw,row,account,q,live,new Set(excluded));
+      else await approveSwap(raw,row,account,q,live,expires,new Set(excluded),batch);
+      return true;
+    })));
+  return {result:"processed",count:results.filter(r=>r.status==="fulfilled"&&r.value).length};
+}
+
+export async function smartAction(message){
+  const state=await session().get(["pending","peerEvents","viewUntil","swapUnlock","lockGrants"]);
+  const login=active(state),p=state.pending;
+  check(login&&p?.legs&&p.expires===message.review&&p.expires>Date.now());
+  let cancelled=false,raw;
+  function monitor(changes,area){
+    if(area==="session"&&(changes.swapUnlock||changes.viewUntil&&!(changes.viewUntil.newValue>Date.now())))cancelled=true;
+  }
+  chrome.storage.onChanged.addListener(monitor);
+  try{
+    const live=()=>!cancelled&&Date.now()<state.viewUntil&&Date.now()<p.expires&&p.legs.every(l=>l.offer.expires-Math.floor(Date.now()/1000)>=120);
+    check(live());
+    const plan=prepared;
+    prepared=undefined;
+    if(message.action==="approve")check(plan&&message.token===plan.token&&plan.login===login&&same(plan.pending,p)&&plan.expires>Date.now());
+    raw=await sessionRaw(await storage());
+    const account=await watch(raw);
+    account.keys=await addresses(raw);
+    if(message.action==="approve"){
+      const valid=()=>live()&&Date.now()<plan.expires;
+      check(valid());
+      return await execute(raw,account,plan,valid);
+    }
+    check(message.action==="quote");
+    const legs=await prepare(raw,account,state,live);
+    const expires=Math.min(p.expires,state.viewUntil,Date.now()+60000,
+      ...legs.map((l,i)=>Math.min(l.q.until,l.row.expires*1000,(p.legs[i].offer.expires-119)*1000)));
+    const total=totals(legs),token=crypto.randomUUID();
+    check(live()&&expires>Date.now()+3000&&same((await session().get("pending")).pending,p));
+    prepared={pending:p,login,expires,legs,total,token};
+    return {result:"quote",total,expires,token,external:!!legs[0].deposit,
+      rows:legs.map(({row,deposit})=>({send:row.send,receive:row.receive,offer:row.offer,
+        to:row.settlementAccount?.address,deposit:deposit?String(deposit.shortfall):undefined}))};
+  }finally{chrome.storage.onChanged.removeListener(monitor);raw?.fill(0)}
+}

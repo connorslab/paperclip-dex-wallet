@@ -94,13 +94,13 @@ export async function resumeMonero(raw,row,login,live){
   });
 }
 
-export async function quoteMonero(raw,row,account,reviewedFees){
+export async function quoteMonero(raw,row,account,reviewedFees,excluded){
   const s=await operatorSession(raw,row.offer);
   matches(raw,s,row);
   check(!(await moneroRow(s)).autoId);
   // Bound the wallet fee to 5% of the XMR leg and at most 0.01 XMR.
   const xmrFee=feeLimit(row);
-  const chain=await (s.approved.kind===5?quoteXmrChain:quoteXmrEvm)(raw,s,account,reviewedFees);
+  const chain=await (s.approved.kind===5?quoteXmrChain:quoteXmrEvm)(raw,s,account,s.approved.kind===5?excluded:reviewedFees);
   check((chain.returnOnly===true)===returnOnly(s)&&chain.offer===row.offer&&chain.bid===row.bid);
   let balance;
   if(s.stage==="draft"&&s.approved.pay==="XMR"&&chain.returnOnly!==true){
@@ -111,11 +111,11 @@ export async function quoteMonero(raw,row,account,reviewedFees){
   }
   return {id:await identity(s),xmrFee,...balance,chain,until:Date.now()+60000};
 }
-export async function approveMonero(raw,row,account,quote,live){
+export async function approveMonero(raw,row,account,quote,live,excluded){
   const {swapUnlock:before}=await session().get("swapUnlock");
   const valid=()=>live()&&Date.now()<quote.until;
   check(before&&valid());
-  const next=await quoteMonero(raw,row,account,quote.chain);
+  const next=await quoteMonero(raw,row,account,quote.chain,excluded);
   check(next.id===quote.id&&next.xmrFee===quote.xmrFee&&same(next.chain,quote.chain)&&
     (next.chain.shortfall??"0")==="0"&&valid());
   const s=await operatorSession(raw,row.offer);

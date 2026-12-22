@@ -1,0 +1,123 @@
+import {storage,unlocked} from "./vault.mjs";
+
+const $=id=>document.getElementById(id);
+function el(tag,text="",cls=""){
+  const e=document.createElement(tag);e.className=cls;e.textContent=text;return e;
+}
+const asset=c=>c==="USDC"?"USDC (Arc)":c;
+const evm=c=>c==="USDC"||c==="ETH";
+function quantity(n,c,raw=false){
+  const digits=raw?18:c==="XMR"?12:8;
+  const s=String(n).padStart(digits+1,"0");
+  return s.slice(0,-digits)+"."+s.slice(-digits).replace(/0+$/,"");
+}
+function show(n,c,raw=false){return quantity(n,c,raw).replace(/\.$/,"")+" "+c}
+
+export async function smartReview(pending,reviewKey,discard){
+  const card=$("review"),action=$("draft"),pass=$("bid-password");
+  const {pay,get}=pending.offer;
+  const n=pending.legs.length;
+  card.classList.add("smart-review");
+  card.querySelector("h2").textContent="Smart Buy";
+  $("read-only").hidden=true;
+  $("discard").hidden=$("private-bid").hidden=false;
+  const status=$("message"),summary=el("div","","smart-details");
+  status.after(summary);
+  const record=await storage();
+  const ready=record&&await unlocked(record);
+  pass.parentElement.hidden=!!ready||!record;
+  let token,timer;
+  const request=async action=>chrome.runtime.sendMessage({type:"smart-decision",review:pending.expires,action,token});
+  function button(text,fn){
+    action.disabled=false;action.textContent=text;
+    action.onclick=async e=>{
+      if(!e.isTrusted||window!==top||document.hidden||action.disabled)return;
+      action.disabled=true;clearTimeout(timer);
+      await fn();
+    };
+  }
+  function unavailable(reason){
+    token=null;summary.replaceChildren();
+    const messages={
+      inputs:"Each swap needs separate confirmed inputs. Try fewer offers or a smaller amount.",
+      balance:"Unlocked XMR doesn’t cover the whole plan. Try a smaller amount.",
+      setup:"Check both networks and your swap setup in Connections.",
+      existing:"An offer already has a different saved swap. Check Swap activity.",
+      offer:"One of the signed offers can’t settle. Refresh the plan.",
+      deposit:"Check existing settlement balances in Swaps before funding again.",
+      external:"Choose a single offer for this external payment.",
+      expired:"This plan expired. Refresh the offers on the DEX.",
+      unlock:"Unlock your wallet to review this plan."
+    };
+    status.textContent=(messages[reason]??"Couldn’t verify every offer, balance and fee.")+" No bids sent.";
+    if(reason==="expired")action.hidden=true;
+    else button(pass.parentElement.hidden?"Check again":"Unlock & review",prepare);
+  }
+  function display({total:t,rows,external}){
+    const banner=el("div","","smart-amounts");
+    for(const [text,c,value] of [["Maximum debit",pay,show(t.debit,pay,evm(pay))],["Receive before fees",get,show(t.receive,get)]]){
+      const row=el("div"),img=el("img");img.alt="";img.src=c+".png";
+      row.append(img,el("span",text),el("b",value));banner.append(row);
+    }
+    const line=(k,v)=>{
+      const row=el("div","","smart-row");row.append(el("span",k),el("b",v));return row;
+    };
+    const detail=el("details");
+    detail.append(el("summary",n+" offers · "+asset(pay)+" → "+asset(get)));
+    for(const [i,r] of rows.entries()){
+      detail.append(line("Swap "+(i+1),show(r.send,pay)+" → "+show(r.receive,get)),el("code",r.offer));
+      if(r.deposit)detail.append(line("Deposit",show(r.deposit,pending.recipient.asset,true)));
+      if(r.to)detail.append(el("code","Settlement · "+r.to));
+    }
+    summary.replaceChildren(banner,line("Coordination · 2%",show(t.charge,pay,evm(pay))),
+      line(evm(pay)?"Gas reserve":"Network fee limit",show(t.fees,pay,evm(pay))));
+    if(BigInt(t.claim))summary.append(line("Payout fee limit",show(t.claim,get)));
+    if(evm(get)&&BigInt(t.gas))summary.append(line(external?"Gas deposit":"Maker gas request",show(t.gas,get,true)));
+    if(pending.recipient){
+      summary.append(el("span",(evm(pay)?"Paying":"Receiving")+" wallet · "+asset(pending.recipient.asset)),el("code",pending.recipient.address));
+    }
+    summary.append(detail);
+    status.textContent="";
+    $("draft-result").textContent="One approval sends encrypted bids over public Nostr and authorizes automatic locks, fees, claims and refunds. Swaps can fill separately."+
+      (external?" Your external wallet confirms the deposit and its network fee.":"");
+  }
+  async function prepare(){
+    token=null;summary.replaceChildren();$("draft-result").textContent="";
+    action.disabled=true;action.textContent="Checking plan…";
+    status.textContent="Checking "+n+" offers, balances and fees…";
+    if(Date.now()>=pending.expires)return unavailable("expired");
+    try{
+      if(!await unlocked(record)){
+        const raw=await reviewKey(record,pass);raw.fill(0);
+      }
+      const q=await request("quote");
+      if(q?.result!=="quote")return unavailable(q?.reason);
+      if(Date.now()>=q.expires)return unavailable("expired");
+      display(q);token=q.token;action.dataset.external=String(q.external);
+      button(q.external?"Fund & approve Smart Buy":"Approve Smart Buy",commit);
+      timer=setTimeout(()=>{token=null;status.textContent="Fee quote expired.";button("Refresh quote",prepare)},q.expires-Date.now());
+    }catch{unavailable(pass.parentElement.hidden?"changed":"unlock")}
+  }
+  async function commit(){
+    action.textContent="Starting swaps…";
+    status.textContent=action.dataset.external==="true"?"Confirm the batch in your external wallet.":"Rechecking the approved plan…";
+    let response;
+    try{response=await request("approve")}catch{}
+    token=null;action.hidden=true;$("draft-result").textContent="";
+    $("private-bid").hidden=true;
+    summary.querySelector("details")?.removeAttribute("open");
+    const result=response?.result;
+    if(result==="processed"&&response.count===n)status.textContent=n+" bids sent. Keep the browser open for automatic settlement.";
+    else if(result==="funding")status.textContent="Waiting for confirmed deposits. The wallet will start each bid automatically.";
+    else if(result==="unsupported")status.textContent="Your wallet doesn’t support atomic batch payments. No transfer requested. Choose a single offer.";
+    else if(result==="connect")status.textContent="Reconnect the verified account on the DEX. No deposit requested.";
+    else if(result==="processed"&&response.count>0)status.textContent=response.count+" of "+n+" bids confirmed sent. Check Swap activity before retrying.";
+    else if(result==="declined")status.textContent="Funding declined. No bids sent.";
+    else status.textContent="Check each swap in Swap activity before retrying. Some requests may have gone through.";
+    $("discard").textContent="Done";$("discard").onclick=discard;
+  }
+  if(!record){
+    action.hidden=true;status.textContent="Set up Paperclip DEX Wallet before reviewing a Smart Buy.";$("wallet").hidden=false;
+  }else if(ready)await prepare();
+  else{status.textContent="Unlock to check "+n+" offers.";button("Unlock & review",prepare)}
+}

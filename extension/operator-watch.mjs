@@ -30,6 +30,21 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
   return true;
 });
 
+// Only a trusted popup can quote or commit a Smart Buy. Never accept
+// an approval from the content bridge or an external message.
+chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
+  if(msg?.type!=="smart-decision"||sender.id!==chrome.runtime.id||
+    sender.url!==chrome.runtime.getURL("popup.html")||sender.tab||
+    (sender.frameId!==undefined&&sender.frameId!==0))return;
+  navigator.locks.request("paperclip-smart-decision",{ifAvailable:true},async lock=>{
+    if(!lock)return {result:"busy"};
+    const {smartAction}=await import("./smart-buy.mjs");
+    return smartAction(msg);
+  }).then(reply,error=>reply({result:"failed",reason:["external","setup","inputs","balance","existing","deposit","offer"].includes(error.message)?
+    error.message:error.code==="NO_SPENDABLE_INPUTS"?"inputs":"changed"}));
+  return true;
+});
+
 const alarm="paperclip-swap-watch";
 const local=chrome.storage.local,session=chrome.storage.session;
 async function needed(){
@@ -129,16 +144,20 @@ async function fundedDrafts(raw,rows,before,live,complete){
     const row=rows.find(r=>r.offer===offer);
     if(!row&&!complete)continue;
     const eligible=row?.stage==="draft"&&row.approvals&&!row.route&&!row.historyOnly&&
-      !row.monero&&q?.offer===offer&&row.bid===q.bid&&row.event===q.event&&
+      q?.offer===offer&&row.bid===q.bid&&(row.monero?q.monero===true:!q.monero&&row.event===q.event)&&
       row.revision===q.revision&&q.until===row.expires*1000&&q.until>Date.now()&&
       before.swapUnlock?.iv&&q.login===String(before.swapUnlock.iv)&&
-      ["ETH","USDC"].includes(row.pay)&&["XBT","BTC","LTC"].includes(row.asset);
+      (row.monero?!!row.settlementAccount:
+        ["ETH","USDC"].includes(row.pay)&&["XBT","BTC","LTC"].includes(row.asset));
     if(eligible){
       const sent=await withSwapLock(offer,async()=>{
         const {approveSwap}=await import("./operator-auto.mjs");
         const {depositBids}=await session.get("depositBids");
         if(!live()||depositBids?.[offer]?.id!==q.id)return false;
-        await approveSwap(raw,row,null,q,live,Math.min(q.until,Date.now()+60000));
+        if(row.monero){
+          const {approveFundedMonero}=await import("./smart-buy.mjs");
+          await approveFundedMonero(raw,row,q,live);
+        }else await approveSwap(raw,row,null,q,live,Math.min(q.until,Date.now()+60000));
         return true;
       }).catch(()=>false);
       // A failed balance, fee, tip or transport check cannot authorize

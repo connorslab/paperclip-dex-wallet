@@ -492,13 +492,19 @@ async function verifyFundingInputs(raw,account,coin,input,amount,progress){
 
 // Avoid inviting a maker to lock coins if this wallet cannot cover the bid.
 // Funding still rechecks the output and budget after the maker locks.
-export async function checkBidFunds(raw,id,account,revision,progress){
+export async function checkBidFunds(raw,id,account,revision,progress,excluded,batch){
   const s=await operatorSession(raw,id);
   check(canApprove(s)&&s.revision===revision&&["draft","refund reply"].includes(s.stage));
   const {pay:coin,send,get}=s.approved;
   if(!isUtxoChain(get))check(s.settlementAccount&&s.settlementAccount.chain===receiverChain(s.approved)&&
     s.settlementAccount.address===s.approved.destination);
-  const scan=await fundingCandidates(coin,account,progress);
+  // A batch shares discovery for one pass only. Every input still goes
+  // through its own proof and a fresh check after approval.
+  if(batch&&!batch.has(coin))batch.set(coin,fundingCandidates(coin,account,progress));
+  const inventory=await (batch?batch.get(coin):fundingCandidates(coin,account,progress));
+  const scan=batch?{...inventory,candidates:new Map(inventory.candidates)}:inventory;
+  // A Smart Buy leg cannot spend another approved leg's funding output.
+  if(excluded)for(const id of excluded)scan.candidates.delete(id);
   progress?.("select");
   let input=await selectInput(s,scan),q;
   try{

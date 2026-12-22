@@ -100,11 +100,13 @@ async function preview(raw,s,input) {
     refundSpendFee:String(refundSpend),swipeFee:String(swipe)};
 }
 
-export async function quoteXmrChain(raw,session,account) {
+export async function quoteXmrChain(raw,session,account,excluded) {
   const s=structuredClone(session), {coin,leader}=terms(raw,s);
   check(same(s,await operatorSession(raw,s.offer)),"stale quote");
   const server=await endpoint(coin);
-  const input=leader?(s.funding??await selectXmrFunding(raw,s,sources(server))):null;
+  const io=sources(server);
+  if(excluded)io.available=(coin,input)=>!excluded.has(input.txid+":"+input.vout)&&available(coin,input);
+  const input=leader?(s.funding??await selectXmrFunding(raw,s,io)):null;
   const q=await preview(raw,s,input);
   check(q.server===server && q.fingerprint===account.fingerprint &&
     same(s,await operatorSession(raw,s.offer)),"quote changed");

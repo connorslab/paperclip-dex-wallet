@@ -1,0 +1,26 @@
+#review.smart-review{padding:15px;border-radius:18px}
+#review.smart-review h2{margin:0 0 12px;font-size:19px;letter-spacing:-.035em}
+.smart-review #message:empty,.smart-review #draft-result:empty{display:none}
+.smart-details{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;font-size:12px;line-height:1.4;font-variant-numeric:tabular-nums}
+.smart-amounts{padding:15px;border-radius:15px;background:linear-gradient(112deg,#102741,#174c58);color:#fff;margin-bottom:5px}
+.smart-amounts>div{display:grid;grid-template-columns:29px 1fr;gap:1px 10px;align-items:center}
+.smart-amounts>div+div{margin-top:10px;border-top:1px solid #ffffff38;padding-top:10px}
+.smart-amounts img{grid-row:span 2;width:29px;height:29px}
+.smart-amounts span{font-weight:600;color:#deeff9}
+.smart-amounts b{font-size:18px;letter-spacing:-.03em;overflow-wrap:anywhere;line-height:1.25;color:white}
+.smart-row{display:flex;justify-content:space-between;gap:8px}
+.smart-row b{text-align:right;overflow-wrap:anywhere}
+.smart-details details{border:1px solid #9da9ab66;border-radius:12px;padding:10px}
+.smart-details summary{font-weight:750;cursor:pointer}
+.smart-details details .smart-row{margin-top:10px}
+.smart-details code{display:block;overflow-wrap:anywhere;font:11px/1.5 monospace}
+.smart-review #draft-result{font-size:12px;line-height:1.5;margin:5px 0 10px}
+.smart-review #private-bid:not([hidden]){display:flex;flex-direction:column}
+.smart-review #private-bid[hidden]{display:none}
+.smart-details details .smart-row{display:grid;grid-template-columns:auto minmax(0,1fr)}
+.smart-details details .smart-row b{font-variant-numeric:tabular-nums;text-wrap:balance}
+.smart-details details code{color:inherit;opacity:.8}
+#review.smart-review .smart-amounts b{text-align:left}
+.smart-review #draft{order:2;min-height:44px;border-radius:12px;background:linear-gradient(106deg,#ff702d,#ff914e);font-size:14px;font-weight:800;color:#102741}
+.smart-review #draft:disabled{opacity:.6}
+.smart-review #discard{width:100%;margin-top:6px;min-height:34px;background:transparent;border:0;box-shadow:none;color:#ae410e}

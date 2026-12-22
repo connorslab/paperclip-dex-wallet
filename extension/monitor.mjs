@@ -254,8 +254,15 @@ export class Monitor {
       );
       current(info.bestblockhash === this.blocks.at(-1).hash);
       if(reserve){
-        await reserve();
-        await this.freshTip();
+        const cancel = await reserve();
+        try {
+          await this.freshTip();
+        } catch (error) {
+          // The transport has not been called. A new tip can invalidate the
+          // preflight while the journal is being saved.
+          if (cancel) await cancel();
+          throw error;
+        }
       }
       const result = await this.submitRegtest(this.chain, raw);
       if (result === null)

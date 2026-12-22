@@ -106,12 +106,31 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
   const source={...sender,origin:new URL(sender.url).origin,documentId:"review-"+message.documentKey};
   if(source.origin!=="https://dex.paperclip-xbt.xyz"||!fromDex(source))return;
   const msg=message.request;
-  if(!["ping","offer","challenge","recipient"].includes(msg?.type))return;
+  if(!["ping","offer","smart-buy","challenge","recipient"].includes(msg?.type))return;
   return handleDex(msg,source,reply);
 });
 chrome.runtime.onMessageExternal?.addListener((msg,sender,reply)=>{
   if(fromDex(sender))return handleDex(msg,sender,reply);
 });
+// A page can only propose a bounded list of public advertisements.
+function smartRequest(msg){
+  if(!Array.isArray(msg.legs)||msg.legs.length<2||msg.legs.length>15||
+     !["legs,type","legs,signature,type"].includes(Object.keys(msg).sort().join()))throw Error();
+  const events={},items=[];
+  for(const leg of msg.legs){
+    if(Object.keys(leg).sort().join()!=="event,offer,requested")throw Error();
+    const {offer,event,requested}=leg;
+    checkOffer(offer);
+    if(offer.flexible||events[offer.id]||!event||JSON.stringify(event).length>4096||
+       typeof requested!=="string"||!/^[1-9][0-9]{0,18}$/.test(requested)||
+       offer.expires-Math.floor(Date.now()/1000)<120||
+       items.length&&(offer.pay!==items[0].offer.pay||offer.get!==items[0].offer.get))throw Error();
+    const {low,high,outside}=tradeBounds(offer);
+    if(outside||BigInt(requested)<low||BigInt(requested)>high)throw Error();
+    items.push({offer,requested});events[offer.id]=event;
+  }
+  return {items,events};
+}
 function handleDex(msg,sender,reply){
   if(msg?.type==="ping"){reply({ok:true,feeBasisPoints:200});return}
   if(msg?.type==="arc-claim"&&!busy&&!claim){
@@ -131,7 +150,7 @@ function handleDex(msg,sender,reply){
     })().catch(()=>{claim=null;reply({ok:false})}).finally(()=>{busy=false});
     return true;
   }
-  if(busy||!["challenge","offer","recipient"].includes(msg?.type))return;
+  if(busy||!["challenge","offer","smart-buy","recipient"].includes(msg?.type))return;
   busy=true;
   (async()=>{
     const tab=sender.tab?.id;
@@ -141,18 +160,23 @@ function handleDex(msg,sender,reply){
       const {asset,address,id,role="receive"}=msg;
       const challenge={asset,address,id,role,expires:Date.now()+90000,
         nonce:crypto.randomUUID(),tab,origin:sender.origin,documentId:sender.documentId};
+      if(msg.ids!==undefined)challenge.ids=msg.ids;
       const text=recipientMessage(challenge);
       await chrome.storage.session.set({challenge});
       return {ok:true,text,role,nonce:challenge.nonce,expires:challenge.expires};
     }
     if(msg.type==="offer"&&!["event,offer,type","event,offer,signature,type","event,offer,requested,type","event,offer,requested,signature,type"].includes(Object.keys(msg).sort().join()))return false;
-    const offer=msg.type==="offer"?checkOffer(msg.offer):null;
+    const batch=msg.type==="smart-buy"?smartRequest(msg):null;
+    const offer=batch?batch.items[0].offer:msg.type==="offer"?checkOffer(msg.offer):null;
     // Both fields are untrusted. The extension independently checks the signature
     // and reconstructs every offer term before displaying a settlement estimate.
-    const event=msg.event;
+    const event=batch?batch.events[offer.id]:msg.event;
     if(offer&&(!event||JSON.stringify(event).length>4096))return false;
     const pending={offer,expires:Math.min(offer?offer.expires*1000:Infinity,Date.now()+120000)};
-    if(offer&&"requested" in msg){
+    if(batch){
+      pending.legs=batch.items;
+      pending.expires=Math.min(pending.expires,...batch.items.map(i=>i.offer.expires*1000));
+    }else if(offer&&"requested" in msg){
       const n=msg.requested;
       if(typeof n!=="string"||!/^[1-9][0-9]{0,18}$/.test(n)||BigInt(n)<BigInt(offer.minimum)||
         BigInt(n)>BigInt(offer.receive)||!offer.variable&&n!==offer.receive)return false;
@@ -169,12 +193,12 @@ function handleDex(msg,sender,reply){
     }
     // Legacy pages may omit both the budget and the selected amount. Pin a
     // single explicit minimum for every reviewer, including Monero.
-    if(offer&&!offer.flexible&&!pending.requested&&!pending.invalidBudget)
+    if(!batch&&offer&&!offer.flexible&&!pending.requested&&!pending.invalidBudget)
       pending.requested=String(tradeBounds(offer).low);
-    if(msg.signature!==undefined||!offer){
+    if(msg.signature!==undefined||!offer||batch&&offer.kind===7){
       const {challenge}=await chrome.storage.session.get("challenge");
       if(!sameDocument(challenge,sender)||challenge.tab!==tab||challenge.expires<=Date.now()||
-        challenge.id!==(offer?.id??null)||(offer&&challenge.asset!==(challenge.role==="pay"?offer.pay:offer.get))||
+        challenge.id!==(offer?.id??null)||JSON.stringify(challenge.ids)!==JSON.stringify(batch?.items.map(i=>i.offer.id))||(offer&&challenge.asset!==(challenge.role==="pay"?offer.pay:offer.get))||
         typeof msg.signature!=="string"||!/^0x[0-9a-f]{130}$/i.test(msg.signature))return false;
       await chrome.storage.session.remove("challenge");
       pending.recipient={...challenge,signature:msg.signature};
@@ -183,7 +207,7 @@ function handleDex(msg,sender,reply){
     return navigator.locks.request("paperclip-review",async()=>{
       if(await existingReview())return {ok:false,reason:"pending"};
       const storage=chrome.storage.session;
-      await storage.set({reviewWindow:"toolbar",pending,peerEvents:offer?{[offer.id]:event}:{}});
+      await storage.set({reviewWindow:"toolbar",pending,peerEvents:batch?batch.events:offer?{[offer.id]:event}:{}});
       try{
         await refreshBadge();
         await reviewPopup(sender.tab);
