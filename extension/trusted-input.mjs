@@ -12,6 +12,7 @@ export function witnessOutput(chain,expected,proof,node) {
 }
 function verifyOutput(chain,expected,proof,node,verify,walletInput=false) {
   check(preflight.isUtxoChain(chain));
+  check(node.walletInput===undefined||walletInput&&node.walletInput===true);
   const now=Date.now();
   check(Number.isSafeInteger(node.observed)&&node.observed<=now+5000&&now-node.observed<=60000);
   check(node.chain===chain&&node.txid===expected.txid&&node.index===expected.vout&&

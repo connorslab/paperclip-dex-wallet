@@ -111,7 +111,7 @@ export async function verify(net,coin,at) {
   for (let h=Math.max(first,base);h<=Math.min(height,seededEnd);h+=64) {
     const list = seed.slice(h-base,Math.min(height+1,h+64)-base);
     const chunk = await Promise.all(list.map((s,i)=>known.get(h+i) ?? decode(coin,h+i,s)));
-    chunk.forEach((b,i)=>blocks.set(h+i,b));
+    chunk.forEach((b,i)=>blocks.set(h+i,{...b,wire:list[i]}));
   }
   let cursor=seededEnd+1;
   while (cursor<=height && known.has(cursor)) {

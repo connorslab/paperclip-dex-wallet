@@ -10738,7 +10738,7 @@ zoo`.split("\n"));
     for (let h = Math.max(first, base); h <= Math.min(height, seededEnd); h += 64) {
       const list2 = seed.slice(h - base, Math.min(height + 1, h + 64) - base);
       const chunk = await Promise.all(list2.map((s, i) => known.get(h + i) ?? decode(coin, h + i, s)));
-      chunk.forEach((b, i) => blocks.set(h + i, b));
+      chunk.forEach((b, i) => blocks.set(h + i, { ...b, wire: list2[i] }));
     }
     let cursor = seededEnd + 1;
     while (cursor <= height && known.has(cursor)) {
@@ -16972,25 +16972,6 @@ zoo`.split("\n"));
     }
     return data;
   }
-  async function prepareHistory(start, progress) {
-    check(integer(start, minimum.XBT, 9999999));
-    const net = await esplora("XBT");
-    try {
-      const chain = await verify(net, "XBT");
-      const count = chain.height - start + 1;
-      check(integer(count, 6, 2049));
-      for (let i = 0; i < count; i += 4) {
-        const end = Math.min(i + 4, count);
-        progress("history", end, count);
-        await Promise.all(Array.from({ length: end - i }, async (_, offset) => {
-          const h = start + i + offset, block = chain.blocks.get(h);
-          if (!summaries.has(block.digest)) await fullBlock(block, h);
-        }));
-      }
-    } finally {
-      net.close();
-    }
-  }
   async function confirmedHistory(chain, start, inspect, budget, target3) {
     check(integer(start, minimum.XBT, chain.height) && chain.height - start <= 2048);
     const confirmed = /* @__PURE__ */ new Set();
@@ -17137,7 +17118,16 @@ zoo`.split("\n"));
     }
     return first;
   }
-  async function output2(net, chain, coin, { type, txid, index, height }, budget, peer) {
+  async function walletInput(net, chain, txid, index, at, out) {
+    const [rows, report] = await Promise.all([
+      net.unspent(await keyFor2(out.script)),
+      availability2("XBT", chain, txid, index)
+    ]);
+    const matches = rows.filter((r) => r.tx_hash === txid && r.tx_pos === index);
+    check(!report.spent && matches.length === 1 && matches[0].height === at && integer(matches[0].value, 1, 21e14) && BigInt(matches[0].value) === out.amount);
+    return report;
+  }
+  async function output2(net, chain, coin, { type, txid, index, height, script }, budget, peer) {
     check(hash(txid) && integer(index, 0, 65535));
     const status = await lookup(coin, "tx/" + txid + "/status");
     const spend = type.endsWith("-spend"), count = type === "swap-confirmations";
@@ -17152,7 +17142,9 @@ zoo`.split("\n"));
     const depth2 = chain.height - at + 1;
     check(count || depth2 >= 6);
     const displayBtc = count && coin === "BTC";
-    const [raw, origin, path] = await Promise.all([net.raw(txid), displayBtc ? null : net.header(at), proof(net, chain, coin, txid, at)]);
+    const funding = type === "xbt-funding";
+    const header = funding ? chain.blocks.get(at).wire : null;
+    const [raw, origin, path] = await Promise.all([net.raw(txid), displayBtc ? null : header ?? net.header(at), proof(net, chain, coin, txid, at)]);
     if (!displayBtc) check((await decode(coin, at, origin)).digest === status.block_hash);
     const tx = await parseTransaction(raw, txid), out = tx.outputs[index];
     check(out && tx.coinbase === (path.pos === 0) && (!tx.coinbase || !spend && !count));
@@ -17161,7 +17153,10 @@ zoo`.split("\n"));
     if (displayBtc) return { coin, txid, index, count: depth2 };
     const { pos, branch, parentMtp } = path;
     let spent;
-    if (coin === "XBT" && !count) {
+    if (funding) {
+      check(coin === "XBT" && script === out.script);
+      spent = await walletInput(net, chain, txid, index, at, out);
+    } else if (coin === "XBT" && !count) {
       const { points } = await history2(net, chain, at, out.script, budget, { txid, index });
       const point = points.get(pointKey(txid, index));
       check(point.height === at && point.amount === out.amount && point.coinbase === tx.coinbase);
@@ -17179,6 +17174,7 @@ zoo`.split("\n"));
     }
     check(integer(parentMtp, 1, chain.mtp));
     return {
+      ...funding ? { walletInput: true } : {},
       txid,
       index,
       origin,
@@ -17209,14 +17205,16 @@ zoo`.split("\n"));
     return { floor, rate };
   }
   async function observe2(coin, msg, selected, budget, peer, prior) {
-    const net = await esplora(coin);
+    const funding = msg.type === "xbt-funding";
+    const net = await (funding ? shared("xbt-funding:net", () => esplora(coin)) : esplora(coin));
     try {
-      const chain = await verify(net, coin);
+      const chain = await (funding ? shared("xbt-funding:" + net.tip, () => verify(net, coin)) : verify(net, coin));
       if (prior) for (const anchor of prior) check(chain.blocks.get(anchor.height)?.digest === anchor.hash);
       budget();
       check(Math.abs(Date.now() / 1e3 - chain.blocks.get(chain.height).time) < 7200);
       const row = { chain: coin, height: chain.height, hash: chain.tip, headerVerified: true };
-      if (msg.type !== "swap-confirmations") Object.assign(row, await policy(coin, peer));
+      if (funding) Object.assign(row, await shared("xbt-funding:fees", () => policy(coin, peer)));
+      else if (msg.type !== "swap-confirmations") Object.assign(row, await policy(coin, peer));
       if (selected) Object.assign(row, msg.type.startsWith("xbt-lock-") ? await scan(net, chain, msg, budget) : await output2(net, chain, coin, msg, budget, peer));
       return row;
     } finally {
@@ -17231,7 +17229,7 @@ zoo`.split("\n"));
     check(typeof msg.type === "string");
     if (msg.type === "ltc-ready") return readiness();
     const count = msg.type === "swap-confirmations", preview = msg.type === "xbt-lock-preview";
-    check(count || preview || msg.type === "tips" || msg.type === "xbt-lock-scan" || /^(btc|xbt|ltc)-(output|spend)$/.test(msg.type));
+    check(count || preview || msg.type === "xbt-funding" || msg.type === "tips" || msg.type === "xbt-lock-scan" || /^(btc|xbt|ltc)-(output|spend)$/.test(msg.type));
     const coin = count ? msg.coin : msg.type === "tips" ? null : msg.type.slice(0, 3).toUpperCase();
     if (coin === "LTC") return ltc(msg);
     check(coin === null || ["BTC", "XBT"].includes(coin));
@@ -17243,6 +17241,10 @@ zoo`.split("\n"));
     } else {
       const fields = ["type", "txid", "index"];
       if (count) fields.push("coin");
+      if (msg.type === "xbt-funding") {
+        fields.push("script");
+        check(typeof msg.script === "string" && /^0014[0-9a-f]{40}$/.test(msg.script));
+      }
       if (msg.type.endsWith("-spend")) {
         fields.push("height");
         check(integer(msg.height, minimum[coin], 9999999));
@@ -17255,14 +17257,15 @@ zoo`.split("\n"));
   async function observation(msg, coin, count, preview, prior) {
     const observed = Date.now(), start = performance.now();
     const budget = () => check(performance.now() - start <= 24e3 && integer(Date.now() - observed, 0, 25e3));
-    const single = count || preview;
+    const funding = msg.type === "xbt-funding", single = count || preview || funding;
     const peer = single ? null : btcPeer(start + 24e3);
     const rows = await Promise.all((single ? [coin] : ["XBT", "BTC"]).map((c, i) => observe2(c, msg, c === coin, budget, peer, prior?.[i])));
     budget();
-    const allowAdvance = !prior && (msg.type === "xbt-output" || msg.type === "btc-output");
+    const allowAdvance = !prior && (funding || msg.type === "xbt-output" || msg.type === "btc-output");
     const anchors = await Promise.all(rows.map((r) => currentTip(r, peer, allowAdvance)));
     budget();
     if (anchors.some((a) => a.length > 1)) return observation(msg, coin, count, preview, anchors);
+    if (funding) return { observed, XBT: rows[0] };
     if (single) {
       const { txid, index, count: count2, script, amount } = rows[0];
       return { observed, coin, txid, index, count: count2, ...preview ? { script, amount } : {} };
@@ -17648,5 +17651,5 @@ zoo`.split("\n"));
     }
     return { onMessage, onDisconnect, postMessage, disconnect };
   }
-  globalThis.paperclip = Object.freeze({ dispatch, stream, saveSnapshot, prepareHistory });
+  globalThis.paperclip = Object.freeze({ dispatch, stream, saveSnapshot });
 })();

@@ -123,7 +123,7 @@ async function deposit(raw,c,io,input) {
     check(hash(txid)&&integer(vout)&&vout<65536&&integer(index)&&integer(branch),"funding outpoint");
     const script=await walletScript(raw,coin,{branch,index});
     const req={type:coin.toLowerCase()+"-output",txid,index:vout};
-    const snap=await io.native(req);
+    const snap=await io.native(coin==="XBT"?{...req,type:"xbt-funding",script}:req);
     const {n}=header(coin,snap);
     const verified=checkUtxoDeposit(coin,req,script,snap,true);
     const prev={txid,vout,branch,index,script,amount:String(verified.amount)};

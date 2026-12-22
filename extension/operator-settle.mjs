@@ -402,13 +402,12 @@ async function fundingCandidates(coin,account,progress){
   check(isUtxoChain(coin));
   const keys=account.keys[coin].flat(),scripts=[...new Set(keys.map(k=>k.script))];
   const candidates=new Map();
-  let rate=0,height=0;
+  let rate=0;
   for(let i=0;i<scripts.length;i+=40){
     progress?.("scan",i/40+1,Math.ceil(scripts.length/40));
     const result=await wallet(coin,"coins",{scripts:scripts.slice(i,i+40),allowRewards:true});
     check(Number.isSafeInteger(result.height)&&Number.isSafeInteger(result.rate)&&result.rate>0);
     rate=Math.max(rate,result.rate);
-    height=Math.max(height,result.height);
     for(const r of result.rows){
       if(!Number.isSafeInteger(r.height)||r.height<=0||result.height-r.height<5||
         r.matures!==undefined&&(!Number.isSafeInteger(r.matures)||r.matures>result.height))continue;
@@ -418,7 +417,7 @@ async function fundingCandidates(coin,account,progress){
       candidates.set(outpoint(r),r);
     }
   }
-  return {candidates,rate,height};
+  return {candidates,rate};
 }
 
 // Prefer a single output, then take the largest eligible outputs first to
@@ -468,7 +467,7 @@ async function verifyFundingInputs(raw,account,coin,input,amount,progress){
     progress?.("proof",i/4+1,Math.ceil(rows.length/4));
     await Promise.all(rows.slice(i,i+4).map(async r=>{
       const point={type:coin.toLowerCase()+"-output",txid:r.txid,index:r.vout};
-      const snap=await native(point);
+      const snap=await native(coin==="XBT"?{...point,type:"xbt-funding",script:r.script}:point);
       const proof=checkUtxoDeposit(coin,point,r.script,snap,true);
       check(proof.amount===BigInt(r.amount));
       const node=snap[coin];
@@ -502,17 +501,8 @@ export async function checkBidFunds(raw,id,account,revision,progress){
   const scan=await fundingCandidates(coin,account,progress);
   progress?.("select");
   let input=await selectInput(s,scan),q;
-  // Only the read-only fee preview can spend extra time loading history.
-  // Approval always starts with a fresh scan and independent spend proofs.
-  const verifySelection=async()=>{
-    if(progress&&coin==="XBT"){
-      const first=Math.min(...fundingRows(input).map(r=>r.height));
-      if(scan.height-first>=48)await globalThis.paperclip.prepareHistory(first,progress);
-    }
-    return (await verifyFundingInputs(raw,account,coin,input,BigInt(send),progress)).budget;
-  };
   try{
-    q=await verifySelection();
+    q=(await verifyFundingInputs(raw,account,coin,input,BigInt(send),progress)).budget;
   }catch(err){
     // A node can require a higher rate than Electrum estimated. Reselect
     // only before approval. A saved grant must never acquire another input.
@@ -521,7 +511,7 @@ export async function checkBidFunds(raw,id,account,revision,progress){
     // amounts and fresh node proofs for the selection at the higher rate.
     progress?.("select");
     input=await selectInput(s,scan,undefined,err.fundingRate);
-    q=await verifySelection();
+    q=(await verifyFundingInputs(raw,account,coin,input,BigInt(send),progress)).budget;
   }
   if(isUtxoChain(get))await endpoint(get);
   return {...q,input,server:await endpoint(coin)};
