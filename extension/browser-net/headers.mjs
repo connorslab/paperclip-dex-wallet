@@ -59,6 +59,31 @@ export async function decode(coin,h,s) {
 // Cache only public header data. Revalidate all links, time and difficulty
 // against the selected endpoint's tip even when a digest is reused.
 const cache = {BTC:new Map(),XBT:new Map()};
+// Popups have separate module caches. Keep only public, serialized headers
+// between opens. Decode again and verify against the live tip on every load.
+const maxSaved = 8192;
+async function readSuffix(store,key,coin,first,height,previous,blocks) {
+  try {
+    const saved=(await store.get(key))[key];
+    if(saved?.first!==first || !Array.isArray(saved.headers) || saved.headers.length>maxSaved)return first;
+    const list=saved.headers.slice(0,height-first+1);
+    let cursor=first;
+    for(let i=0;i<list.length;i+=64){
+      const chunk=await Promise.all(list.slice(i,i+64).map(async (wire,j)=>({
+        ...await decode(coin,cursor+j,wire),wire
+      })));
+      for(const block of chunk){
+        check(block.prev===previous);
+        blocks.set(cursor++,block);
+        previous=block.digest;
+      }
+    }
+    return cursor;
+  } catch {
+    // Corrupt or unavailable storage is a cache miss.
+    return first;
+  }
+}
 export async function verify(net,coin,at) {
   const {height,tip} = net;
   check(integer(height,1,0x7fffffff) && hash(tip));
@@ -78,7 +103,7 @@ export async function verify(net,coin,at) {
       check(Array.isArray(batch) && integer(batch.length,Math.min(n,64),n));
       for (let i=0;i<batch.length;i+=64) {
         const chunk = await Promise.all(batch.slice(i,i+64).map((s,j)=>decode(coin,lo+j,s)));
-        for (const block of chunk) blocks.set(lo++,block);
+        for (const [j,block] of chunk.entries()) blocks.set(lo++,{...block,wire:batch[i+j]});
       }
     }
   };
@@ -92,6 +117,11 @@ export async function verify(net,coin,at) {
   while (cursor<=height && known.has(cursor)) {
     blocks.set(cursor,known.get(cursor));
     cursor++;
+  }
+  const store=(globalThis.browser??globalThis.chrome)?.storage?.local;
+  const key="publicHeaders-"+coin;
+  if(store && cursor===seededEnd+1 && cursor<=height){
+    cursor=await readSuffix(store,key,coin,cursor,height,blocks.get(seededEnd).digest,blocks);
   }
   // Refresh the unpinned suffix after a reorg, including a same-height change.
   if (cursor>height && blocks.get(height).digest!==tip) cursor=seededEnd+1;
@@ -120,6 +150,11 @@ export async function verify(net,coin,at) {
   const mtp=median(times);
   check(last.digest===tip && mtp>=now-21600 && last.time>=now-10800);
   for (const [h,b] of blocks) if (h>=base) known.set(h,Object.freeze(b));
+  if(store && cursor<=height && height-seededEnd<=maxSaved){
+    const headers=Array.from({length:height-seededEnd},(_,i)=>blocks.get(seededEnd+1+i).wire);
+    try { await store.set({[key]:{first:seededEnd+1,headers}}); }
+    catch { /* Storage is optional. Verification above is mandatory. */ }
+  }
   return {height,tip,mtp,blocks};
 }
 

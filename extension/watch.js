@@ -36000,12 +36000,13 @@ zoo`.split("\n"));
     check29(isUtxoChain(coin));
     const keys = account7.keys[coin].flat(), scripts = [...new Set(keys.map((k) => k.script))];
     const candidates = /* @__PURE__ */ new Map();
-    let rate = 0;
+    let rate = 0, height = 0;
     for (let i = 0; i < scripts.length; i += 40) {
       progress?.("scan", i / 40 + 1, Math.ceil(scripts.length / 40));
       const result = await wallet(coin, "coins", { scripts: scripts.slice(i, i + 40), allowRewards: true });
       check29(Number.isSafeInteger(result.height) && Number.isSafeInteger(result.rate) && result.rate > 0);
       rate = Math.max(rate, result.rate);
+      height = Math.max(height, result.height);
       for (const r of result.rows) {
         if (!Number.isSafeInteger(r.height) || r.height <= 0 || result.height - r.height < 5 || r.matures !== void 0 && (!Number.isSafeInteger(r.matures) || r.matures > result.height)) continue;
         check29(scripts.includes(r.script) && /^[a-f0-9]{64}$/.test(r.txid) && Number.isInteger(r.vout) && r.vout >= 0 && r.vout < 65536 && /^[1-9]\d{0,15}$/.test(r.amount));
@@ -36013,7 +36014,7 @@ zoo`.split("\n"));
         candidates.set(outpoint(r), r);
       }
     }
-    return { candidates, rate };
+    return { candidates, rate, height };
   }
   async function selectInput(s, { candidates, rate }, selected4, minRate = 0) {
     const { pay: coin, send: send2 } = s.approved, amount6 = BigInt(send2);
@@ -36088,13 +36089,20 @@ zoo`.split("\n"));
     const scan2 = await fundingCandidates(coin, account7, progress);
     progress?.("select");
     let input = await selectInput(s, scan2), q;
+    const verifySelection = async () => {
+      if (progress && coin === "XBT") {
+        const first2 = Math.min(...fundingRows(input).map((r) => r.height));
+        if (scan2.height - first2 >= 48) await globalThis.paperclip.prepareHistory(first2, progress);
+      }
+      return (await verifyFundingInputs(raw, account7, coin, input, BigInt(send2), progress)).budget;
+    };
     try {
-      q = (await verifyFundingInputs(raw, account7, coin, input, BigInt(send2), progress)).budget;
+      q = await verifySelection();
     } catch (err) {
       if (!Number.isSafeInteger(err.fundingRate)) throw err;
       progress?.("select");
       input = await selectInput(s, scan2, void 0, err.fundingRate);
-      q = (await verifyFundingInputs(raw, account7, coin, input, BigInt(send2), progress)).budget;
+      q = await verifySelection();
     }
     if (isUtxoChain(get)) await endpoint2(get);
     return { ...q, input, server: await endpoint2(coin) };

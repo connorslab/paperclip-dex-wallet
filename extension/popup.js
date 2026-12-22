@@ -1,7 +1,7 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const manifest=chrome.runtime.getManifest();
-const operator=["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37","0.8.38","0.8.39","0.8.40","0.8.41","0.8.42","0.8.43","0.8.44","0.8.45","0.8.46","0.8.47","0.8.48","0.8.49","0.8.50","0.8.51","0.8.52","0.8.53","0.8.54"].includes(manifest.version);
+const operator=["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37","0.8.38","0.8.39","0.8.40","0.8.41","0.8.42","0.8.43","0.8.44","0.8.45","0.8.46","0.8.47","0.8.48","0.8.49","0.8.50","0.8.51","0.8.52","0.8.53","0.8.54","0.8.55"].includes(manifest.version);
 const heading=$("review").querySelector("h2");
 let reviewTimer,cutoffTimer;
 async function walletHome(){
@@ -345,7 +345,7 @@ async function localDraft(pending,event,monero) {
   const payingEvm=!monero&&evm&&!localOnly&&swapUtxo(pending.offer.get);
   const checkGas=payingEvm&&chrome.permissions&&await chrome.permissions.contains({permissions:["unlimitedStorage"]});
   save.textContent=checkGas?"Check balance and gas":localOnly?"Save estimate only":payingEvm?"Continue to funding":"Review bid";
-  if(monero)save.disabled=false;
+  save.disabled=false;
   if(evm){
     $("match-account").hidden=false;
     save.disabled=true;
@@ -365,8 +365,14 @@ async function localDraft(pending,event,monero) {
     if(!hasOfferTime(pending.offer.expires))return cutoff();
     if(monero&&(section.inert||section.hidden||pending.expires<=Date.now()||(evm&&!check.checked)))return;
     opening=true;
+    const label=save.textContent;
     save.disabled=true;
-    let raw;
+    save.setAttribute("aria-busy","true");
+    save.textContent="Checking networks…";
+    result.textContent="";
+    const editor=$("fill-size");
+    if(editor)editor.inert=true;
+    let raw,timer;
     try{
       if(monero){
         const permission={permissions:["unlimitedStorage"]};
@@ -377,13 +383,25 @@ async function localDraft(pending,event,monero) {
           return;
         }
       }
-result.textContent="Checking storage and settlement networks…";
       const {pay,get}=pending.offer;
-      const ready=await globalThis.paperclip.dispatch({type:"wallet-readiness",pay,get}).catch(()=>null);
+      // Only bound this read. A late result must never open or update a draft.
+      const wait=Math.min(monero?90000:30000,pending.expires-Date.now());
+      const ready=await Promise.race([
+        globalThis.paperclip.dispatch({type:"wallet-readiness",pay,get}).catch(()=>null),
+        new Promise(resolve=>{timer=setTimeout(()=>resolve({ready:false,reason:"timeout"}),wait)})
+      ]);
+      clearTimeout(timer);
+      if(!hasOfferTime(pending.offer.expires))return cutoff();
+      if(pending.expires<=Date.now()){
+        pass.value="";
+        result.textContent="Review expired. Reopen the offer.";
+        return;
+      }
       if(ready?.ready!==true){
         pass.value="";
         const tips={
-          nodes:"Check the settlement networks in Connections before funding.",
+          timeout:"Network checks timed out. Try again.",
+          nodes:"Couldn’t verify the settlement networks. Retry or check Connections.",
           backup:"Check browser storage for encrypted swap backups.",
           xmr:"Select Public RPC with fallback in Connections. Monero swaps need two synced nodes."
         };
@@ -406,6 +424,7 @@ result.textContent="Checking storage and settlement networks…";
         return;
       }
 
+      save.textContent="Preparing review…";
       const record=await vault.storage();
       raw=await reviewKey(record,pass);
       if(monero){
@@ -455,7 +474,18 @@ result.textContent="Checking storage and settlement networks…";
       result.textContent=monero?"Could not open this Monero swap. Check your Monero connection and refresh the offer.":
         "Could not open this swap. Check your password and refresh the offer.";
       save.disabled=evm&&!check.checked;
-    }finally{opening=false;raw?.fill(0)}
+    }finally{
+      clearTimeout(timer);
+      raw?.fill(0);
+      opening=false;
+      if(editor)editor.inert=false;
+      save.removeAttribute("aria-busy");
+      save.textContent=label;
+      if(!section.hidden&&!save.hidden){
+        save.disabled=(evm&&!check.checked)||pending.expires<=Date.now()||!hasOfferTime(pending.offer.expires);
+        if(result.textContent)result.scrollIntoView({block:"nearest"});
+      }
+    }
   };
 }
 
@@ -492,8 +522,8 @@ async function operatorReview(o, event, pending) {
   if(fundedUtxo){
     const capability=await import("./operator-capability.mjs");
     $("read-only").textContent=await capability.compatible(o,event,maker,Math.floor(Date.now()/1000),false,pending.requested)
-      ?"Network fees are checked before sending. Review the bid next."
-      :"Review only · This maker hasn’t advertised verified replies for this offer.";
+      ?"Review checks your funds and network fees. No bid is sent."
+      :"Review only · The wallet couldn’t verify this maker’s terms.";
   }
   await localDraft(pending,event);
   if (!eligible || fundedUtxo) return;

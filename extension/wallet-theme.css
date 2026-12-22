@@ -991,7 +991,7 @@ header span {box-shadow:inset 0 0 0 1px #ffbd893d;border-radius:7px}
   display:block;text-align:center;font-variant-numeric:tabular-nums;color:#425f74;margin:7px 0 0;
 }
 #setup .swap-activity .quote-deadline.expired {color:#963907;font-weight:700}
-#setup .swap-activity .actions button[aria-busy=true] {
+.popup #private-bid #draft[aria-busy=true],#setup .swap-activity .actions button[aria-busy=true] {
   background:#edf3f6;color:#264660;opacity:1;display:flex;align-items:center;justify-content:center;gap:9px;
 }
 #setup .swap-activity .notice:has(.quote-retry) {
@@ -1001,12 +1001,12 @@ header span {box-shadow:inset 0 0 0 1px #ffbd893d;border-radius:7px}
 #setup .quote-retry {
   display:block;font-variant-numeric:tabular-nums;font-weight:700;margin-top:5px;
 }
-#setup .actions button[aria-busy=true]:before,#setup .quote-retry:before {
+.popup #private-bid #draft[aria-busy=true]:before,#setup .actions button[aria-busy=true]:before,#setup .quote-retry:before {
   content:"";display:inline-block;vertical-align:-1px;margin-right:6px;
   width:9px;height:9px;border:2px solid #f1bd96;border-top-color:currentColor;border-radius:50%;
 }
 @media (prefers-reduced-motion:no-preference) {
-  #setup .actions button[aria-busy=true]:before,#setup .quote-retry:before {animation:quote-wait 1.2s linear infinite}
+  .popup #private-bid #draft[aria-busy=true]:before,#setup .actions button[aria-busy=true]:before,#setup .quote-retry:before {animation:quote-wait 1.2s linear infinite}
   @keyframes quote-wait {to{transform:rotate(360deg)}}
 }
 #setup .swap-activity .approval-panel>.approval-line:not(.total) {padding:5px 0;font-size:12px}

@@ -654,13 +654,19 @@ export function panel(slot,account,record,visible,{el,button},directView){
         }
         if(!live())return;
         if(Date.now()>=row.expires*1000)return detail(row,returnToList);
-        let phase="draft",done=false,timeout;
+        let phase="draft",done=false,timeout,armTimeout;
+        const deadlineAt=Math.min(row.expires*1000,Date.now()+180000);
         const progress=(step,index,count)=>{
           if(done||!live()||Date.now()>=row.expires*1000)throw Error();
+          if(step==="history"||phase==="history")armTimeout();
           phase=step;
-          const labels={draft:"Checking saved bid",scan:"Checking "+row.pay+" funds",
+          const labels={draft:"Checking saved bid",history:"Verifying XBT blocks",scan:"Checking "+row.pay+" funds",
             select:"Selecting spendable "+row.pay,proof:"Verifying inputs and network fees",gas:"Checking gas and settlement funds"};
-          status.textContent=labels[step]+(count>1?" · "+index+" of "+count:"")+"…";
+          const detail=count>1?" · "+index+" of "+count:"";
+          if(buttonQuote.getAttribute("aria-busy")==="true"&&buttonQuote.isConnected){
+            buttonQuote.textContent=(step==="proof"?"Verifying inputs and fees":labels[step])+detail+"…";
+            status.textContent="";
+          }else status.textContent=labels[step]+detail+"…";
         };
         const scope=el("section","","lock-scope swap-terms");
         const heading=header.querySelector("h3");
@@ -675,13 +681,19 @@ export function panel(slot,account,record,visible,{el,button},directView){
           // Only race the read-only preview. Approval still does its own
           // fresh checks and must never be timed out or retried here.
           progress("draft");
-          const limit=Math.min(50000,row.expires*1000-Date.now());
+          const stalled=new Promise((_,reject)=>{
+            armTimeout=()=>{
+              clearTimeout(timeout);
+              timeout=setTimeout(()=>reject(Error()),Math.min(50000,deadlineAt-Date.now()));
+            };
+            armTimeout();
+          });
           quote=await Promise.race([
             import("./operator-auto.mjs").then(({lockQuote})=>{
               progress("draft");
               return lockQuote(raw,row,account,undefined,progress);
             }),
-            new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error()),limit)})
+            stalled
           ]);
           expires=Math.min(quote.until,row.expires*1000);
           if(!Number.isSafeInteger(expires)||expires<=Date.now())throw Error();
@@ -705,13 +717,14 @@ export function panel(slot,account,record,visible,{el,button},directView){
           const insufficient=error?.code==="NO_SPENDABLE_INPUTS";
           const reason=insufficient?"Not enough spendable "+row.pay+" including fees. Use unfrozen, unreserved funds with six confirmations.":
             phase==="scan"?"Couldn’t check "+row.pay+" funds. Check your wallet connection.":
+            phase==="history"?"Couldn’t load XBT block history. Check the connection and retry.":
             phase==="proof"?"Couldn’t verify the inputs and network fees. Check "+row.pay+" and "+row.asset+" connections.":
             phase==="gas"?"Check the finalized settlement balance, gas and network connection.":
             "Couldn’t verify this draft. Reopen the saved swap.";
           status.textContent="No bid sent. "+reason;
           // Either chain's proof service may be in its 45-second cooldown.
           // Wait it out before using the only automatic retry.
-          return insufficient?0:phase==="proof"?45000:phase==="scan"?10000:0;
+          return insufficient?0:phase==="proof"?45000:["scan","history"].includes(phase)?10000:0;
         }finally{done=true;clearTimeout(timeout)}
         if(!live())return;
         clear();

@@ -88,7 +88,7 @@ function remember(digest,data){
   const size=ids.length+parents.size;
   summaries.set(digest,{ids,parents,size});
   entries+=size;
-  while(entries>150000||summaries.size>512){
+  while(entries>150000||summaries.size>2049){
     const first=summaries.keys().next().value;
     entries-=summaries.get(first).size;
     summaries.delete(first);
@@ -116,6 +116,26 @@ async function verifiedBlock(block,height){
   }
   return data;
 }
+// Prime immutable XBT block summaries before starting the short-lived
+// outpoint observation. Never cache a spend verdict or mempool snapshot.
+export async function prepareHistory(start,progress){
+  check(integer(start,minimum.XBT,9999999));
+  const net=await esplora("XBT");
+  try{
+    const chain=await verify(net,"XBT");
+    const count=chain.height-start+1;
+    check(integer(count,6,2049));
+    for(let i=0;i<count;i+=4){
+      const end=Math.min(i+4,count);
+      progress("history",end,count);
+      await Promise.all(Array.from({length:end-i},async(_,offset)=>{
+        const h=start+i+offset,block=chain.blocks.get(h);
+        if(!summaries.has(block.digest))await fullBlock(block,h);
+      }));
+    }
+  }finally{net.close()}
+}
+
 async function confirmedHistory(chain,start,inspect,budget,target){
   check(integer(start,minimum.XBT,chain.height)&&chain.height-start<=2048);
   const confirmed=new Set();

@@ -2,7 +2,7 @@ import {handle} from '../browser-net/index.mjs';
 import {evm} from '../browser-relays/evm.mjs';
 import {gasMarket} from '../operator-evm-gas.mjs';
 import {nostr,listing} from '../browser-relays/relay.mjs';
-import {witness} from './witness.mjs';
+import {witness,prepareHistory} from './witness.mjs';
 import {checkStorage,saveSnapshot} from './backup.mjs';
 import {dleag} from '../xmr-dleag.mjs';
 import {request} from '../browser-xmr/client.mjs';
@@ -138,4 +138,4 @@ function stream(){
   }
   return {onMessage,onDisconnect,postMessage,disconnect};
 }
-globalThis.paperclip=Object.freeze({dispatch,stream,saveSnapshot});
+globalThis.paperclip=Object.freeze({dispatch,stream,saveSnapshot,prepareHistory});
