@@ -1,4 +1,4 @@
-# Paperclip DEX Wallet · Browser beta 0.8.59
+# Paperclip DEX Wallet · Browser beta 0.8.60
 
 **For testing in a fresh, empty browser profile only. This build can sign and broadcast on mainnet. Do not import an existing wallet, deposit funds or use it to manage an active swap.** The invite-only [Paperclip DEX](https://dex.paperclip-xbt.xyz/) uses BasicSwap-compatible orders advertised over Nostr.
 
@@ -16,7 +16,7 @@ Each offer settles independently. A completed offer pays its coordination fee ev
 
 ## Setup
 
-Download the browser ZIP and SHA256SUMS from the [0.8.59 release](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.59). Compare the SHA-256 digest for your file before loading it.
+Download the browser ZIP and SHA256SUMS from the [0.8.60 release](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.60). Compare the SHA-256 digest for your file before loading it.
 
 - **Chromium-based desktop browsers** · Extract paperclip-dex-wallet-chromium.zip to a permanent folder. Open the browser's Extensions manager, enable developer mode, select Load unpacked and choose the folder containing manifest.json. Use a new profile. The Chromium extension ID matches the older desktop build.
 - **Firefox desktop** · In a new test profile, open about:debugging, choose This Firefox, then Load Temporary Add-on and select paperclip-dex-wallet-firefox.zip. This build is unsigned. [Mozilla signing](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/) is required for normal installation. Temporary installations can disappear on restart.
