@@ -20,7 +20,7 @@ const mocks={
   "./operator-evm-account.mjs":`export const settlementAddress=async()=>fixture.address,
     signSettlement=()=>{throw Error("No signing")};`,
   "./peer.mjs":`export const decode=()=>({6:new TextEncoder().encode(fixture.address),10:fixture.request});`,
-  "./recovery.mjs":`export const operatorSession=async()=>fixture.row,operatorOffers=async()=>[],
+  "./recovery.mjs":`export const operatorSession=async()=>fixture.row,operatorOffers=async()=>[],operatorAccounts=async()=>fixture.accounts??[],
     verifyEscrowBackup=null,verifyOperatorBackup=null;`,
   "./evidence/finalized.mjs":`export async function finalizedSnapshot(chain,readers,work){
     const head={number:"0x19",baseFeePerGas:"0x10",gasLimit:"0x2000000"};
@@ -170,6 +170,10 @@ for(const chain of [1,5042]){
   });
   test(chain+" assisted claim uses the shortfall and rejects an unaffordable bid",async()=>{
     const s=session(chain,false,"BTC");
+    fixture.readers=pair(chain,{base:1000n,tip:cap/3n,price:cap/3n+1000n});
+    const priority=await fundingQuote(null,s);
+    assert.equal(priority.assistance,priority.claimFunding);
+    assert.ok(priority.assistance<priority.market.minimum*priority.market.gas);
     fixture.readers=pair(chain,{base:cap/2n,tip:0n});
     assert.equal((await fundingQuote(null,s)).assistance,BigInt(s.approved.gasRequest));
     fixture.readers=pair(chain,{balance:321n});
@@ -180,6 +184,14 @@ for(const chain of [1,5042]){
     assert.equal((await fundingQuote(null,s)).assistance,0n);
     fixture.readers=pair(chain,{base:cap-1n,tip:1n});
     await assert.rejects(fundingQuote(null,s));
+  });
+  test(chain+" XMR quotes reject a reused settlement account",async t=>{
+    const s=session(chain,false,"XMR");
+    t.after(()=>{delete fixture.accounts});
+    fixture.accounts=[{offer:s.offer,account:s.settlementAccount}];
+    await quoteXmrEvm(null,s,null);
+    fixture.accounts.push({offer:"other",account:s.settlementAccount});
+    await assert.rejects(quoteXmrEvm(null,s,null),/duplicate account/);
   });
   test(chain+" XMR quotes hold reserves separately and retain reviewed fees",async()=>{
     for(const owner of [true,false]){

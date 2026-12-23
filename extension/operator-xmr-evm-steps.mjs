@@ -2,7 +2,7 @@ import {transferReserve,returnGas} from "./delegation.mjs";
 // Extension-local only. The worker owns the grant lifetime, outbox delivery
 // and sweep confirmation. Keep advancing after that confirmation until
 // evmComplete. Never expose a journal (particularly attempt.signed) to a page.
-import {operatorSession,operatorOffers,verifyOperatorBackup} from "./recovery.mjs";
+import {operatorSession,operatorAccounts,verifyOperatorBackup} from "./recovery.mjs";
 import {verifyLocalProof,withMoneroBidKeys} from "./monero-joint.mjs";
 import {hex,unhex} from "./transaction.mjs";
 import {sha256} from "./crypto-lib.js";
@@ -58,9 +58,8 @@ async function binding(raw,s){
   const gasTarget=owner&&a.gasRequest?a.claimer?.toLowerCase():undefined;
   if(gasTarget)check(address(gasTarget)&&![from,external,escrow,stable,feeAddress].includes(gasTarget)&&
     amount(a.gasRequest)>0n&&amount(a.gasRequest)<=20n*amount(gasBudget),"claim gas binding");
-  for(const id of await operatorOffers(raw)){
-    if(id===s.offer)continue;
-    const other=(await operatorSession(raw,id)).settlementAccount;
+  for(const {offer,account:other} of await operatorAccounts(raw)){
+    if(offer===s.offer)continue;
     check(!other||other.chain!==chain||other.index!==index&&other.address!==from,"duplicate account");
   }
   return {offer:s.offer,bid:a.bid,chain,index,address:from,external,asset,owner,gasBudget,gasTarget,

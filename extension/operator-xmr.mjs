@@ -9,7 +9,7 @@ import {moneroEnvelope} from "./monero-bid.mjs";
 import {channel} from "./broadcast.mjs";
 import {openEvent} from "./envelope.mjs";
 import {walletScript} from "./engine.mjs";
-import {operatorSession,operatorOffers,verifyOperatorBackup} from "./recovery.mjs";
+import {operatorSession,operatorAccounts,verifyOperatorBackup} from "./recovery.mjs";
 import {withMoneroBidKeys,verifyLocalProof} from "./monero-joint.mjs";
 import {createMoneroSession,receiveMoneroSession,prepareMoneroAcceptance} from "./monero-session.mjs";
 import {xmrAnchor,observeMonero,xmrOperation,moneroStatus} from "./operator-xmr-wallet.mjs";
@@ -51,18 +51,17 @@ async function savedCopy(raw,s,live){
   check(await alive(raw,s,live));
 }
 
-export async function draftMonero(raw,terms,event,maker,external,live){
+export async function draftMonero(raw,terms,event,maker,external,live,firstHeight){
   return navigator.locks.request("paperclip-evm-index",async()=>{
     const id=terms.id;
     check(live()&&!await operatorSession(raw,id));
-    const input={terms,event,maker,nonce:hex(crypto.getRandomValues(new Uint8Array(32))),firstHeight:await xmrAnchor()};
+    const input={terms,event,maker,nonce:hex(crypto.getRandomValues(new Uint8Array(32))),firstHeight:firstHeight??await xmrAnchor()};
     let settlementAccount;
     if(terms.kind===7){
       check(/^0x[0-9a-f]{40}$/.test(external)&&BigInt(external)>0n);
       const chain=[terms.pay,terms.get].includes("ETH")?1:5042;
       let index=0;
-      for(const key of await operatorOffers(raw)){
-        const d=(await operatorSession(raw,key)).settlementAccount;
+      for(const {account:d} of await operatorAccounts(raw)){
         if(d?.chain===chain)index=Math.max(index,d.index+1);
       }
       input.account=await settlementAddress(raw,chain,index);

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {totals,reserve,reservedInputs} from "../extension/smart-buy.mjs";
+import {totals,reserve,reservedInputs,sameFundedQuote} from "../extension/smart-buy.mjs";
 import {feePreview} from "../extension/operator-fees.mjs";
 import "../extension/recipient.js";
 
@@ -62,4 +62,14 @@ test("one external account proof covers only its ordered offer list",()=>{
   assert.notEqual(globalThis.recipientMessage({...proof,ids:ids.toReversed()}),text);
   assert.throws(()=>globalThis.recipientMessage({...proof,id:"c".repeat(56)}));
   assert.throws(()=>globalThis.recipientMessage({...proof,ids:[ids[0],ids[0]]}));
+});
+
+test("Monero EVM batch preserves every term across reordered session storage",()=>{
+  const fresh={bid:"b",offer:"o",chain:5042,gasTarget:undefined,required:"100",available:"103",shortfall:"0",maxFeePerGas:"5",address:"a"};
+  const saved=JSON.parse(JSON.stringify({...fresh,available:"0",shortfall:"100"},Object.keys(fresh).sort()));
+  assert.equal(sameFundedQuote(fresh,saved),true);
+  for(const change of [{available:"99"},{shortfall:"1"},{required:"99"},{address:"b"},
+      {chain:1},{chain:"5042"},{bid:"other"},{offer:"other"},{maxFeePerGas:"6"},{gasTarget:"a"},{extra:true}])
+    assert.equal(sameFundedQuote({...fresh,...change},saved),false);
+  assert.equal(sameFundedQuote(fresh,{...saved,other:"1"}),false);
 });

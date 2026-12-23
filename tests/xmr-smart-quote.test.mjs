@@ -1,0 +1,40 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {withMonero} from "../extension/monero-keys.mjs";
+import {unlockedMoneroBalance,xmrFunding} from "../extension/operator-xmr-wallet.mjs";
+
+test("Smart Buy warms only a verified XMR balance for this account and server",async t=>{
+  const raw=new Uint8Array(32).fill(21);
+  const account={monero:{account:await withMonero(raw,m=>m.account)}};
+  let clock=10000,scans=0,mode="default",verified=true;
+  t.mock.method(Date,"now",()=>clock);
+  globalThis.chrome={storage:{local:{get:async()=>({xmrConfig:{mode}})}}};
+  globalThis.paperclip={dispatch:async m=>{
+    assert.equal(m.type,"monero");
+    assert.equal(m.op,"balance");
+    assert.equal(m.account,account.monero.account);
+    scans++;
+    return {verified,height:500,server:m.server,amount:"1200",locked:"300",balance:"1500"};
+  }};
+  t.after(()=>{delete globalThis.chrome;delete globalThis.paperclip;raw.fill(0)});
+  const balance=()=>unlockedMoneroBalance(raw,account);
+  const quote=()=>xmrFunding(raw,account,"1176","5");
+  await Promise.all([balance(),balance()]);
+  clock+=9999;
+  assert.deepEqual(await quote(),{xmrRequired:"1205",xmrAvailable:"1200",xmrShortfall:"5"});
+  assert.equal(scans,1);
+  await assert.rejects(unlockedMoneroBalance(raw,{external:true}));
+  await assert.rejects(unlockedMoneroBalance(raw,{monero:{account:"different"}}));
+  clock++;
+  verified=false;
+  await assert.rejects(quote());
+  verified=true;
+  await quote();
+  assert.equal(scans,3);
+  mode="custom";
+  await quote();
+  assert.equal(scans,4);
+  mode="linked";
+  await assert.rejects(quote());
+  assert.equal(scans,4);
+});

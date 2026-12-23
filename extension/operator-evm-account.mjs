@@ -1,4 +1,5 @@
 import {returnGas} from "./delegation.mjs";
+import {assistedClaimGas} from "./operator-evm-gas.mjs";
 import {bidVersion,negotiated} from "./negotiated.mjs";
 import {minimumLock} from "./lock-policy.mjs";
 // Extension-local only. No RPC, storage, provider, or arbitrary digest signer.
@@ -71,9 +72,10 @@ function envelope(request,chain){
   const tx=Transaction.from(unsigned),net=networks[chain];
   const simple=action==="drip"||action==="fee"||action==="withdraw";
   const floor=simple?21000n:action==="claim"?net.gas:net[action];
+  const assisted=action==="claim"&&tx.gasLimit===assistedClaimGas(chain);
   check(tx.type===2&&!tx.isSigned()&&tx.unsignedSerialized===unsigned&&tx.chainId===BigInt(chain)&&
     tx.to&&tx.accessList.length===0&&Number.isSafeInteger(tx.nonce)&&tx.nonce>=0&&tx.nonce<Number.MAX_SAFE_INTEGER&&
-    tx.gasLimit>=floor&&(simple?(tx.gasLimit===21000n||action==="withdraw"&&tx.gasLimit===returnGas):tx.gasLimit<=net.gas)&&
+    (assisted||tx.gasLimit>=floor)&&(simple?(tx.gasLimit===21000n||action==="withdraw"&&tx.gasLimit===returnGas):tx.gasLimit<=net.gas)&&
     tx.maxFeePerGas>0n&&tx.maxFeePerGas<=net.price&&tx.maxPriorityFeePerGas>=0n&&
     tx.maxPriorityFeePerGas<=tx.maxFeePerGas&&tx.value>=0n&&
     (simple?tx.data==="0x"&&tx.value>0n:tx.to.toLowerCase()===escrow));
@@ -178,6 +180,7 @@ function session(s,req,tx){
 function escrowCall(s,action,tx,k){
   const {approved:a,arc:t,messages:m}=s,net=networks[t.chain],abi=net.abi;
   const claim=action==="claim",locking=action==="lock",arc=t.chain===5042;
+  if(claim)check(tx.gasLimit===(a.gasRequest?assistedClaimGas(t.chain):net.gas));
   const bid=m[1],reply=m[2],pub=ec.getPublicKey(k.share);
   check(m[0].id===s.offer&&/^[0-9a-f]{56}$/.test(bid.id)&&word(t.nonce)&&
     t.nonce==="0x"+bid.id.padStart(64,"0")&&bid.src===a.taker&&bid.dst===a.maker&&

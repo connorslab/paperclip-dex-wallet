@@ -49,10 +49,13 @@ export function checkReviewedGas(m,fees){
 
 // gas_limit_for adds 25%. Apply the four full blocks of growth to the
 // base only, with one integer division, before adding the priority fee.
+export function assistedClaimGas(chain){
+  return gasPolicy(chain).claim*5n/4n;
+}
 export function claimFunding(chain,base,tip){
-  const {claim,cap}=gasPolicy(chain);
+  const {cap}=gasPolicy(chain);
   check(typeof base==="bigint"&&typeof tip==="bigint"&&base>=0n&&tip>=0n&&base+tip<=cap);
-  return claim*5n/4n*min(cap,2n*base*9n**4n/8n**4n+tip);
+  return assistedClaimGas(chain)*min(cap,2n*base*9n**4n/8n**4n+tip);
 }
 export function feeEstimate(chain,price,{lock=true,ready=true,drip=true}={}){
   const policy=gasPolicy(chain);

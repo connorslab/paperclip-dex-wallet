@@ -80,11 +80,19 @@ export async function proveDleag(share) {
   }
 }
 
+// Settlement revisits the same public proofs on each monitoring tick.
+// Remember only successful checks in this worker. Never cache private inputs.
+const verified = new Map();
 export async function verifyDleag(proof) {
   check(proof instanceof Uint8Array && proof.length === proofBytes);
   const copy = new Uint8Array(proof);
+  const digest = await sha256(copy);
+  const prior = verified.get(digest);
+  if (prior && prior.every((byte, i) => byte === copy[i])) return {digest};
   await operate(copy, false);
-  return {digest: await sha256(copy)};
+  if (verified.size >= 24) verified.delete(verified.keys().next().value);
+  verified.set(digest, copy);
+  return {digest};
 }
 
 export async function dleag(msg) {

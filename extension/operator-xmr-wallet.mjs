@@ -32,9 +32,15 @@ async function call(op,fields={}){
 let recentBalance;
 const atomic=value=>typeof value==="string"&&/^(0|[1-9][0-9]{0,19})$/.test(value)&&BigInt(value)<2n**64n;
 export async function xmrFunding(raw,account,send,xmrFee){
-  check(atoms(send)&&atoms(xmrFee)&&!account?.external);
+  check(atoms(send)&&atoms(xmrFee));
   const required=BigInt(send)+feePreview("XMR",send).amount+BigInt(xmrFee);
-  const available=await navigator.locks.request("paperclip-xmr-funding",async()=>{
+  const available=await unlockedMoneroBalance(raw,account);
+  return {xmrRequired:String(required),xmrAvailable:String(available),
+    xmrShortfall:String(available<required?required-available:0n)};
+}
+export async function unlockedMoneroBalance(raw,account){
+  check(!account?.external);
+  return navigator.locks.request("paperclip-xmr-funding",async()=>{
     const server=await managedServer();
     const scan=await withMonero(raw,owner=>{
       check(hash(owner.account)&&(!account?.monero||account.monero.account===owner.account));
@@ -55,8 +61,6 @@ export async function xmrFunding(raw,account,send,xmrFee){
     recentBalance={account:scan.account,server,amount,at:Date.now()};
     return amount;
   });
-  return {xmrRequired:String(required),xmrAvailable:String(available),
-    xmrShortfall:String(available<required?required-available:0n)};
 }
 export async function xmrAnchor(){
   const {height,firstHeight,verified}=await call("tip");

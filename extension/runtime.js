@@ -16733,10 +16733,10 @@ zoo`.split("\n"));
   async function secondBranch(block, at, txid, pos, until) {
     const key = "order:" + at + ":" + block.digest + ":" + block.root;
     const order2 = orders.get(key) ?? await shared(key, async () => {
-      const verified = await fetchOrder(block, at, until);
+      const verified2 = await fetchOrder(block, at, until);
       if (orders.size >= 4) orders.delete(orders.keys().next().value);
-      orders.set(key, verified);
-      return verified;
+      orders.set(key, verified2);
+      return verified2;
     });
     return order2(txid, pos);
   }
@@ -17414,11 +17414,17 @@ zoo`.split("\n"));
       copy.fill(0);
     }
   }
+  var verified = /* @__PURE__ */ new Map();
   async function verifyDleag(proof2) {
     check6(proof2 instanceof Uint8Array && proof2.length === proofBytes);
     const copy = new Uint8Array(proof2);
+    const digest2 = await sha2563(copy);
+    const prior = verified.get(digest2);
+    if (prior && prior.every((byte, i) => byte === copy[i])) return { digest: digest2 };
     await operate(copy, false);
-    return { digest: await sha2563(copy) };
+    if (verified.size >= 24) verified.delete(verified.keys().next().value);
+    verified.set(digest2, copy);
+    return { digest: digest2 };
   }
   async function dleag(msg) {
     check6(msg && typeof msg === "object" && !Array.isArray(msg) && Object.hasOwn(msg, "type") && Object.keys(msg).length === 2);

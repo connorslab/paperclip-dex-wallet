@@ -71,8 +71,8 @@ export async function xmrEvmFunds(d,readers,{anchor,destinations=[],transfer=fal
       check(block.number===toQuantity(anchor.height)&&block.hash===anchor.block);
     }
     const read=method=>provider.request({method,params:[address,head.number]});
-    return {nonce:await read("eth_getTransactionCount"),balance:await read("eth_getBalance"),
-      base:head.baseFeePerGas,gas:head.gasLimit};
+    const [nonce,balance]=await Promise.all([read("eth_getTransactionCount"),read("eth_getBalance")]);
+    return {nonce,balance,base:head.baseFeePerGas,gas:head.gasLimit};
   });
   const nonce=Number(quantity(result.nonce));
   check(Number.isSafeInteger(nonce));

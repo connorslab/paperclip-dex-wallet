@@ -1,3 +1,4 @@
+import {assistedClaimGas} from "./operator-evm-gas.mjs";
 import {bidVersion,negotiated} from "./negotiated.mjs";
 // Private extension boundary. All callbacks must be local, trusted capabilities.
 // No page messages, provider signing, estimation, or submission in this module.
@@ -79,7 +80,7 @@ function transcript(s,k,observing=false){
   const tuple=[t.owner,t.claimer,t.claim,t.refund,...deadlines,...(arc?[]:[ZeroAddress]),
     BigInt(t.atoms)*10000000000n,t.nonce];
   const swap=keccak256(AbiCoder.defaultAbiCoder().encode([contract.getFunction("claim").inputs[0]],[tuple]));
-  return {abi,contract,tuple,swap,deadlines,gas:arc?180000:145000};
+  return {abi,contract,tuple,swap,deadlines,gas:a.gasRequest?Number(assistedClaimGas(t.chain)):arc?180000:145000};
 }
 
 async function funding(s,native){
@@ -167,7 +168,7 @@ export async function planReceiverClaim(raw,session,fees,io){
     // prepare() checks finalized funds, pending funds and price again at signing.
     check(io.live()&&io.readers.length===2&&amount(quote.maxFeePerGas));
     const balances=await Promise.all(io.readers.map(r=>r("eth_getBalance",s.settlementAccount.address,"pending")));
-    const gas=s.arc.chain===5042?180000n:145000n,cap=BigInt(quote.maxFeePerGas);
+    const gas=assistedClaimGas(s.arc.chain),cap=BigInt(quote.maxFeePerGas);
     const price=balances.map(qty).reduce((n,v)=>v/gas<n?v/gas:n,cap);
     if(price<cap/2n)throw Error("Waiting for claim gas");
     quote.maxFeePerGas=String(price);

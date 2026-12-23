@@ -7,6 +7,7 @@ import {draftBid,resumeDrafts} from "./operator-peer.mjs";
 import {reviewMarket} from "./trusted-input.mjs";
 import {lockQuote,approveSwap,fundingConsent} from "./operator-auto.mjs";
 import {reviewMoneroEntry,openMoneroDraft} from "./operator-xmr-entry.mjs";
+import {xmrAnchor,unlockedMoneroBalance} from "./operator-xmr-wallet.mjs";
 import {quoteMonero,approveMonero} from "./operator-xmr-auto.mjs";
 import {withSwapLock} from "./operator-poll.mjs";
 import {fundingQuote} from "./operator-evm.mjs";
@@ -89,6 +90,7 @@ async function prepare(raw,account,state,live){
   const ready=await native({type:"wallet-readiness",pay,get});
   check(ready?.ready,"setup");
   const used=reservedInputs(state.lockGrants),legs=[],batch=new Map();
+  let firstHeight;
   for(const {request,event,xmr,fill} of verified){
     const id=fill.id;
     const leg=await withSwapLock(id,async()=>{
@@ -96,8 +98,22 @@ async function prepare(raw,account,state,live){
       const s=await operatorSession(raw,id);
       check(!s||s.stage==="draft"&&!s.historyOnly&&!s.route&&!s.resumeApproval&&!s.transferPending&&!s.imported,"existing");
       let row;
-      if(xmr)row=await openMoneroDraft(raw,request,event,live);
-      else{
+      if(xmr){
+        // New legs can scan from the same verified height. Saved drafts keep
+        // their original anchor. Never accept a height from the site.
+        if(!s)firstHeight??=await xmrAnchor();
+        check(live());
+        const draft=openMoneroDraft(raw,request,event,live,firstHeight);
+        if(!s&&pay==="XMR"&&!legs.length){
+          // Run the wallet worker alongside the first proof. Join both before
+          // releasing the offer lock or clearing raw. quoteMonero still enforces
+          // the account, daemon, 10-second freshness and per-leg funding checks.
+          const [opened,balance]=await Promise.allSettled([draft,unlockedMoneroBalance(raw,account)]);
+          if(opened.status==="rejected")throw opened.reason;
+          if(balance.status==="rejected")throw balance.reason;
+          row=opened.value;
+        }else row=await draft;
+      }else{
         if(!s)await draftBid(raw,request,event);
         [row]=await resumeDrafts(raw,id);
       }
@@ -156,6 +172,16 @@ async function externalFunding(raw,legs,live,expires){
   return globalThis.requestSmartFunding({calls,from,chain:deposit.chain,expires});
 }
 
+// Session storage can reorder fields and omit undefined optional fields.
+// Compare the complete flat quote, allowing only the finalized balance to change.
+export function sameFundedQuote(fresh,approved){
+  if(fresh.shortfall!=="0"||BigInt(fresh.available)<BigInt(approved.required))return false;
+  const expected={...approved,available:fresh.available,shortfall:"0"};
+  const keys=new Set([...Object.keys(fresh),...Object.keys(expected)]);
+  for(const key of keys)if(fresh[key]!==expected[key])return false;
+  return true;
+}
+
 // Only the finalized balance may change. Never raise an approved gas
 // ceiling, substitute another account, or re-submit the batch deposit.
 export async function approveFundedMonero(raw,row,consent,live){
@@ -163,8 +189,7 @@ export async function approveFundedMonero(raw,row,consent,live){
   const fresh=await quoteMonero(raw,row,null,approved.chain);
   check(live()&&consent.until>Date.now()&&approved.id===fresh.id&&fresh.id===consent.id&&
     fresh.xmrFee===approved.xmrFee&&fresh.xmrRequired===approved.xmrRequired&&
-    fresh.chain.shortfall==="0"&&BigInt(fresh.chain.available)>=BigInt(approved.chain.required)&&
-    same(fresh.chain,{...approved.chain,available:fresh.chain.available,shortfall:"0"}));
+    sameFundedQuote(fresh.chain,approved.chain));
   await approveMonero(raw,row,null,fresh,()=>live()&&consent.until>Date.now());
 }
 

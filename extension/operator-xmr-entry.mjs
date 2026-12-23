@@ -51,7 +51,7 @@ export async function reviewMoneroEntry(pending,event,now=Date.now()) {
 
 // The popup owns the trusted click, current review and address checkbox.
 // Reverify after unlock. Reopening a matching journal never reseals a bid.
-export async function openMoneroDraft(raw,pending,event,live) {
+export async function openMoneroDraft(raw,pending,event,live,firstHeight) {
   const request=structuredClone(pending), ad=structuredClone(event);
   const {offer:o}=request;
   const current=()=>live() && Date.now()<request.expires && hasOfferTime(o.expires);
@@ -62,7 +62,7 @@ export async function openMoneroDraft(raw,pending,event,live) {
   const {moneroRow}=await import("./operator-xmr-auto.mjs");
   const existing=await operatorSession(raw,o.id);
   if (!current()) throw Error("Expired Monero review");
-  const s=existing??await draftMonero(raw,fill,ad,maker,external,current);
+  const s=existing??await draftMonero(raw,fill,ad,maker,external,current,firstHeight);
   const a=s.approved;
   if (!current() || s.xmrVersion!==1 || s.offer!==o.id || a.maker!==maker ||
       a.get!==o.get || a.pay!==o.pay || a.receive!==fill.receive || a.send!==fill.send ||

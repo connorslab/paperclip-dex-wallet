@@ -208,13 +208,21 @@ export async function session(entropy, offer, state) {
 export async function operatorSession(entropy, offer, state) {
   return storeSession(entropy, offer, state, "main-v1-"+layout(entropy));
 }
-export async function operatorOffers(entropy,onUnreadable) {
+export function operatorOffers(entropy,onUnreadable) {
+  return readOperators(entropy,s=>s.offer,onUnreadable);
+}
+// Project only the settlement metadata while each journal is already open.
+// Do not retain decrypted journals or reuse the results across wallet actions.
+export function operatorAccounts(entropy) {
+  return readOperators(entropy,s=>({offer:s.offer,account:s.settlementAccount}));
+}
+async function readOperators(entropy,project,onUnreadable) {
   const network="main-v1-"+layout(entropy);
   const sessions=[];
   for(const id of await journal(null,undefined,undefined,network)){
     try{
       const s=await readSession(entropy,id,undefined,network);
-      sessions.push(s.offer);
+      sessions.push(project(s));
     }catch(error){
       if(typeof onUnreadable!=="function")throw error;
       onUnreadable();

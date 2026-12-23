@@ -78,8 +78,12 @@ function evmPayer(a){
 // Reserve six confirmations, the escrow release margins and two minutes
 // for submission. The maker's published deadline is for confirmation.
 export function fundingCutoff(deadline,firstTimeout,coin="XBT"){
-  const confirmation=confirmationAllowance(coin),margin=3600;
-  return Math.min(deadline,firstTimeout-2*margin)-confirmation-120;
+  // BasicSwap getConfirmAllowance budgets n + two standard deviations.
+  // Retain the longer local allowance against the escrow timeout itself.
+  const local=confirmationAllowance(coin),margin=3600;
+  const target=coin==="LTC"?150:600;
+  const maker=Math.floor((6+2*Math.sqrt(6))*target);
+  return Math.min(deadline-maker,firstTimeout-2*margin-local)-120;
 }
 export function sendBy(s){
   const arc=s.arc;

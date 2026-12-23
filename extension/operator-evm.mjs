@@ -9,7 +9,7 @@ import {operatorSession,verifyEscrowBackup} from "./recovery.mjs";
 import {privateEvm,reader,canApprove} from "./operator-peer.mjs";
 import {decode} from "./peer.mjs";
 import {feePreview,claimGasRequest} from "./operator-fees.mjs";
-import {gasMarket,gasFees,checkReviewedGas,feeEstimate,payerFunding,claimFunding,fundingHold} from "./operator-evm-gas.mjs";
+import {gasMarket,gasFees,checkReviewedGas,feeEstimate,payerFunding,claimFunding,assistedClaimGas,fundingHold} from "./operator-evm-gas.mjs";
 import {settlementAddress,signSettlement} from "./operator-evm-account.mjs";
 import {planReceiverClaim,handoffReceiverClaim,verifyReceiverTransfer} from "./operator-receiver.mjs";
 import {reviewPayer,sendPayer,checkPayer,noticePayer,relayPayer,findPayerOutput} from "./operator-evm-flow.mjs";
@@ -79,7 +79,7 @@ export async function fundingQuote(raw,s,approvedTotal,approvedGasLimit){
   if(requested){
     // Field 10 remains the signed ceiling. A future drip is never a balance
     // or permission to sign. Reject bids whose claim cannot fit the grant.
-    const limit=BigInt(s.approved.gasRequest),minimum=market.minimum*market.gas;
+    const limit=BigInt(s.approved.gasRequest),minimum=market.minimum*assistedClaimGas(chain);
     if(available<drip)assistance=drip-available<limit?drip-available:limit;
     check(minimum<=limit&&minimum<=available+assistance);
   }
@@ -167,8 +167,10 @@ export async function planAction(raw,r,live,action,xbtTxid,backup,payerGasLimit)
     return planTransfer(raw,s,action,io);
   }
   if(action==="claim"){
-    if(s.approved.gasRequest!==undefined)
-      io.fees=gasFees(io.market,BigInt(s.approved.gasRequest)/io.market.gas);
+    if(s.approved.gasRequest!==undefined){
+      const gas=assistedClaimGas(s.arc.chain);
+      io.fees=gasFees(io.market,BigInt(s.approved.gasRequest)/gas,gas);
+    }
     const {maxFeePerGas,maxPriorityFeePerGas,maxTotalFee:limit}=io.fees;
     const plan=await planReceiverClaim(raw,s,{maxFeePerGas,maxPriorityFeePerGas,limit},io);
     checkReviewedGas(io.market,plan);

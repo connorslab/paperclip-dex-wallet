@@ -27,16 +27,27 @@ const maker=scalar(11),peer=scalar(65537),peerView=scalar(103);
 const amounts={XMR:"16100000001",BTC:"50001",LTC:"150003",XBT:"18000000",ETH:"750001",USDC:"500000001"};
 const LOCK="41".repeat(32),SWEEP="42".repeat(32),IMAGE="43".repeat(32);
 const clone=x=>JSON.parse(JSON.stringify(x));
-const proofs=new Map(),digests=new Map();
+const proofs=new Map();
 async function proof(k){
   if(!proofs.has(hex(k)))proofs.set(hex(k),await proveDleag(k));
   return proofs.get(hex(k)).slice();
 }
 async function verifyProof(p){
-  const digest=hex(sha256(p));
-  if(!digests.has(digest))digests.set(digest,await verifyDleag(p));
-  return digests.get(digest);
+  return verifyDleag(p);
 }
+
+test("Repeated public proof checks use snapshots and reject changed bytes",async()=>{
+  const bytes=await proof(peer);
+  const original=bytes.slice(),digest=hex(sha256(bytes));
+  const pending=verifyDleag(bytes);
+  bytes[bytes.length-1]^=1;
+  const result=await pending;
+  assert.equal(result.digest,digest);
+  result.digest="";
+  await assert.rejects(verifyDleag(bytes));
+  await assert.rejects(verifyDleag(bytes));
+  assert.deepEqual(await verifyDleag(original),{digest});
+});
 
 async function negotiate(pay,get,protocol,now=seconds()){
   const firstHeight=await xmrAnchor();
