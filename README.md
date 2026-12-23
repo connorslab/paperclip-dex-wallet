@@ -1,4 +1,4 @@
-# Paperclip DEX Wallet · Browser beta 0.8.61
+# Paperclip DEX Wallet · Browser beta 0.8.62
 
 **For testing in a fresh, empty browser profile only. This build can sign and broadcast on mainnet. Do not import an existing wallet, deposit funds or use it to manage an active swap.** The invite-only [Paperclip DEX](https://dex.paperclip-xbt.xyz/) uses BasicSwap-compatible orders advertised over Nostr.
 
@@ -16,9 +16,13 @@ When you pay with Monero to receive ETH or Arc USDC, your external wallet covers
 
 Each offer settles independently. A completed offer pays its coordination fee even if another offer refunds. Leave the browser running during settlement. If a payment looks pending, check the existing swap before taking any further action.
 
+### Expired Monero bids
+
+For swaps between Monero and ETH or USDC on Arc, the unlocked wallet checks the settlement account after a bid expires. Once it verifies a zero balance with no pending deposit, the reminder clears and the bid appears under **Swaps > Finished**. You can still open it and select **Check balance again**. A late deposit or an unsuccessful recheck brings the reminder back.
+
 ## Setup
 
-Download the browser ZIP and SHA256SUMS from the [0.8.61 release](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.61). Compare the SHA-256 digest for your file before loading it.
+Download the browser ZIP and SHA256SUMS from the [0.8.62 release](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.62). Compare the SHA-256 digest for your file before loading it.
 
 - **Chromium-based desktop browsers** · Extract paperclip-dex-wallet-chromium.zip to a permanent folder. Open the browser's Extensions manager, enable developer mode, select Load unpacked and choose the folder containing manifest.json. Use a new profile. The Chromium extension ID matches the older desktop build.
 - **Firefox desktop** · In a new test profile, open about:debugging, choose This Firefox, then Load Temporary Add-on and select paperclip-dex-wallet-firefox.zip. This build is unsigned. [Mozilla signing](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/) is required for normal installation. Temporary installations can disappear on restart.
