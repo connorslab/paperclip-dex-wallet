@@ -1,4 +1,4 @@
-# Paperclip DEX Wallet · Browser beta 0.8.60
+# Paperclip DEX Wallet · Browser beta 0.8.61
 
 **For testing in a fresh, empty browser profile only. This build can sign and broadcast on mainnet. Do not import an existing wallet, deposit funds or use it to manage an active swap.** The invite-only [Paperclip DEX](https://dex.paperclip-xbt.xyz/) uses BasicSwap-compatible orders advertised over Nostr.
 
@@ -10,13 +10,15 @@ Open [Paperclip DEX](https://dex.paperclip-xbt.xyz/) and enter your invite code 
 
 ### Smart Buy with an external wallet
 
-When you pay with Monero to receive ETH or Arc USDC, your external wallet covers claim gas. Split gas deposits and split ETH or Arc USDC payments require a wallet that supports atomic batches on the selected network. MetaMask may ask you to upgrade the account before the first batch. Review every destination and the total in your wallet. If your wallet or network does not support batches, choose Single.
+For a single offer paid in ETH or Arc USDC, select **Fund & approve swap** in the extension. Check the network, settlement address and amount in your connected wallet before confirming. Only the remaining deposit is requested. If you already submitted a transfer, wait for confirmation and avoid sending it again.
+
+When you pay with Monero to receive ETH or Arc USDC, your external wallet covers claim gas. Choose **Fund gas & approve swap** if the settlement account needs gas. Split gas deposits and split ETH or Arc USDC payments require a wallet that supports atomic batches on the selected network. MetaMask may ask you to upgrade the account before the first batch. Review every destination and the total in your wallet. If your wallet or network does not support batches, choose Single.
 
 Each offer settles independently. A completed offer pays its coordination fee even if another offer refunds. Leave the browser running during settlement. If a payment looks pending, check the existing swap before taking any further action.
 
 ## Setup
 
-Download the browser ZIP and SHA256SUMS from the [0.8.60 release](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.60). Compare the SHA-256 digest for your file before loading it.
+Download the browser ZIP and SHA256SUMS from the [0.8.61 release](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.61). Compare the SHA-256 digest for your file before loading it.
 
 - **Chromium-based desktop browsers** · Extract paperclip-dex-wallet-chromium.zip to a permanent folder. Open the browser's Extensions manager, enable developer mode, select Load unpacked and choose the folder containing manifest.json. Use a new profile. The Chromium extension ID matches the older desktop build.
 - **Firefox desktop** · In a new test profile, open about:debugging, choose This Firefox, then Load Temporary Add-on and select paperclip-dex-wallet-firefox.zip. This build is unsigned. [Mozilla signing](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/) is required for normal installation. Temporary installations can disappear on restart.
