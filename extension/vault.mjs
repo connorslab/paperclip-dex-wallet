@@ -253,7 +253,7 @@ function wrappingKey(key,name="session-wrap"){
     };
   });
 }
-export const sessionFields=["viewUntil","walletView","swapUnlock","lockGrants","swapHold","xmrSync","walletPortfolio","depositBids","swapIndicator"];
+export const sessionFields=["viewUntil","walletView","swapUnlock","lockGrants","swapHold","xmrSync","walletPortfolio","depositBids","returnChecks","swapIndicator"];
 export const lockWallet=()=>locked(()=>chrome.storage.session.remove(sessionFields));
 // Called only under paperclip-wallet-view. Alarms can run late after sleep.
 // A hold belongs to this unlock, never a replacement login or recovered file.
@@ -291,7 +291,7 @@ export async function remember(record,raw,live,view){
     await wrappingKey(key);
     if(!live())throw Error("Unlock cancelled");
     const viewUntil=Date.now()+lifetime;
-    await chrome.storage.session.remove(["lockGrants","swapHold","xmrSync","walletPortfolio","depositBids","swapIndicator"]);
+    await chrome.storage.session.remove(["lockGrants","swapHold","xmrSync","walletPortfolio","depositBids","returnChecks","swapIndicator"]);
     await chrome.storage.session.set({swapUnlock:{id,iv:[...iv],data:[...new Uint8Array(bytes)]},
       viewUntil,...(view?{walletView:view}:{})});
     return viewUntil;

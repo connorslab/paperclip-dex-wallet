@@ -16,7 +16,7 @@ const compact=(x,coin,digits=coin==="XMR"?12:8)=>{
 // BasicSwap bid IDs begin with the big-endian send time. The remaining
 // bytes give a stable order within one second, even after a journal refresh.
 const newestFirst=rows=>rows.sort((a,b)=>a.bid===b.bid?0:a.bid>b.bid?-1:1);
-const changed=(a,b)=>a.offer!==b.offer||a.revision!==b.revision||a.autoUntil!==b.autoUntil||a.autoPaused!==b.autoPaused||a.resumePending!==b.resumePending;
+const changed=(a,b)=>a.offer!==b.offer||a.revision!==b.revision||a.autoUntil!==b.autoUntil||a.autoPaused!==b.autoPaused||a.resumePending!==b.resumePending||!!a.emptyReturnUntil!==!!b.emptyReturnUntil;
 export function panel(slot,account,record,visible,{el,button},directView){
   const box=el("details"),body=el("section"),status=el("p","","notice");
   status.role="status";

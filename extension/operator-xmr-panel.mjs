@@ -190,13 +190,19 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
     const live=()=>request===reading&&current()&&review.isConnected;
     if(!live())return;
     if(pastDeadline())return retireBid();
+    if(returning&&!inFlight){
+      waiting=watching;
+      nextXmrRead=0;
+      card.classList.add("attention");
+      card.querySelector("small").textContent="Monero";
+    }
     if(xmrDraft){
       nextXmrRead=Infinity;
       checkFees.disabled=true;
     }
     if(!automatic||review.hidden)status.textContent=returning?"Checking the unused balance…":"Checking balances and fee limits…";
     try{
-      const {quoteMonero,approveMonero}=await import("./operator-xmr-auto.mjs");
+      const {quoteMonero,approveMonero,checkReturn}=await import("./operator-xmr-auto.mjs");
       if(!live())return;
       if(fundable){
         const {depositBids}=await chrome.storage.session.get("depositBids");
@@ -207,7 +213,7 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
           return checkingDeposit(true);
         }
       }
-      const quote=await quoteMonero(raw,row,account);
+      const quote=returning&&!inFlight?await checkReturn(raw,row,live):await quoteMonero(raw,row,account);
       if(!live())return;
       if(pastDeadline())return retireBid();
       const {chain,xmrFee,id,until}=quote;
@@ -296,10 +302,17 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
         if(!net&&!inFlight){
           review.hidden=false;
           review.replaceChildren(costs,el("p",balance?"Nothing remains after reserving the maximum network fee.":
-            "No confirmed balance to return."));
+            quote.empty?"No funds to return. Find this bid under Finished.":quote.pending?
+              "Deposit unconfirmed. Check your external wallet before sending again.":"No confirmed balance to return."));
+          if(quote.empty){
+            card.classList.remove("attention");
+            card.querySelector("small").textContent="Finished";
+            nextXmrRead=Date.now()+540000;
+            checkFees.hidden=false;
+          }
           checkFees.textContent="Check balance again";
           status.textContent="";
-          expire();
+          if(!quote.empty)expire();
           return;
         }
         if(!inFlight)cost("Estimated return",chain.returnAmount,other,18);

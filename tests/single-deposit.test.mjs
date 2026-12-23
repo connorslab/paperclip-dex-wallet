@@ -10,7 +10,7 @@ import {depositKey,depositPending,requestDeposit} from "../extension/settlement-
 const io=globalThis.fundingFixture={};
 const mocks={
   "./recovery.mjs":"export const operatorSession=()=>fundingFixture.saved",
-  "./operator-xmr-evm-steps.mjs":"export const quoteXmrEvm=()=>({...fundingFixture.chain}),expiredXmrEvmBid=()=>false,advanceXmrEvm=null",
+  "./operator-xmr-evm-steps.mjs":"export const quoteXmrEvm=()=>({...fundingFixture.chain}),expiredXmrEvmBid=s=>s.expired===true,advanceXmrEvm=null",
   "./operator-xmr-wallet.mjs":"export const xmrFunding=()=>({xmrRequired:'10',xmrShortfall:fundingFixture.missing})",
   "./operator-peer.mjs":"export const armed=false,privateEvm=true,fundedUtxo=true",
   "./vault.mjs":"export const layout=()=>2"
@@ -20,7 +20,8 @@ const hooks=registerHooks({resolve(name,ctx,next){
     return {url:"data:text/javascript,"+encodeURIComponent(mocks[name]),shortCircuit:true};
   return next(name,ctx);
 }});
-const {quoteMonero,fundMonero}=await import("../extension/operator-xmr-auto.mjs");
+import {inactiveBid,progress,swapIndicator} from "../extension/operator-progress.mjs";
+const {quoteMonero,fundMonero,moneroRow,checkReturn}=await import("../extension/operator-xmr-auto.mjs");
 hooks.deregister();
 const worker=readFileSync(new URL("../extension/operator-deposit.js",import.meta.url),"utf8");
 const from="0x"+"ab".repeat(20),to="0x"+"cd".repeat(20);
@@ -112,4 +113,93 @@ test("a declined or mismatched wallet does not approve a bid, an uncertain trans
   assert.equal(await send(),"pending");
   assert.equal(f.sent.length,2);
   assert.equal(f.session.depositBids,undefined);
+});
+
+function expired(pay,asset){
+  const f=setup(pay,asset);
+  Object.assign(io.saved,{stage:"awaiting maker",route:"nostr-peer",expired:true,deadline:Math.floor(Date.now()/1000)-60});
+  Object.assign(io.chain,{returnOnly:true,available:"0",returnAmount:"0",shortfall:"0",required:"0"});
+  return f;
+}
+const read=()=>moneroRow(io.saved);
+const verify=async()=>checkReturn(null,await read(),()=>true);
+for(const [pay,asset] of [["USDC","XMR"],["ETH","XMR"],["XMR","USDC"],["XMR","ETH"]]){
+  test(pay+" → "+asset+" clears only a verified empty expired bid",async()=>{
+    const {session,sent}=expired(pay,asset);
+    const original=structuredClone(io.saved);
+    assert.equal(progress(await read()).title,"Check balance");
+    assert.equal(swapIndicator([await read()],true).attention,true);
+    assert.equal((await verify()).empty,true);
+    const row=await read();
+    assert.equal(inactiveBid(row),"Bid expired");
+    assert.equal(progress(row).complete,true);
+    assert.equal(progress(row).title,"Bid expired");
+    assert.deepEqual(swapIndicator([row],true),{active:0,attention:false});
+    assert.equal(swapIndicator([row],false).attention,true);
+    const active={stage:"awaiting maker",expires:Date.now()/1000+90};
+    assert.deepEqual(swapIndicator([row,active],true),{active:1,attention:false});
+    assert.equal(swapIndicator([row,{stage:"needs contract"}],true).attention,true);
+    assert.equal(inactiveBid(row,row.emptyReturnUntil),"");
+    for(const key of ["autoPaused","evmPending","lock","pendingAction","historyOnly","xmrTxid","transfer"])
+      assert.equal(inactiveBid({...row,[key]:true}),"");
+    assert.deepEqual(io.saved,original);
+    assert.deepEqual(sent,[]);
+    assert.equal(session.lockGrants,undefined);
+    delete session.returnChecks;
+    assert.equal(inactiveBid(await read()),"");
+  });
+}
+test("late deposits, dust, uncertain funds and failed reads restore the reminder",async()=>{
+  for(const change of [()=>io.chain.available="1",()=>Object.assign(io.chain,{available:"300",returnAmount:"100"}),
+    ()=>io.chain.unsettled=true,()=>io.chain.nonce++,f=>f.local[depositKey(f.wallet)]="120"]){
+    const f=expired("USDC","XMR");
+    await verify();
+    change(f);
+    assert.equal((await verify()).empty,false);
+    assert.equal(swapIndicator([await read()],true).attention,true);
+    assert.deepEqual(f.sent,[]);
+  }
+  for(const key of ["bid","address","chain","index","external"]){
+    expired("ETH","XMR");
+    await verify();
+    io.chain[key]="mismatch";
+    await assert.rejects(verify());
+    assert.equal(inactiveBid(await read()),"");
+  }
+});
+test("an empty account check cannot carry over to another bid, revision or login",async()=>{
+  for(const change of [()=>io.saved.revision++,()=>io.saved.settlementAccount.index++,
+    ()=>io.saved.messages[0].id=io.saved.approved.bid="ab".repeat(28)]){
+    expired("XMR","USDC");
+    await verify();
+    change();
+    assert.equal(inactiveBid(await read()),"");
+  }
+  const {session}=expired("XMR","ETH");
+  const row=await read();
+  navigator.locks.request=(_,fn)=>{session.swapUnlock={id:"test",iv:[7]};return fn()};
+  assert.equal((await checkReturn(null,row,()=>true)).empty,false);
+  assert.equal(session.returnChecks,undefined);
+});
+
+test("toolbar clears the expired reminder without hiding other swaps or reviews",async()=>{
+  const {session}=expired("USDC","XMR");
+  const source=readFileSync(new URL("../extension/worker.js",import.meta.url),"utf8");
+  const badges=[];
+  const update=vm.runInNewContext(source.slice(source.indexOf("function refreshBadge()"),
+    source.indexOf("chrome.runtime.onStartup.addListener(refreshBadge)"))+"\nrefreshBadge",{
+    chrome:{storage:chrome.storage,action:{setTitle(){},setBadgeBackgroundColor(){},setBadgeText({text}){badges.push(text)}}},
+    navigator
+  });
+  session.swapIndicator=swapIndicator([await read()],true);
+  await update();
+  await verify();
+  session.swapIndicator=swapIndicator([await read()],true);
+  await update();
+  const active={stage:"awaiting maker",expires:Date.now()/1000+90};
+  session.swapIndicator=swapIndicator([await read(),active,active],true);
+  await update();
+  session.pending={expires:Date.now()+60000};
+  await update();
+  assert.deepEqual(badges,["!","","2","1"]);
 });

@@ -257,6 +257,21 @@ async function checkSwaps(){
       await updateTargets(rows,complete,live).catch(()=>{});
     }
     if(live())await session.set({lastSwapCheck:{at:Date.now(),locked:false,checked,activity,complete}});
+    // Prioritize active settlement. Revisit at most one expired account per
+    // idle tick, oldest first, without acquiring a signing grant.
+    if(live()&&complete&&!rows.some(r=>r.autoId)&&!Object.keys(before.depositBids??{}).length&&
+       rows.some(r=>r.monero&&r.returnOnly)){
+      const {checkableReturn,checkReturn}=await import("./operator-xmr-auto.mjs");
+      const due=r=>!r.returnChecked||Date.now()-r.returnChecked>=(r.emptyReturnUntil?540000:60000);
+      const row=rows.filter(checkableReturn).filter(due).sort((a,b)=>(a.returnChecked||0)-(b.returnChecked||0))[0];
+      if(row){
+        await withSwapLock(row.offer,async()=>{
+          if(!live())return;
+          try{await checkReturn(raw,row,live)}
+          finally{await publish()}
+        }).catch(()=>{});
+      }
+    }
   }finally{
     cancelled=true;
     chrome.storage.onChanged.removeListener(changed);
@@ -290,6 +305,7 @@ chrome.storage.onChanged.addListener((changes,area)=>{
   }
   if(area==="local"&&changes.swapAttention)schedule().catch(()=>{});
   if(area==="session"&&changes.viewUntil)setExpiry();
+  if(area==="session"&&changes.returnChecks?.newValue)tick();
   if(area==="session"&&(changes.lockGrants||changes.depositBids))schedule().catch(()=>{});
   if(area==="session"&&changes.depositBids&&Object.keys(changes.depositBids.newValue??{}).length)tick();
   if(area==="session"&&changes.swapUnlock?.newValue)schedule().catch(()=>{});

@@ -2,7 +2,7 @@
 // peer replies. The worker checks the encrypted journal under the offer lock.
 import {operatorSession} from "./recovery.mjs";
 import {checkListing} from "./listing.mjs";
-import {requestDeposit} from "./settlement-deposit.mjs";
+import {depositKey,requestDeposit} from "./settlement-deposit.mjs";
 import {layout} from "./vault.mjs";
 import {hex} from "./transaction.mjs";
 import {armed,fundedUtxo,privateEvm} from "./operator-peer.mjs";
@@ -58,7 +58,54 @@ export async function moneroRow(s){
   }
   if(!row.autoId&&row.route==="nostr-peer"&&!row.returnOnly&&!s.imported&&row.monitorUntil>Date.now()&&
     (s.resumeApproval?.id===id||pinnedLock(s)))row.resumePending=true;
+  if(checkableReturn(row)){
+    row.returnKey=id;
+    const {returnChecks}=await session().get("returnChecks");
+    const last=returnChecks?.[id];
+    if(last&&last.revision===row.revision){
+      row.returnChecked=last.at;
+      if(last.empty)row.emptyReturnUntil=last.at+600000;
+    }
+  }
   return row;
+}
+
+// A verified zero hides only the reminder for this bid and revision. Keep the
+// journal intact so a late deposit can still be found and returned.
+export function checkableReturn(row){
+  return row.monero&&row.returnOnly&&row.approvals&&row.settlementAccount&&
+    !row.historyOnly&&!row.evmComplete&&!row.evmPending&&!row.autoId&&!row.autoPaused&&
+    !row.lock&&!row.xmrTxid&&!row.settlement&&!row.transfer&&!row.pendingAction&&
+    ["draft","awaiting maker","evm unused deposit"].includes(row.stage);
+}
+export async function checkReturn(raw,row,live){
+  if(!checkableReturn(row)||!row.returnKey)return quoteMonero(raw,row,null);
+  const at=Date.now(),{swapUnlock:login}=await session().get("swapUnlock");
+  const id=row.returnKey,d=row.settlementAccount;
+  let quote,pending,empty=false;
+  try{
+    quote=await quoteMonero(raw,row,null);
+    const {chain}=quote;
+    check(quote.id===id&&chain.address===d.address&&chain.external===d.external&&
+      chain.chain===d.chain&&chain.index===d.index&&chain.returnOnly===true);
+    const key=depositKey(d);
+    pending=!!(await chrome.storage.local.get(key))[key];
+    empty=chain.available==="0"&&chain.returnAmount==="0"&&chain.nonce===0&&!chain.unsettled&&!pending;
+  }finally{
+    // An unsuccessful recheck also invalidates an earlier zero. Record the
+    // attempt so an unavailable endpoint cannot starve other accounts.
+    if(login&&live())await navigator.locks.request("paperclip-wallet-view",async()=>{
+      const {swapUnlock,viewUntil,returnChecks={}}=await session().get(["swapUnlock","viewUntil","returnChecks"]);
+      if(!live()||!swapUnlock||swapUnlock.id!==login.id||String(swapUnlock.iv)!==String(login.iv)||
+         !(viewUntil>Date.now())||returnChecks[id]?.at>at)return;
+      returnChecks[id]={at,revision:row.revision,empty};
+      await session().set({returnChecks});
+      row.returnChecked=at;
+      if(empty)row.emptyReturnUntil=at+600000;
+      else delete row.emptyReturnUntil;
+    });
+  }
+  return {...quote,empty:empty&&row.returnChecked===at,pending};
 }
 function feeLimit(row){
   const cap=BigInt(row.pay==="XMR"?row.send:row.receive)/20n;

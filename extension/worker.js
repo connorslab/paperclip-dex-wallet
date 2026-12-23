@@ -4,7 +4,7 @@ if(typeof importScripts==="function")importScripts("runtime.js","calc.js","offer
 // Never carry an unlocked view into the next window in that case.
 function forgetWalletView(){
   return navigator.locks.request("paperclip-wallet-view",()=>
-    chrome.storage.session.remove(["walletView","viewUntil","swapUnlock","lockGrants","watchTargets","lastSwapCheck","swapIndicator","xmrSync","walletPortfolio","depositBids"]));
+    chrome.storage.session.remove(["walletView","viewUntil","swapUnlock","lockGrants","watchTargets","lastSwapCheck","swapIndicator","xmrSync","walletPortfolio","depositBids","returnChecks"]));
 }
 chrome.runtime.onStartup.addListener(forgetWalletView);
 function refreshBadge(){

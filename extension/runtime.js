@@ -12020,7 +12020,7 @@ zoo`.split("\n"));
       };
     });
   }
-  var sessionFields = ["viewUntil", "walletView", "swapUnlock", "lockGrants", "swapHold", "xmrSync", "walletPortfolio", "depositBids", "swapIndicator"];
+  var sessionFields = ["viewUntil", "walletView", "swapUnlock", "lockGrants", "swapHold", "xmrSync", "walletPortfolio", "depositBids", "returnChecks", "swapIndicator"];
   async function sessionDeadline(state) {
     const { swapUnlock: v, viewUntil: t2, swapHold: h } = state;
     const now = Date.now();

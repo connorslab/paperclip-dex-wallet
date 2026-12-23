@@ -21,10 +21,12 @@ export function automation(row,now=Date.now()){
 // Presentation only. Never retire a journal, release an input or stop a
 // recovery check based on a bid deadline or a locally signed transaction.
 export function inactiveBid(row,now=Date.now()){
-  if(row.historyOnly||row.transfer||row.returnOnly||row.ownerPending||row.pendingAction||
+  if(row.historyOnly||row.transfer||row.ownerPending||row.pendingAction||
      row.disclosed||row.fundingProof||row.xmrTxid||row.lock||row.settlement||row.txid||
      row.receipt==="Submission uncertain"||row.receipt==="Electrum acknowledged"||
      row.funding&&!row.localFundingOnly)return "";
+  if(row.returnOnly)return row.monero&&row.emptyReturnUntil>now&&!row.autoId&&!row.autoPaused&&
+    !row.evmPending&&["draft","awaiting maker","evm unused deposit"].includes(row.stage)?"Bid expired":"";
   // A paying EVM account may still hold the deposit. Legacy receiving
   // accounts may also have been pre-funded for gas.
   if(row.settlementAccount&&!row.withdrawal&&
@@ -158,6 +160,12 @@ function moneroProgress(row){
 export function progress(row,now=Date.now()){
   const {stage,asset,pay,funding,receipt}=row;
   const mode=automation(row,now);
+  if(row.monero&&row.returnOnly&&!row.evmPending&&!row.evmComplete&&
+     ["draft","awaiting maker","evm unused deposit"].includes(stage)){
+    const ended=inactiveBid(row,now);
+    return {names:[ended?"Closed":"Return"],title:ended||(mode==="active"?"Checking return":"Check balance"),
+      index:0,complete:!!ended,warning:!ended&&!mode,locks:[],checked:[!!ended]};
+  }
   if(row.monero)return moneroProgress(row);
   const payingEvm=pay==="ETH"||pay==="USDC";
   if(stage==="awaiting maker"&&inactiveBid(row,now)==="Bid expired")

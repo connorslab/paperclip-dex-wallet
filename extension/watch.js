@@ -7347,7 +7347,7 @@ zoo`.split("\n"));
       lifetime = 20 * 60 * 1e3;
       locked = (fn2) => navigator.locks.request("paperclip-wallet-view", fn2);
       binding = (r) => [r.version, ...r.salt, ...r.iv, ...new Uint8Array(r.data)].join(".");
-      sessionFields = ["viewUntil", "walletView", "swapUnlock", "lockGrants", "swapHold", "xmrSync", "walletPortfolio", "depositBids", "swapIndicator"];
+      sessionFields = ["viewUntil", "walletView", "swapUnlock", "lockGrants", "swapHold", "xmrSync", "walletPortfolio", "depositBids", "returnChecks", "swapIndicator"];
       unlocked = (record) => locked(async () => !!await current(record));
       sessionRaw = (record, extend = false) => locked(async () => {
         const v = await current(record);
@@ -39643,6 +39643,8 @@ zoo`.split("\n"));
   __export(operator_xmr_auto_exports, {
     advanceMonero: () => advanceMonero,
     approveMonero: () => approveMonero,
+    checkReturn: () => checkReturn,
+    checkableReturn: () => checkableReturn,
     fundMonero: () => fundMonero,
     moneroFundingConsent: () => moneroFundingConsent,
     moneroRow: () => moneroRow,
@@ -39698,7 +39700,44 @@ zoo`.split("\n"));
       row2.autoId = id5;
     }
     if (!row2.autoId && row2.route === "nostr-peer" && !row2.returnOnly && !s.imported && row2.monitorUntil > Date.now() && (s.resumeApproval?.id === id5 || pinnedLock(s))) row2.resumePending = true;
+    if (checkableReturn(row2)) {
+      row2.returnKey = id5;
+      const { returnChecks } = await session6().get("returnChecks");
+      const last = returnChecks?.[id5];
+      if (last && last.revision === row2.revision) {
+        row2.returnChecked = last.at;
+        if (last.empty) row2.emptyReturnUntil = last.at + 6e5;
+      }
+    }
     return row2;
+  }
+  function checkableReturn(row2) {
+    return row2.monero && row2.returnOnly && row2.approvals && row2.settlementAccount && !row2.historyOnly && !row2.evmComplete && !row2.evmPending && !row2.autoId && !row2.autoPaused && !row2.lock && !row2.xmrTxid && !row2.settlement && !row2.transfer && !row2.pendingAction && ["draft", "awaiting maker", "evm unused deposit"].includes(row2.stage);
+  }
+  async function checkReturn(raw, row2, live2) {
+    if (!checkableReturn(row2) || !row2.returnKey) return quoteMonero(raw, row2, null);
+    const at = Date.now(), { swapUnlock: login } = await session6().get("swapUnlock");
+    const id5 = row2.returnKey, d = row2.settlementAccount;
+    let quote2, pending2, empty3 = false;
+    try {
+      quote2 = await quoteMonero(raw, row2, null);
+      const { chain: chain2 } = quote2;
+      check39(quote2.id === id5 && chain2.address === d.address && chain2.external === d.external && chain2.chain === d.chain && chain2.index === d.index && chain2.returnOnly === true);
+      const key2 = depositKey(d);
+      pending2 = !!(await chrome.storage.local.get(key2))[key2];
+      empty3 = chain2.available === "0" && chain2.returnAmount === "0" && chain2.nonce === 0 && !chain2.unsettled && !pending2;
+    } finally {
+      if (login && live2()) await navigator.locks.request("paperclip-wallet-view", async () => {
+        const { swapUnlock, viewUntil, returnChecks = {} } = await session6().get(["swapUnlock", "viewUntil", "returnChecks"]);
+        if (!live2() || !swapUnlock || swapUnlock.id !== login.id || String(swapUnlock.iv) !== String(login.iv) || !(viewUntil > Date.now()) || returnChecks[id5]?.at > at) return;
+        returnChecks[id5] = { at, revision: row2.revision, empty: empty3 };
+        await session6().set({ returnChecks });
+        row2.returnChecked = at;
+        if (empty3) row2.emptyReturnUntil = at + 6e5;
+        else delete row2.emptyReturnUntil;
+      });
+    }
+    return { ...quote2, empty: empty3 && row2.returnChecked === at, pending: pending2 };
   }
   function feeLimit(row2) {
     const cap2 = BigInt(row2.pay === "XMR" ? row2.send : row2.receive) / 20n;
@@ -40908,7 +40947,8 @@ zoo`.split("\n"));
     return row2.autoUntil > now5 ? "active" : "paused";
   }
   function inactiveBid(row2, now5 = Date.now()) {
-    if (row2.historyOnly || row2.transfer || row2.returnOnly || row2.ownerPending || row2.pendingAction || row2.disclosed || row2.fundingProof || row2.xmrTxid || row2.lock || row2.settlement || row2.txid || row2.receipt === "Submission uncertain" || row2.receipt === "Electrum acknowledged" || row2.funding && !row2.localFundingOnly) return "";
+    if (row2.historyOnly || row2.transfer || row2.ownerPending || row2.pendingAction || row2.disclosed || row2.fundingProof || row2.xmrTxid || row2.lock || row2.settlement || row2.txid || row2.receipt === "Submission uncertain" || row2.receipt === "Electrum acknowledged" || row2.funding && !row2.localFundingOnly) return "";
+    if (row2.returnOnly) return row2.monero && row2.emptyReturnUntil > now5 && !row2.autoId && !row2.autoPaused && !row2.evmPending && ["draft", "awaiting maker", "evm unused deposit"].includes(row2.stage) ? "Bid expired" : "";
     if (row2.settlementAccount && !row2.withdrawal && (["ETH", "USDC"].includes(row2.pay) || !row2.gasRequested)) return "";
     if (["lock evidence", "funding signed"].includes(row2.stage) && (row2.stage !== "funding signed" || row2.localFundingOnly) && row2.sendBy > 0 && missedFunding(row2, now5)) return "Funding window closed";
     if (["awaiting claim", "awaiting escrow"].includes(row2.stage) && Number.isSafeInteger(row2.replyUntil) && row2.replyUntil > 0 && row2.replyUntil * 1e3 <= now5) return "Reply window closed";
@@ -41298,6 +41338,22 @@ zoo`.split("\n"));
         });
       }
       if (live2()) await session8.set({ lastSwapCheck: { at: Date.now(), locked: false, checked, activity, complete } });
+      if (live2() && complete && !rows.some((r) => r.autoId) && !Object.keys(before.depositBids ?? {}).length && rows.some((r) => r.monero && r.returnOnly)) {
+        const { checkableReturn: checkableReturn2, checkReturn: checkReturn2 } = await Promise.resolve().then(() => (init_operator_xmr_auto(), operator_xmr_auto_exports));
+        const due = (r) => !r.returnChecked || Date.now() - r.returnChecked >= (r.emptyReturnUntil ? 54e4 : 6e4);
+        const row2 = rows.filter(checkableReturn2).filter(due).sort((a, b2) => (a.returnChecked || 0) - (b2.returnChecked || 0))[0];
+        if (row2) {
+          await withSwapLock(row2.offer, async () => {
+            if (!live2()) return;
+            try {
+              await checkReturn2(raw, row2, live2);
+            } finally {
+              await publish();
+            }
+          }).catch(() => {
+          });
+        }
+      }
     } finally {
       cancelled = true;
       chrome.storage.onChanged.removeListener(changed);
@@ -41333,6 +41389,7 @@ zoo`.split("\n"));
     if (area === "local" && changes.swapAttention) schedule().catch(() => {
     });
     if (area === "session" && changes.viewUntil) setExpiry();
+    if (area === "session" && changes.returnChecks?.newValue) tick2();
     if (area === "session" && (changes.lockGrants || changes.depositBids)) schedule().catch(() => {
     });
     if (area === "session" && changes.depositBids && Object.keys(changes.depositBids.newValue ?? {}).length) tick2();
