@@ -1,3 +1,4 @@
+import {returnGas} from "./delegation.mjs";
 import {bidVersion,negotiated} from "./negotiated.mjs";
 import {minimumLock} from "./lock-policy.mjs";
 // Extension-local only. No RPC, storage, provider, or arbitrary digest signer.
@@ -72,7 +73,7 @@ function envelope(request,chain){
   const floor=simple?21000n:action==="claim"?net.gas:net[action];
   check(tx.type===2&&!tx.isSigned()&&tx.unsignedSerialized===unsigned&&tx.chainId===BigInt(chain)&&
     tx.to&&tx.accessList.length===0&&Number.isSafeInteger(tx.nonce)&&tx.nonce>=0&&tx.nonce<Number.MAX_SAFE_INTEGER&&
-    tx.gasLimit>=floor&&tx.gasLimit<=(simple?21000n:net.gas)&&
+    tx.gasLimit>=floor&&(simple?(tx.gasLimit===21000n||action==="withdraw"&&tx.gasLimit===returnGas):tx.gasLimit<=net.gas)&&
     tx.maxFeePerGas>0n&&tx.maxFeePerGas<=net.price&&tx.maxPriorityFeePerGas>=0n&&
     tx.maxPriorityFeePerGas<=tx.maxFeePerGas&&tx.value>=0n&&
     (simple?tx.data==="0x"&&tx.value>0n:tx.to.toLowerCase()===escrow));

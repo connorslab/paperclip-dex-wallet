@@ -29,8 +29,13 @@ async function requestNativeDeposit({from,to,chainId,value,expires,calls}) {
     if(calls){
       let capabilities;
       try{capabilities=await provider.request({method:"wallet_getCapabilities",params:[from,[chainId]]})}
-      catch(error){return error?.code===4001?"declined":"unsupported"}
-      if(capabilities?.[chainId]?.atomic?.status!=="supported")return "unsupported";
+      catch(error){return error?.code===4001?"declined":error?.code===4100?"connect":"unsupported"}
+      // A "ready" account still needs approval in the external wallet.
+      // Keep atomicRequired set even when it offers an account upgrade.
+      if(!["supported","ready"].includes(capabilities?.[chainId]?.atomic?.status))return "unsupported";
+      // A wallet can change accounts or networks during the capability check.
+      const current=await provider.request({method:"eth_accounts"});
+      if(current?.[0]?.toLowerCase()!==from||await provider.request({method:"eth_chainId"})!==chainId)return "connect";
       if(!matches())return "expired";
       requested=true;
       const result=await provider.request({method:"wallet_sendCalls",
@@ -114,7 +119,7 @@ globalThis.requestSmartFunding=async({calls,from,chain,expires})=>{
     if(expires<=Date.now())return "expired";
     await store.set(Object.fromEntries(calls.map(c=>[c.key,c.value])));
     const params={chainId:"0x"+chain.toString(16),from,expires,
-      calls:calls.map(c=>({to:c.to,value:"0x"+BigInt(c.value).toString(16),data:"0x"}))};
+      calls:calls.map(c=>({to:c.to,value:"0x"+BigInt(c.value).toString(16)}))};
     const [frame]=await chrome.scripting.executeScript({target:{tabId:tab.id},world:"MAIN",func:requestNativeDeposit,args:[params]});
     const result=frame?.result;
     if(["connect","declined","unsupported","expired"].includes(result)){

@@ -1,8 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {totals} from "../extension/smart-buy.mjs";
+import {totals,reserve,reservedInputs} from "../extension/smart-buy.mjs";
 import {feePreview} from "../extension/operator-fees.mjs";
 import "../extension/recipient.js";
+
+test("exclude every live Monero lock input when another Smart Buy starts",()=>{
+  const inputs=[{txid:"a".repeat(64),vout:0},{txid:"b".repeat(64),vout:1}];
+  const ids=inputs.map(i=>i.txid+":"+i.vout),until=Date.now()+5000;
+  const used=reservedInputs({xmr:{until,chain:{input:{inputs}}},
+    another:{until,outpoints:["c".repeat(64)+":2"]},old:{until:1,chain:{input:{txid:"d".repeat(64),vout:0}}}});
+  assert.equal(used.size,3);
+  for(const id of ids)assert.throws(()=>reserve([id],used),/inputs/);
+  assert.doesNotThrow(()=>reserve(["d".repeat(64)+":0"],used));
+});
 
 function leg(id, pay="XBT", asset="BTC"){
   const row={offer:id.repeat(56),pay,asset,stage:"draft",approvals:true,send:"49000001",receive:"500001"};

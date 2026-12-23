@@ -24,6 +24,14 @@ const active=s=>s.swapUnlock&&s.viewUntil>Date.now()&&String(s.swapUnlock.iv);
 const native=m=>globalThis.paperclip.dispatch(m);
 const outpoints=input=>input?(input.inputs??[input]).map(r=>r.txid+":"+r.vout):[];
 const points=q=>q.outpoints??outpoints(q.chain?.input);
+// Active Monero grants pin the selected UTXOs in chain.input. Other
+// grants store their outpoints directly. Reserve both before each phase.
+export function reservedInputs(grants={}){
+  const used=new Set();
+  for(const grant of Object.values(grants))if(grant.until>Date.now())
+    for(const id of points(grant))used.add(id);
+  return used;
+}
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const unit=10000000000n;
 let prepared;
@@ -80,9 +88,7 @@ async function prepare(raw,account,state,live){
   check(live());
   const ready=await native({type:"wallet-readiness",pay,get});
   check(ready?.ready,"setup");
-  const used=new Set(),legs=[],batch=new Map();
-  for(const g of Object.values(state.lockGrants??{}))if(g.until>Date.now())
-    for(const id of points(g))used.add(id);
+  const used=reservedInputs(state.lockGrants),legs=[],batch=new Map();
   for(const {request,event,xmr,fill} of verified){
     const id=fill.id;
     const leg=await withSwapLock(id,async()=>{
@@ -166,8 +172,7 @@ async function execute(raw,account,plan,live){
   const {legs,expires}=plan;
   check(live()&&same(totals(legs),plan.total));
   const {lockGrants={}}=await session().get("lockGrants");
-  const used=new Set();
-  for(const g of Object.values(lockGrants))if(g.until>Date.now())for(const id of points(g))used.add(id);
+  const used=reservedInputs(lockGrants);
   for(const l of legs)reserve(points(l.q),used);
   // Check the entire set before any leg is handed to the existing approver.
   for(const {row} of legs){

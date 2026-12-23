@@ -6392,9 +6392,13 @@ zoo`.split("\n"));
       })
     );
     if (expiration !== sent + ttl) {
-      check4(payload[0] === 1 && ttl === 3600);
+      check4(payload[0] === 1);
       const duration = decode2(hex3(payload), 1, "iiiiiiiiii----iiii-ibb")[7];
-      check4(duration >= 600n && duration < 3600n && expiration === sent + Number(duration));
+      if (duration === BigInt(ttl)) {
+        check4(ttl >= 3600 && sent + ttl - expiration <= 5);
+      } else {
+        check4(ttl === 3600 && duration >= 600n && duration < 3600n && expiration === sent + Number(duration));
+      }
     }
     return {
       id: hex3(concat(stamp.reverse(), ripemd160(raw.slice(8)))),
@@ -11757,6 +11761,12 @@ zoo`.split("\n"));
     return { ok: false, error: "Wallet request unavailable" };
   }
 
+  // delegation.mjs
+  var implementation = "0x63c0c19a282a1b52b07dd5a65b58948a07dae32b";
+  var delegation = "0xef0100" + implementation.slice(2);
+  var returnGas = 24000n;
+  var transferReserve = 21000n + returnGas;
+
   // browser-relays/evm.mjs
   var hosts = ["rpc.mainnet.arc.io", "arc.drpc.org", "ethereum-rpc.publicnode.com", "ethereum-rpc.polkachu.com"];
   var escrow = "0x7df19ad2321ad2da0f20e9c1d51378d9eb100ea6";
@@ -11890,7 +11900,10 @@ zoo`.split("\n"));
       check2(result && ["hash", "timestamp", "stateRoot", "number"].every((k) => Object.hasOwn(result, k)));
       result = Object.fromEntries(Object.entries(result).filter(([k]) => ["hash", "timestamp", "stateRoot", "number", "parentHash", "gasLimit", "baseFeePerGas"].includes(k)));
     }
-    if (method === "eth_getCode" && params[0].toLowerCase() !== escrow) check2(result === "0x");
+    if (method === "eth_getCode" && params[0].toLowerCase() !== escrow) {
+      const target3 = params[0].toLowerCase();
+      check2(result === "0x" || result === delegation || target3 === implementation && /^0x[a-f0-9]{22370}$/.test(result));
+    }
     return { result };
   }
 

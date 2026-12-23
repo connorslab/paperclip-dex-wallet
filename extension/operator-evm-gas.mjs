@@ -1,3 +1,4 @@
+import {transferReserve} from "./delegation.mjs";
 // BasicSwap 15039530, interface/evm/{base,rpc,swapcreator,swapfactory}.
 // Rates, funding and approvals are wei. Fee previews use eight-decimal atoms.
 const scale=10000000000n;
@@ -80,7 +81,7 @@ export function fundingHold(m,owner,rate=m.ceiling){
 // Fit a deposit against both the total executable gas and the independent
 // refund floor. A small deposit cannot lower the rate below current needs.
 export function payerFunding(m,budget,maxRate=m.ceiling){
-  const other=2n*m.gas+42000n,all=other+m.gas;
+  const other=2n*m.gas+transferReserve,all=other+m.gas;
   const floor=feeEstimate(m.chain,m.price).refund*scale;
   check(maxRate>=m.minimum);
   let rate=min(m.ceiling,maxRate);

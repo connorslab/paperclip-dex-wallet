@@ -5,7 +5,7 @@ import {hex,unhex,transaction} from "./transaction.mjs";
 import {operatorSession} from "./recovery.mjs";
 import {deriveOperatorKeys,walletScript} from "./engine.mjs";
 import {decode} from "./peer.mjs";
-import {scriptFor,recoverJoint,fundingCoordinator} from "./joint-payment.mjs";
+import {scriptFor,recoverJoint,pinnedKey} from "./joint-payment.mjs";
 import {keyScript,signJointSpend,signedBytes,spendDigest,spendId} from "./swap-sign.mjs";
 import {isUtxoChain,verifyRecovery,verifyInclusion} from "./preflight.mjs";
 import {checkUtxoDeposit} from "./trusted-input.mjs";
@@ -139,9 +139,8 @@ function indexedPayout(s,plan,share,reveal){
   check(plan.coin===coin&&plan.vout===p.vout&&plan.funding===p.txid&&plan.destination===p.destination&&
     fee>0n&&fee<=cap&&amount-fee>=546n&&amount-fee===BigInt(plan.amount)&&
     ec.utils.isValidSecretKey(share)&&ec.utils.isValidSecretKey(reveal));
-  // Exercise the same provisioning pin as recoverJoint. Use the minimum
-  // non-dust quote for the pin check only. No fee output on recovery.
-  fundingCoordinator(coin,((546n*9800n+199n)/200n));
+  // As in recoverJoint, verify the chain pin without quoting a second fee.
+  pinnedKey(coin);
   const combined=ec.Point.Fn.add(BigInt("0x"+hex(share)),BigInt("0x"+hex(reveal)));
   const key=unhex(combined.toString(16).padStart(64,"0"),32);
   try{

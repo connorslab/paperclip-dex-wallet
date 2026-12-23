@@ -11,6 +11,7 @@ import {availableBalance} from "../extension/portfolio.mjs";
 import {validStatus,boundedRate} from "../extension/browser-net/transport.mjs";
 import {parseTransaction} from "../extension/browser-net/transaction.mjs";
 import {coordination} from "../extension/preflight.mjs";
+import {validateNotice} from "../extension/operator-evm-flow.mjs";
 import {windowOpen} from "../extension/operator-settle.mjs";
 import {remainingLock} from "../extension/monitor.mjs";
 import {progress} from "../extension/operator-progress.mjs";
@@ -49,12 +50,24 @@ test("Litecoin fee output meets the default relay dust threshold",()=>{
   assert.ok(coordination("LTC",1000000n).amount>=3000n);
 });
 // Independent deterministic fork SMSG bytes, disposable outer relay identity.
-function event({content},ttl=3600){
+function event({content},ttl=3600,created=now){
   const sk=new Uint8Array(32).fill(14),pubkey=hex(schnorr.getPublicKey(sk));
-  const tags=[["t","bsx"],["expiration",String(now+ttl)]];
-  const digest=sha256(new TextEncoder().encode(JSON.stringify([0,pubkey,now,4859,tags,content])));
-  return {id:hex(digest),kind:4859,created_at:now,pubkey,tags,content,sig:hex(schnorr.sign(digest,sk))};
+  const tags=[["t","bsx"],["expiration",String(created+ttl)]];
+  const digest=sha256(new TextEncoder().encode(JSON.stringify([0,pubkey,created,4859,tags,content])));
+  return {id:hex(digest),kind:4859,created_at:created,pubkey,tags,content,sig:hex(schnorr.sign(digest,sk))};
 }
+test("EVM lock notices must match the negotiated SMSG version, including saved legacy bids",()=>{
+  const time=Math.floor(Date.now()/1000);
+  const io={live:()=>true};
+  for(const bidProtocol of [undefined,1,2]){
+    const state={route:"nostr-peer",stage:"owner locked",arc:{deadline:time+1800},
+      approved:{kind:7,protocol:2,bidProtocol}};
+    const [ok,wrong]=bidProtocol===2?[fixture.v23,fixture.v22]:[fixture.v22,fixture.v23];
+    validateNotice(state,event(ok,3600,time),ok.id,io);
+    assert.throws(()=>validateNotice(state,event(wrong,3600,time),wrong.id,io));
+    assert.throws(()=>validateNotice(state,event(ok,3600,time),wrong.id,io));
+  }
+});
 test("fork 2.3 and 2.2 inner identity, proof of work, expiry and header binding",async()=>{
   for(const entry of [fixture.v23,fixture.v22]){
     const e=event(entry),m=await openEvent(e,key,now,work);
@@ -240,4 +253,32 @@ test("0.19.7 fork SMSG 2.3 short offer with an additional network",async()=>{
   const e=event(stock.offer,1800);
   assert.equal(await verifyOfferEvent(listing,e,now),stock.maker);
   await assert.rejects(verifyOfferEvent(listing,e,now+1800));
+});
+
+// Captured from the fork on an isolated regtest relay. The fixture includes
+// only a public offer. Re-sign the outer event at each candidate cutoff.
+test("full-length offer prepared before signing retains the earlier cutoff",async()=>{
+  const stock={"id":"000000006b2ada658312926071fa64dc93e315a9cdf886bcdca4834f","content":"X2/Iy3HOAAACAQBl2iprAAAAABAOAAB+upkSfVv3/Z7nBvFV+81TAsqh6zBZ8w4Fz+d8qtOamoW1AMp/yZS9EMALtsMXccRIHMa4JLya+XOSntXPPLeVhggnJ54nkcF+ws+3f4x6AvuQAAAAVqnRsXlPIQHpDf19ekwNtRVcoUXp/fpiyrgmbr1bwRZCFkpibB1OxJU60hMJ9x2Y3SQ3SIwoBWreTicGgr/FJNIjiJmQkUHNtZr6r6QhTLFo0oNeivWczHtpsVDkBxFLhh5H1cvDY07R7sHm8RplmYeIh6VSQRrbAHnxaGENYehYFvGz8A5vN/FavyFRFOfu","sent":1797970533};
+  const t=stock.sent;
+  for(const shift of [0,1,2,5]){
+    const e=event(stock,3600-shift,t);
+    const m=await openEvent(e,key,t);
+    assert.equal(m.id,stock.id);
+    assert.equal(await activeListing([e],stock.id,m.signer,t+3599-shift),true);
+    assert.equal(await activeListing([e],stock.id,m.signer,t+3600-shift),false);
+    await assert.rejects(openEvent(e,key,t+3600-shift));
+  }
+  for(const shift of [-1,6,60])await assert.rejects(openEvent(event(stock,3600-shift,t),key,t));
+  await assert.rejects(openEvent(event(fixture.revoke,3599),key,now));
+  await assert.rejects(openEvent(event(fixture.v23,3599),key,now));
+});
+
+test("recovery verifies the coordinator independently of Litecoin's fee output minimum",async()=>{
+  const {pinnedKey,scriptFor,fundingCoordinator}=await import("../extension/joint-payment.mjs");
+  const {coordinationScript}=await import("../extension/preflight.mjs");
+  for(const coin of ["BTC","XBT","LTC"])
+    assert.equal(scriptFor(pinnedKey(coin)),coordinationScript(coin));
+  assert.throws(()=>pinnedKey("unknown"));
+  assert.throws(()=>fundingCoordinator("LTC",546n*49n),/relay minimum/);
+  assert.equal(fundingCoordinator("LTC",3000n*49n).amount,3000n);
 });

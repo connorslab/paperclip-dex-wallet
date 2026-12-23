@@ -1,3 +1,4 @@
+import {transferReserve} from "./delegation.mjs";
 // A wallet button can authorize one verified swap through payout or recovery.
 // A new browser session can resume only the exact saved local approval.
 import {operatorSession,exportJournal,backupLimit} from "./recovery.mjs";
@@ -209,7 +210,7 @@ export async function completionQuote(raw,row,live){
   check(live()&&p.offer===row.offer&&p.bid===row.bid&&p.revision===s.revision&&p.action==="release"&&
     p.owner===d.address&&p.chain===d.chain&&p.lock===s.lock&&p.asset===row.pay&&p.atoms===row.send&&
     p.receive===row.receive&&d.external===row.recipient&&/^[0-9a-f]{64}$/.test(p.xbt));
-  const gas=BigInt(fees.maxTotalFee),remaining=2n*gas+42000n*BigInt(fees.maxFeePerGas);
+  const gas=BigInt(fees.maxTotalFee),remaining=2n*gas+transferReserve*BigInt(fees.maxFeePerGas);
   const paid=BigInt(spent.gas)*BigInt(spent.price),limit=BigInt(row.receive)/20n;
   check(gas>0n&&paid>0n&&limit>0n&&p.expires*1000>Date.now());
   return {id:await identity(s),releasePoint:{lock:s.lock,txid:p.xbt,index:p.xbtVout??0},

@@ -1,3 +1,4 @@
+import {externalGas,returnLimit,transferReserve} from "./delegated-return.mjs";
 // Private, wallet-only settlement. The site never supplies a transaction,
 // gas policy, signing method, RPC endpoint or withdrawal destination.
 import {Transaction} from "./evidence/ethers.js";
@@ -51,11 +52,11 @@ export async function fundingQuote(raw,s,approvedTotal,approvedGasLimit){
     }),
     Promise.all(readers.map(r=>Promise.all([r("eth_getCode",address,"latest"),
       r("eth_getTransactionCount",address,"latest"),r("eth_getTransactionCount",address,"pending"),
-      r("eth_getBalance",address,"pending"),r("eth_getCode",external,"latest")]))),
+      r("eth_getBalance",address,"pending"),externalGas(r,chain,external,"latest")]))),
   ]);
   let available=units(balance.result),unsettled=false;
   for(const [code,current,pending,value,destinationCode] of checks){
-    check(code==="0x"&&destinationCode==="0x"&&current===pending&&current===checks[0][1]);
+    check(code==="0x"&&destinationCode===checks[0][4]&&current===pending&&current===checks[0][1]);
     if(units(value)!==units(balance.result))unsettled=true;
     if(units(value)<available)available=units(value);
   }
@@ -158,8 +159,10 @@ export async function planAction(raw,r,live,action,xbtTxid,backup,payerGasLimit)
   if(action==="payout")return planOwnerPayout(raw,s,io);
   if(action==="withdraw"||action==="fee"){
     if(!replay){
-      io.fees.gasLimit="21000";
-      io.fees.maxTotalFee=String(21000n*BigInt(io.fees.maxFeePerGas));
+      const d=s.settlementAccount;
+      const gas=action==="withdraw"?await returnLimit(io.readers,d.chain,d.external):21000n;
+      io.fees.gasLimit=String(gas);
+      io.fees.maxTotalFee=String(gas*BigInt(io.fees.maxFeePerGas));
     }
     return planTransfer(raw,s,action,io);
   }
@@ -188,7 +191,7 @@ export async function executeAction(raw,r,live,action,review){
       const q=await checkSettlementFunds(raw,s);
       checkReviewedGas(q.market,review.fees);
       const price=BigInt(review.fees.maxFeePerGas);
-      check(q.available>=q.principal+q.fee+(2n*q.market.gas+42000n)*price+fundingHold(q.market,true,price));
+      check(q.available>=q.principal+q.fee+(2n*q.market.gas+transferReserve)*price+fundingHold(q.market,true,price));
     }else checkReviewedGas(await gasMarket(s.settlementAccount.chain,io.readers),action==="claim"?review:review.fees);
     check(live());
   }

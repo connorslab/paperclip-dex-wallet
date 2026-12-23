@@ -104,7 +104,7 @@ export async function verifyPayerTranscript(raw,s,action){
   finally{for(const key of Object.values(k))key.fill(0)}
 }
 
-// SMSG 2.2, payload format 2, Nostr only. This private function has no
+// Negotiated SMSG 2.2 or 2.3, payload format 2, Nostr only. This private function has no
 // arbitrary-message entry point. The only input text is the verified type 19.
 async function seal(s,k,payload,now){
   check(unhex(payload)[0]===19);

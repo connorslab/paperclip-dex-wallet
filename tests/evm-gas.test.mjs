@@ -112,8 +112,8 @@ for(const chain of [1,5042]){
   test(chain+" deposit fits both floors and never grants the additional refund hold",async()=>{
     const m=await gasMarket(chain,fixture.readers=pair(chain));
     const q=payerFunding(m),floor=feeEstimate(chain,m.price).refund*10000000000n;
-    assert.equal(q.gas,floor+(2n*m.gas+42000n)*m.ceiling);
-    const exact=floor+(2n*m.gas+42000n)*m.minimum;
+    assert.equal(q.gas,floor+(2n*m.gas+45000n)*m.ceiling);
+    const exact=floor+(2n*m.gas+45000n)*m.minimum;
     assert.equal(payerFunding(m,exact).rate,m.minimum);
     assert.ok(payerFunding(m,exact-1n).gas>exact-1n);
     for(const coin of ["BTC","LTC","XBT"]){
@@ -189,9 +189,9 @@ for(const chain of [1,5042]){
       const hold=fundingHold(m,owner);
       assert.equal(q.fundingReserve,String(hold));
       assert.equal(q.shortfall,q.required);
-      assert.equal(BigInt(q.networkFee),m.ceiling*(owner?3n*m.gas+42000n:m.gas+21000n));
+      assert.equal(BigInt(q.networkFee),m.ceiling*(owner?3n*m.gas+45000n:m.gas+24000n));
       assert.equal(BigInt(q.required),owner?BigInt(q.charge)+BigInt(q.principal)+
-        (2n*m.gas+42000n)*m.ceiling+hold:hold);
+        (2n*m.gas+45000n)*m.ceiling+hold:hold);
       assert.deepEqual(await quoteXmrEvm(null,s,null,q),q);
       fixture.readers=pair(chain,{base:m.ceiling+1n,tip:0n});
       await assert.rejects(quoteXmrEvm(null,s,null,q));
@@ -206,9 +206,9 @@ for(const chain of [1,5042]){
     const quote=await quoteXmrEvm(null,s,null);
     assert.equal(quote.gasBudget,String(one));
     assert.equal(quote.gasTarget,s.approved.claimer);
-    assert.equal(BigInt(quote.networkFee),market.ceiling*(3n*market.gas+63000n));
+    assert.equal(BigInt(quote.networkFee),market.ceiling*(3n*market.gas+66000n));
     assert.equal(BigInt(quote.required),BigInt(quote.principal)+BigInt(quote.charge)+
-      (2n*market.gas+63000n)*market.ceiling+BigInt(quote.fundingReserve)+one);
+      (2n*market.gas+66000n)*market.ceiling+BigInt(quote.fundingReserve)+one);
     s.approved.gasRequest=String(21n*one);
     await assert.rejects(quoteXmrEvm(null,s,null));
     s.approved.gasRequest=String(one);

@@ -1,4 +1,4 @@
-# Paperclip DEX Wallet · Browser beta 0.8.57
+# Paperclip DEX Wallet · Browser beta 0.8.58
 
 **For testing in a fresh, empty browser profile only. This build can sign and broadcast on mainnet. Do not import an existing wallet, deposit funds or use it to manage an active swap.** The invite-only [Paperclip DEX](https://dex.paperclip-xbt.xyz/) uses BasicSwap-compatible orders advertised over Nostr.
 
@@ -8,9 +8,15 @@
 
 Open [Paperclip DEX](https://dex.paperclip-xbt.xyz/) and enter your invite code on the login page. Choose **Wallets** on the exchange to check the connection. If you’re still using 0.8.40, open the [compatible exchange](https://dex.paperclip-xbt.xyz/dex/index.html) after signing in. Wait for any active swap to finish before updating.
 
+### Smart Buy with an external wallet
+
+A split ETH or Arc USDC payment requires a wallet that supports atomic batches on the selected network. MetaMask may ask you to upgrade the account before the first batch. Review every destination and the total in your wallet. If your wallet or network does not support batches, choose Single.
+
+Each offer settles independently. A completed offer pays its coordination fee even if another offer refunds. Leave the browser running during settlement. If a payment looks pending, check the existing swap before taking any further action.
+
 ## Setup
 
-Download the browser ZIP and SHA256SUMS from the [0.8.57 release](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.57). Compare the SHA-256 digest for your file before loading it.
+Download the browser ZIP and SHA256SUMS from the [0.8.58 release](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.58). Compare the SHA-256 digest for your file before loading it.
 
 - **Chromium-based desktop browsers** · Extract paperclip-dex-wallet-chromium.zip to a permanent folder. Open the browser's Extensions manager, enable developer mode, select Load unpacked and choose the folder containing manifest.json. Use a new profile. The Chromium extension ID matches the older desktop build.
 - **Firefox desktop** · In a new test profile, open about:debugging, choose This Firefox, then Load Temporary Add-on and select paperclip-dex-wallet-firefox.zip. This build is unsigned. [Mozilla signing](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/) is required for normal installation. Temporary installations can disappear on restart.

@@ -1,3 +1,4 @@
+import {transferReserve,returnGas} from "./delegation.mjs";
 // Extension-local only. The worker owns the grant lifetime, outbox delivery
 // and sweep confirmation. Keep advancing after that confirmation until
 // evmComplete. Never expose a journal (particularly attempt.signed) to a page.
@@ -67,12 +68,12 @@ async function binding(raw,s){
     principal:String(owner?amount(net)*scale:0n),charge:String(owner?fee.amount*scale:0n)};
 }
 
-function costs(b,fees){
+function costs(b,fees,payoutGas=returnGas){
   const gas=b.chain===1?145000n:180000n,price=amount(fees.maxFeePerGas);
   check(price>0n&&price<=(b.chain===1?5000000000n:1000000000000n)&&
     amount(fees.maxPriorityFeePerGas)<=price&&amount(fees.gasLimit)===gas&&
     amount(fees.maxTotalFee)===gas*price,"budget");
-  const networkFee=price*(b.owner?3n*gas+42000n+(b.gasTarget?21000n:0n):gas+21000n);
+  const networkFee=price*(b.owner?3n*gas+21000n+payoutGas+(b.gasTarget?21000n:0n):gas+payoutGas);
   // A reserve increases the deposit only. Keep the existing aggregate
   // and per-action spending caps, including grants saved before 0.19.6.
   const hold=fees.fundingReserve===undefined?gas*price:amount(fees.fundingReserve);
@@ -125,7 +126,7 @@ export async function quoteXmrEvm(raw,s,account,reviewedFees){
   if(e?.attempt||s.evmComplete||s.settlement||unused(s,b))required=0n;
   else if(b.owner&&s.lock){
     const ready=s.readySigned?0n:amount(fees.maxTotalFee);
-    required=amount(b.charge)+ready+hold+42000n*amount(fees.maxFeePerGas)+
+    required=amount(b.charge)+ready+hold+transferReserve*amount(fees.maxFeePerGas)+
       (e?.history?.drip?0n:amount(b.gasBudget));
   }
   const delta=required-amount(available);
@@ -137,14 +138,18 @@ function authorize(b,c,expired){
   if(c?.returnOnly===true){
     const price=amount(c.maxFeePerGas);
     check(expired&&Object.entries({...b,principal:"0",charge:"0"}).every(([k,v])=>c[k]===v)&&
-      c.shortfall==="0"&&c.required==="0"&&c.gasLimit==="21000"&&price>0n&&
+      c.shortfall==="0"&&c.required==="0"&&(c.gasLimit==="21000"||c.gasLimit===String(returnGas))&&price>0n&&
       price<=(b.chain===1?5000000000n:1000000000000n)&&amount(c.maxPriorityFeePerGas)<=price&&
-      amount(c.maxTotalFee)===21000n*price&&c.total===c.maxTotalFee&&c.networkFee===c.total,"return approval");
+      amount(c.maxTotalFee)===amount(c.gasLimit)*price&&c.total===c.maxTotalFee&&c.networkFee===c.total,"return approval");
     return;
   }
+  // Existing grants retain their original exact limits. The submission
+  // path still charges each transfer against the saved aggregate cap.
   check(c&&Object.entries(b).every(([k,v])=>c[k]===v)&&c.shortfall==="0"&&
-    amount(c.available)>=amount(c.required)&&c.networkFee===costs(b,c).networkFee&&
-    c.total===costs(b,c).total,"approval mismatch");
+    amount(c.available)>=amount(c.required)&&[returnGas,21000n].some(limit=>{
+      const cost=costs(b,c,limit);
+      return c.networkFee===cost.networkFee&&c.total===cost.total;
+    }),"approval mismatch");
 }
 
 // The two readers must include the identical signed call in a canonical

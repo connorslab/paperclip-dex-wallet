@@ -1,5 +1,6 @@
 // Private extension UI service. Only the caller supplies the dedicated
 // account signer, native bridge, approved readers and authorization lifetime.
+import {needsHeader} from "./negotiated.mjs";
 import {operatorSession} from "./recovery.mjs";
 import {sha256,ripemd160,schnorr} from "./crypto-lib.js";
 import {hex,unhex,concat,lockOutput} from "./transaction.mjs";
@@ -247,7 +248,7 @@ export function noticeRetryLive(s,live){
     mid,event:structuredClone(event),delivery:structuredClone(delivery)});
   return valid;
 }
-function validateNotice(s,event,mid,io){
+export function validateNotice(s,event,mid,io){
   const {pubkey,created_at,kind,tags,content,sig}=event;
   const retry=retries.get(io.live);
   if(retry){
@@ -264,7 +265,7 @@ function validateNotice(s,event,mid,io){
   const digest=sha256(new TextEncoder().encode(packed));
   check(hex(digest)===event.id&&schnorr.verify(unhex(sig,64),digest,unhex(pubkey,32)));
   const bytes=Uint8Array.from(atob(content),c=>c.charCodeAt(0));
-  check(bytes.length>108&&bytes[8]===2&&bytes[9]===2&&
+  check(bytes.length>108&&bytes[8]===2&&bytes[9]===(needsHeader(s.approved)?3:2)&&
     mid===hex(concat(bytes.slice(11,19).reverse(),ripemd160(bytes.slice(8)))));
 }
 

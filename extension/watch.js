@@ -8418,9 +8418,13 @@ zoo`.split("\n"));
       })
     );
     if (expiration !== sent2 + ttl) {
-      check(payload[0] === 1 && ttl === 3600);
+      check(payload[0] === 1);
       const duration = decode(hex2(payload), 1, "iiiiiiiiii----iiii-ibb")[7];
-      check(duration >= 600n && duration < 3600n && expiration === sent2 + Number(duration));
+      if (duration === BigInt(ttl)) {
+        check(ttl >= 3600 && sent2 + ttl - expiration <= 5);
+      } else {
+        check(ttl === 3600 && duration >= 600n && duration < 3600n && expiration === sent2 + Number(duration));
+      }
     }
     return {
       id: hex2(concat(stamp.reverse(), ripemd160(raw.slice(8)))),
@@ -10980,8 +10984,13 @@ zoo`.split("\n"));
             );
             current2(info.bestblockhash === this.blocks.at(-1).hash);
             if (reserve2) {
-              await reserve2();
-              await this.freshTip();
+              const cancel = await reserve2();
+              try {
+                await this.freshTip();
+              } catch (error) {
+                if (cancel) await cancel();
+                throw error;
+              }
             }
             const result = await this.submitRegtest(this.chain, raw);
             if (result === null)
@@ -11297,8 +11306,19 @@ zoo`.split("\n"));
       check4(prior.chain === chain2 && prior.txid === txid && prior.raw === raw, "Changed submission");
       throw new RefreshRequired("Submission outcome unknown");
     }
-    receipts[action] = { chain: chain2, txid, raw };
+    const receipt = { chain: chain2, txid, raw };
+    receipts[action] = receipt;
     await save2();
+    return async () => {
+      check4(receipts[action] === receipt, "Changed submission");
+      delete receipts[action];
+      try {
+        await save2();
+      } catch (error) {
+        receipts[action] = receipt;
+        throw error;
+      }
+    };
   }
   async function run(entropy2, offer, { relay, rpc, report, approval, signal, onBid, submitRegtest }) {
     return navigator.locks.request(
@@ -11773,6 +11793,17 @@ zoo`.split("\n"));
       domain = new TextEncoder().encode("bsx/nostr/bound-replies/2.2\0");
       evm = (coin) => coin === "ETH" || coin === "USDC";
       utxo = (coin) => ["BTC", "XBT", "LTC"].includes(coin);
+    }
+  });
+
+  // delegation.mjs
+  var implementation, delegation, returnGas, transferReserve;
+  var init_delegation = __esm({
+    "delegation.mjs"() {
+      implementation = "0x63c0c19a282a1b52b07dd5a65b58948a07dae32b";
+      delegation = "0xef0100" + implementation.slice(2);
+      returnGas = 24000n;
+      transferReserve = 21000n + returnGas;
     }
   });
 
@@ -24013,18 +24044,18 @@ zoo`.split("\n"));
           const provider = getProvider(this.runner);
           assert(provider != null, "contract runner does not support .provider", "UNSUPPORTED_OPERATION", { operation: "waitForDeployment" });
           return new Promise((resolve, reject) => {
-            const checkCode = async () => {
+            const checkCode2 = async () => {
               try {
                 const code3 = await this.getDeployedCode();
                 if (code3 != null) {
                   return resolve(this);
                 }
-                provider.once("block", checkCode);
+                provider.once("block", checkCode2);
               } catch (error) {
                 reject(error);
               }
             };
-            checkCode();
+            checkCode2();
           });
         }
         deploymentTransaction() {
@@ -30458,7 +30489,7 @@ zoo`.split("\n"));
     const tx = Transaction.from(unsigned3), net = networks[chain2];
     const simple = action === "drip" || action === "fee" || action === "withdraw";
     const floor = simple ? 21000n : action === "claim" ? net.gas : net[action];
-    check8(tx.type === 2 && !tx.isSigned() && tx.unsignedSerialized === unsigned3 && tx.chainId === BigInt(chain2) && tx.to && tx.accessList.length === 0 && Number.isSafeInteger(tx.nonce) && tx.nonce >= 0 && tx.nonce < Number.MAX_SAFE_INTEGER && tx.gasLimit >= floor && tx.gasLimit <= (simple ? 21000n : net.gas) && tx.maxFeePerGas > 0n && tx.maxFeePerGas <= net.price && tx.maxPriorityFeePerGas >= 0n && tx.maxPriorityFeePerGas <= tx.maxFeePerGas && tx.value >= 0n && (simple ? tx.data === "0x" && tx.value > 0n : tx.to.toLowerCase() === escrow));
+    check8(tx.type === 2 && !tx.isSigned() && tx.unsignedSerialized === unsigned3 && tx.chainId === BigInt(chain2) && tx.to && tx.accessList.length === 0 && Number.isSafeInteger(tx.nonce) && tx.nonce >= 0 && tx.nonce < Number.MAX_SAFE_INTEGER && tx.gasLimit >= floor && (simple ? tx.gasLimit === 21000n || action === "withdraw" && tx.gasLimit === returnGas : tx.gasLimit <= net.gas) && tx.maxFeePerGas > 0n && tx.maxFeePerGas <= net.price && tx.maxPriorityFeePerGas >= 0n && tx.maxPriorityFeePerGas <= tx.maxFeePerGas && tx.value >= 0n && (simple ? tx.data === "0x" && tx.value > 0n : tx.to.toLowerCase() === escrow));
     return tx;
   }
   function validateSettlementFunds(request, view2) {
@@ -30612,6 +30643,7 @@ zoo`.split("\n"));
   var check8, hard, scale, validChain, word, address, decimal, hashPoint, networks;
   var init_operator_evm_account = __esm({
     "operator-evm-account.mjs"() {
+      init_delegation();
       init_negotiated();
       init_lock_policy();
       init_crypto_lib();
@@ -32427,6 +32459,34 @@ zoo`.split("\n"));
     }
   });
 
+  // delegated-return.mjs
+  async function externalGas(read2, chain2, address7, block) {
+    const code2 = await read2("eth_getCode", address7, block);
+    if (code2 === "0x") return 21000n;
+    if (code2 === delegation && runtimes[chain2]) {
+      const runtime = await read2("eth_getCode", implementation, block);
+      if (keccak256(runtime) === runtimes[chain2]) return returnGas;
+    }
+    throw Error("Unsupported external wallet code");
+  }
+  async function returnLimit(readers, chain2, address7, block = "latest") {
+    const values = await Promise.all(readers.map((read2) => externalGas(read2, chain2, address7, block)));
+    if (values.length !== 2 || values[0] !== values[1]) throw Error("External wallet readers disagree");
+    return values[0];
+  }
+  var runtimes;
+  var init_delegated_return = __esm({
+    "delegated-return.mjs"() {
+      init_ethers();
+      init_delegation();
+      init_delegation();
+      runtimes = {
+        1: "0x0b77e469f5603ed1e9ff0e7ee56238b61a8cf7cb3185b33e53e2eeaad50109ab",
+        5042: "0x1c0797b26f6c20595f3021b7f7e02006ab5fb9fbc482dbcfeec5570949a654a7"
+      };
+    }
+  });
+
   // evidence/finalized.mjs
   var finalized_exports = {};
   __export(finalized_exports, {
@@ -32601,7 +32661,7 @@ zoo`.split("\n"));
     return max(gas2 * rate, reserve2);
   }
   function payerFunding(m, budget2, maxRate = m.ceiling) {
-    const other = 2n * m.gas + 42000n, all = other + m.gas;
+    const other = 2n * m.gas + transferReserve, all = other + m.gas;
     const floor = feeEstimate(m.chain, m.price).refund * scale2;
     check18(maxRate >= m.minimum);
     let rate = min(m.ceiling, maxRate);
@@ -32618,6 +32678,7 @@ zoo`.split("\n"));
   var scale2, max, min, atoms3, check18, eth2, arc2;
   var init_operator_evm_gas = __esm({
     "operator-evm-gas.mjs"() {
+      init_delegation();
       scale2 = 10000000000n;
       max = (a, b2) => a > b2 ? a : b2;
       min = (a, b2) => a < b2 ? a : b2;
@@ -34566,7 +34627,7 @@ zoo`.split("\n"));
     const digest8 = sha256(new TextEncoder().encode(packed));
     check25(hex2(digest8) === event2.id && schnorr.verify(unhex(sig, 64), digest8, unhex(pubkey, 32)));
     const bytes8 = Uint8Array.from(atob(content), (c) => c.charCodeAt(0));
-    check25(bytes8.length > 108 && bytes8[8] === 2 && bytes8[9] === 2 && mid === hex2(concat(bytes8.slice(11, 19).reverse(), ripemd160(bytes8.slice(8)))));
+    check25(bytes8.length > 108 && bytes8[8] === 2 && bytes8[9] === (needsHeader(s.approved) ? 3 : 2) && mid === hex2(concat(bytes8.slice(11, 19).reverse(), ripemd160(bytes8.slice(8)))));
   }
   async function noticePayer(raw, s, io2) {
     try {
@@ -34638,6 +34699,7 @@ zoo`.split("\n"));
   var check25, live, id4, txHash, equal, absent, clock4, releases, notices, retries;
   var init_operator_evm_flow = __esm({
     "operator-evm-flow.mjs"() {
+      init_negotiated();
       init_recovery();
       init_crypto_lib();
       init_transaction();
@@ -34760,7 +34822,7 @@ zoo`.split("\n"));
     const coin = s.approved.get, p = s.ownerSettlement.recovery, joint2 = unhex(s.joint, 33), fee4 = BigInt(plan2.fee);
     const amount6 = BigInt(p.amount), destination4 = unhex(p.destination, 22);
     check26(plan2.coin === coin && plan2.vout === p.vout && plan2.funding === p.txid && plan2.destination === p.destination && fee4 > 0n && fee4 <= cap && amount6 - fee4 >= 546n && amount6 - fee4 === BigInt(plan2.amount) && secp256k1.utils.isValidSecretKey(share) && secp256k1.utils.isValidSecretKey(reveal));
-    fundingCoordinator(coin, (546n * 9800n + 199n) / 200n);
+    pinnedKey(coin);
     const combined = secp256k1.Point.Fn.add(BigInt("0x" + hex2(share)), BigInt("0x" + hex2(reveal)));
     const key2 = unhex(combined.toString(16).padStart(64, "0"), 32);
     try {
@@ -35053,11 +35115,11 @@ zoo`.split("\n"));
     check27(Number.isSafeInteger(n2));
     return n2;
   }
-  function gasCost(chain2, f2) {
+  function gasCost(chain2, f2, action) {
     const cap2 = chain2 === 1 ? 5000000000n : 1000000000000n;
     check27(f2 && Object.keys(f2).length === 4 && ["gasLimit", "maxFeePerGas", "maxPriorityFeePerGas", "maxTotalFee"].every((k) => typeof f2[k] === "string" && /^(0|[1-9][0-9]{0,19})$/.test(f2[k])));
-    const price = BigInt(f2.maxFeePerGas), cost = 21000n * price;
-    check27(f2.gasLimit === "21000" && price > 0n && price <= cap2 && BigInt(f2.maxPriorityFeePerGas) <= price && cost <= BigInt(f2.maxTotalFee) && BigInt(f2.maxTotalFee) <= (chain2 === 1 ? 145000n : 180000n) * cap2);
+    const price = BigInt(f2.maxFeePerGas), cost = BigInt(f2.gasLimit) * price;
+    check27((f2.gasLimit === "21000" || action === "withdraw" && BigInt(f2.gasLimit) === returnGas) && price > 0n && price <= cap2 && BigInt(f2.maxPriorityFeePerGas) <= price && cost <= BigInt(f2.maxTotalFee) && BigInt(f2.maxTotalFee) <= (chain2 === 1 ? 145000n : 180000n) * cap2);
     return cost;
   }
   async function current4(raw, expected) {
@@ -35182,9 +35244,14 @@ zoo`.split("\n"));
     else if (completed) check27(word6(paid?.hash) && paid.amount === String(value2) && paid.destination === fee4.address.toLowerCase() && paid.chain === d.chain);
     return { asset, chain: d.chain, address: d.address, index: d.index, destination: destination4, fee: value2, witness: witness3 };
   }
+  async function checkCode(read2, p, addr, block) {
+    if (addr === p.destination && p.action === "withdraw") {
+      check27(await externalGas(read2, p.chain, addr, block) === BigInt(p.fees.gasLimit));
+    } else check27(await read2("eth_getCode", addr, block) === "0x");
+  }
   async function accounts(read2, p, block) {
     for (const addr of [p.address, p.destination]) {
-      check27(await read2("eth_getCode", addr, block) === "0x");
+      await checkCode(read2, p, addr, block);
       if (p.chain === 5042) {
         const data = "0xfe575a87" + addr.slice(2).padStart(64, "0");
         check27(await read2("eth_call", { to: stable, data }, block) === "0x" + "0".repeat(64));
@@ -35203,8 +35270,8 @@ zoo`.split("\n"));
       await accounts(read2, p, at);
       const balance = units2(await req("eth_getBalance", p.address, at));
       const nonce = number4(await req("eth_getTransactionCount", p.address, at));
-      check27(nonce < Number.MAX_SAFE_INTEGER && units2(head.gasLimit) >= 21000n && units2(head.baseFeePerGas) <= BigInt(p.fees.maxFeePerGas));
-      for (const addr of [p.address, p.destination]) check27(await read2("eth_getCode", addr, "latest") === "0x");
+      check27(nonce < Number.MAX_SAFE_INTEGER && units2(head.gasLimit) >= BigInt(p.fees.gasLimit) && units2(head.baseFeePerGas) <= BigInt(p.fees.maxFeePerGas));
+      for (const addr of [p.address, p.destination]) await checkCode(read2, p, addr, "latest");
       for (const tag2 of ["latest", "pending"])
         check27(number4(await read2("eth_getTransactionCount", p.address, tag2)) === nonce);
       check27(units2(await read2("eth_getBalance", p.address, "pending")) === balance);
@@ -35239,7 +35306,7 @@ zoo`.split("\n"));
   }
   async function build(raw, s, action, io2, prior) {
     const { fee: fee4, witness: witness3, ...base2 } = await policy(raw, s, action), x = s.transferPending;
-    const fees2 = structuredClone(x ? x.review.fees : io2.fees), cost = gasCost(base2.chain, fees2);
+    const fees2 = structuredClone(x ? x.review.fees : io2.fees), cost = gasCost(base2.chain, fees2, action);
     const p = { offer: s.offer, revision: s.revision, action, ...base2, fees: fees2, gasCost: String(cost) };
     const view2 = await snapshot4(p, io2.readers, prior ?? x?.review, witness3);
     const balance = BigInt(view2.balance), nonce = view2.nonce;
@@ -35330,13 +35397,13 @@ zoo`.split("\n"));
         s = await current4(raw, s);
         const { action, hash: hash8, review: p } = s.transferPending;
         const { fee: fee4, witness: witness3, ...base2 } = await policy(raw, s, action);
-        check27(p.offer === s.offer && p.action === action && p.revision + 1 === s.revision && Object.keys(base2).every((k) => p[k] === base2[k]) && String(gasCost(p.chain, p.fees)) === p.gasCost && (action !== "fee" || p.amount === String(fee4)));
+        check27(p.offer === s.offer && p.action === action && p.revision + 1 === s.revision && Object.keys(base2).every((k) => p[k] === base2[k]) && String(gasCost(p.chain, p.fees, action)) === p.gasCost && (action !== "fee" || p.amount === String(fee4)));
         pending(s, { ...p, hash: hash8 });
         const { result } = await finalizedSnapshot(p.chain, readers, async (provider, { index, head }) => {
           if (witness3) await witness3(provider, head);
           const req = (method, ...params) => provider.request({ method, params });
           const r = await req("eth_getTransactionReceipt", hash8);
-          check27(r.status === "0x1" && r.from?.toLowerCase() === p.address && r.to?.toLowerCase() === p.destination && number4(r.blockNumber) > p.height && units2(r.gasUsed) === 21000n);
+          check27(r.status === "0x1" && r.from?.toLowerCase() === p.address && r.to?.toLowerCase() === p.destination && number4(r.blockNumber) > p.height && units2(r.gasUsed) >= 21000n && units2(r.gasUsed) <= BigInt(p.fees.gasLimit));
           const block = await req("eth_getBlockByNumber", r.blockNumber, false);
           check27(block.number === r.blockNumber && block.hash === r.blockHash && number4(block.timestamp) <= number4(head.timestamp));
           await accounts(readers[index], p, r.blockNumber);
@@ -35356,7 +35423,7 @@ zoo`.split("\n"));
             block: r.blockHash,
             height: number4(r.blockNumber),
             index: r.transactionIndex,
-            gasCost: String(21000n * units2(r.effectiveGasPrice))
+            gasCost: String(units2(r.gasUsed) * units2(r.effectiveGasPrice))
           };
         });
         await current4(raw, s);
@@ -35373,6 +35440,7 @@ zoo`.split("\n"));
   var check27, word6, address5, same6, digest6, stable, reviews3, lock2;
   var init_operator_evm_transfer = __esm({
     "operator-evm-transfer.mjs"() {
+      init_delegated_return();
       init_lock_policy();
       init_ethers();
       init_finalized();
@@ -35437,12 +35505,12 @@ zoo`.split("\n"));
         r("eth_getTransactionCount", address7, "latest"),
         r("eth_getTransactionCount", address7, "pending"),
         r("eth_getBalance", address7, "pending"),
-        r("eth_getCode", external, "latest")
+        externalGas(r, chain2, external, "latest")
       ])))
     ]);
     let available3 = units3(balance.result), unsettled = false;
     for (const [code2, current7, pending2, value2, destinationCode] of checks) {
-      check28(code2 === "0x" && destinationCode === "0x" && current7 === pending2 && current7 === checks[0][1]);
+      check28(code2 === "0x" && destinationCode === checks[0][4] && current7 === pending2 && current7 === checks[0][1]);
       if (units3(value2) !== units3(balance.result)) unsettled = true;
       if (units3(value2) < available3) available3 = units3(value2);
     }
@@ -35564,8 +35632,10 @@ zoo`.split("\n"));
     if (action === "payout") return planOwnerPayout(raw, s, io2);
     if (action === "withdraw" || action === "fee") {
       if (!replay) {
-        io2.fees.gasLimit = "21000";
-        io2.fees.maxTotalFee = String(21000n * BigInt(io2.fees.maxFeePerGas));
+        const d = s.settlementAccount;
+        const gas2 = action === "withdraw" ? await returnLimit(io2.readers, d.chain, d.external) : 21000n;
+        io2.fees.gasLimit = String(gas2);
+        io2.fees.maxTotalFee = String(gas2 * BigInt(io2.fees.maxFeePerGas));
       }
       return planTransfer(raw, s, action, io2);
     }
@@ -35594,7 +35664,7 @@ zoo`.split("\n"));
         const q = await checkSettlementFunds(raw, s);
         checkReviewedGas(q.market, review4.fees);
         const price = BigInt(review4.fees.maxFeePerGas);
-        check28(q.available >= q.principal + q.fee + (2n * q.market.gas + 42000n) * price + fundingHold(q.market, true, price));
+        check28(q.available >= q.principal + q.fee + (2n * q.market.gas + transferReserve) * price + fundingHold(q.market, true, price));
       } else checkReviewedGas(await gasMarket(s.settlementAccount.chain, io2.readers), action === "claim" ? review4 : review4.fees);
       check28(live2());
     }
@@ -35609,6 +35679,7 @@ zoo`.split("\n"));
   var check28, native, readersFor, units3;
   var init_operator_evm = __esm({
     "operator-evm.mjs"() {
+      init_delegated_return();
       init_ethers();
       init_finalized();
       init_crypto_lib();
@@ -36416,7 +36487,7 @@ zoo`.split("\n"));
     check30(q.principal === amount4(a.send) * wei && q.fee === feePreview(asset, a.send).amount * wei && q.required === q.principal + q.fee + q.gas);
     const { gas: gas2, cap: cap2 } = gasPolicy(d.chain), rate = q.rate;
     const floor = feeEstimate(d.chain, q.gasPrice).refund * wei;
-    const call2 = gas2 * rate, other = (2n * gas2 + 42000n) * rate;
+    const call2 = gas2 * rate, other = (2n * gas2 + transferReserve) * rate;
     check30(rate >= q.gasPrice && rate <= cap2 && q.gas === other + (call2 > floor ? call2 : floor));
     return {
       networkFee: String(other + call2),
@@ -36629,6 +36700,7 @@ zoo`.split("\n"));
   var check30, wei, same8;
   var init_operator_auto_evm = __esm({
     "operator-auto-evm.mjs"() {
+      init_delegation();
       init_recovery();
       init_operator_evm();
       init_operator_evm_flow();
@@ -36935,7 +37007,7 @@ zoo`.split("\n"));
     const { plan: p, fees: fees2 } = await planAction2(raw, row2, live2, "release");
     const d = s.settlementAccount, spent = s.ownerHistory.lock;
     check32(live2() && p.offer === row2.offer && p.bid === row2.bid && p.revision === s.revision && p.action === "release" && p.owner === d.address && p.chain === d.chain && p.lock === s.lock && p.asset === row2.pay && p.atoms === row2.send && p.receive === row2.receive && d.external === row2.recipient && /^[0-9a-f]{64}$/.test(p.xbt));
-    const gas2 = BigInt(fees2.maxTotalFee), remaining = 2n * gas2 + 42000n * BigInt(fees2.maxFeePerGas);
+    const gas2 = BigInt(fees2.maxTotalFee), remaining = 2n * gas2 + transferReserve * BigInt(fees2.maxFeePerGas);
     const paid = BigInt(spent.gas) * BigInt(spent.price), limit2 = BigInt(row2.receive) / 20n;
     check32(gas2 > 0n && paid > 0n && limit2 > 0n && p.expires * 1e3 > Date.now());
     return {
@@ -37176,6 +37248,7 @@ zoo`.split("\n"));
   var check32, digest7, pin, identity, fields, inputPin, selected3, session5, guarded, current5, horizon, previews, directPlanPin;
   var init_operator_auto = __esm({
     "operator-auto.mjs"() {
+      init_delegation();
       init_recovery();
       init_operator_peer();
       init_operator_settle();
@@ -38802,9 +38875,14 @@ zoo`.split("\n"));
     check37(Number.isSafeInteger(nonce));
     if (unusedAfter !== void 0) check37(nonce === 0 && !reviewPending);
     const balance = quantity3(result.balance);
+    let payoutGas = 21000n;
+    if (d.external && d.external !== address7 && destinations2.includes(d.external)) {
+      payoutGas = await returnLimit(readers, chain2, d.external, toQuantity(height));
+      check37(payoutGas === await returnLimit(readers, chain2, d.external));
+    }
     await Promise.all(readers.map(async (read2) => {
       for (const to of destinations2) {
-        check37(await read2("eth_getCode", to, toQuantity(height)) === "0x" && await read2("eth_getCode", to, "latest") === "0x");
+        if (to === address7 || to !== d.external) check37(await read2("eth_getCode", to, toQuantity(height)) === "0x" && await read2("eth_getCode", to, "latest") === "0x");
         if (chain2 === 5042) {
           const data = "0xfe575a87" + to.slice(2).padStart(64, "0");
           check37(await read2(
@@ -38823,7 +38901,7 @@ zoo`.split("\n"));
       check37(code2 === "0x" && (reviewPending || current7 === result.nonce && pending2 === current7 && quantity3(available3) >= balance));
       if (unusedAfter !== void 0) check37(quantity3(available3) === balance);
     }));
-    const market = await gasMarket(chain2, readers), gas2 = transfer2 ? 21000n : market.gas;
+    const market = await gasMarket(chain2, readers), gas2 = transfer2 ? payoutGas : market.gas;
     const max2 = prior ? limit(prior.maxFeePerGas) : market.ceiling;
     const tip = prior ? priority(prior.maxPriorityFeePerGas) : market.tip, total = max2 * gas2;
     check37(gas2 <= quantity3(result.gas) && max2 >= quantity3(result.base) + tip);
@@ -38848,7 +38926,7 @@ zoo`.split("\n"));
       const charge = feePreview(d.chain === 1 ? "ETH" : "USDC", net).amount * 10000000000n;
       const refund = prior ? total : fundingHold(view2.market, true, max2);
       const drip = caps.gasBudget ? BigInt(caps.gasBudget) + (BigInt(caps.gasBudget) > 0n ? 21000n * max2 : 0n) : 0n;
-      check37(BigInt(balanceWei) >= value2 + charge + 2n * total + refund + 42000n * max2 + drip);
+      check37(BigInt(balanceWei) >= value2 + charge + 2n * total + refund + transferReserve * max2 + drip);
     }
     return { fees: fees2, balanceWei };
   }
@@ -39028,6 +39106,7 @@ zoo`.split("\n"));
   var check37, now3, priority;
   var init_operator_xmr_evm_sign = __esm({
     "operator-xmr-evm-sign.mjs"() {
+      init_delegated_return();
       init_crypto_lib();
       init_monero_lib();
       init_monero_joint();
@@ -39105,10 +39184,10 @@ zoo`.split("\n"));
       charge: String(owner ? fee4.amount * scale3 : 0n)
     };
   }
-  function costs(b2, fees2) {
+  function costs(b2, fees2, payoutGas = returnGas) {
     const gas2 = b2.chain === 1 ? 145000n : 180000n, price = amount5(fees2.maxFeePerGas);
     check38(price > 0n && price <= (b2.chain === 1 ? 5000000000n : 1000000000000n) && amount5(fees2.maxPriorityFeePerGas) <= price && amount5(fees2.gasLimit) === gas2 && amount5(fees2.maxTotalFee) === gas2 * price, "budget");
-    const networkFee = price * (b2.owner ? 3n * gas2 + 42000n + (b2.gasTarget ? 21000n : 0n) : gas2 + 21000n);
+    const networkFee = price * (b2.owner ? 3n * gas2 + 21000n + payoutGas + (b2.gasTarget ? 21000n : 0n) : gas2 + payoutGas);
     const hold = fees2.fundingReserve === void 0 ? gas2 * price : amount5(fees2.fundingReserve);
     check38(hold >= gas2 * price, "funding reserve");
     const required = b2.owner ? amount5(b2.principal) + amount5(b2.charge) + networkFee - gas2 * price + hold + amount5(b2.gasBudget) : hold;
@@ -39164,7 +39243,7 @@ zoo`.split("\n"));
     if (e?.attempt || s.evmComplete || s.settlement || unused(s, b2)) required = 0n;
     else if (b2.owner && s.lock) {
       const ready = s.readySigned ? 0n : amount5(fees2.maxTotalFee);
-      required = amount5(b2.charge) + ready + hold + 42000n * amount5(fees2.maxFeePerGas) + (e?.history?.drip ? 0n : amount5(b2.gasBudget));
+      required = amount5(b2.charge) + ready + hold + transferReserve * amount5(fees2.maxFeePerGas) + (e?.history?.drip ? 0n : amount5(b2.gasBudget));
     }
     const delta = required - amount5(available3);
     check38(same12(s, await operatorSession(raw, s.offer)), "stale quote");
@@ -39173,10 +39252,13 @@ zoo`.split("\n"));
   function authorize2(b2, c, expired) {
     if (c?.returnOnly === true) {
       const price = amount5(c.maxFeePerGas);
-      check38(expired && Object.entries({ ...b2, principal: "0", charge: "0" }).every(([k, v]) => c[k] === v) && c.shortfall === "0" && c.required === "0" && c.gasLimit === "21000" && price > 0n && price <= (b2.chain === 1 ? 5000000000n : 1000000000000n) && amount5(c.maxPriorityFeePerGas) <= price && amount5(c.maxTotalFee) === 21000n * price && c.total === c.maxTotalFee && c.networkFee === c.total, "return approval");
+      check38(expired && Object.entries({ ...b2, principal: "0", charge: "0" }).every(([k, v]) => c[k] === v) && c.shortfall === "0" && c.required === "0" && (c.gasLimit === "21000" || c.gasLimit === String(returnGas)) && price > 0n && price <= (b2.chain === 1 ? 5000000000n : 1000000000000n) && amount5(c.maxPriorityFeePerGas) <= price && amount5(c.maxTotalFee) === amount5(c.gasLimit) * price && c.total === c.maxTotalFee && c.networkFee === c.total, "return approval");
       return;
     }
-    check38(c && Object.entries(b2).every(([k, v]) => c[k] === v) && c.shortfall === "0" && amount5(c.available) >= amount5(c.required) && c.networkFee === costs(b2, c).networkFee && c.total === costs(b2, c).total, "approval mismatch");
+    check38(c && Object.entries(b2).every(([k, v]) => c[k] === v) && c.shortfall === "0" && amount5(c.available) >= amount5(c.required) && [returnGas, 21000n].some((limit2) => {
+      const cost = costs(b2, c, limit2);
+      return c.networkFee === cost.networkFee && c.total === cost.total;
+    }), "approval mismatch");
   }
   async function mined(d, readers) {
     const hints = await Promise.all(readers.map((read2) => read2("eth_getTransactionReceipt", d.hash)));
@@ -39436,6 +39518,7 @@ zoo`.split("\n"));
   var check38, same12, now4, scale3, stable2, address6;
   var init_operator_xmr_evm_steps = __esm({
     "operator-xmr-evm-steps.mjs"() {
+      init_delegation();
       init_recovery();
       init_monero_joint();
       init_transaction();
@@ -40412,9 +40495,16 @@ zoo`.split("\n"));
   __export(smart_buy_exports, {
     approveFundedMonero: () => approveFundedMonero,
     reserve: () => reserve,
+    reservedInputs: () => reservedInputs,
     smartAction: () => smartAction,
     totals: () => totals
   });
+  function reservedInputs(grants = {}) {
+    const used = /* @__PURE__ */ new Set();
+    for (const grant of Object.values(grants)) if (grant.until > Date.now())
+      for (const id5 of points(grant)) used.add(id5);
+    return used;
+  }
   function reserve(points2, used) {
     for (const id5 of points2) {
       check41(/^[a-f0-9]{64}:\d+$/.test(id5) && !used.has(id5), "inputs");
@@ -40474,9 +40564,7 @@ zoo`.split("\n"));
     check41(live2());
     const ready = await native6({ type: "wallet-readiness", pay, get });
     check41(ready?.ready, "setup");
-    const used = /* @__PURE__ */ new Set(), legs = [], batch = /* @__PURE__ */ new Map();
-    for (const g of Object.values(state.lockGrants ?? {})) if (g.until > Date.now())
-      for (const id5 of points(g)) used.add(id5);
+    const used = reservedInputs(state.lockGrants), legs = [], batch = /* @__PURE__ */ new Map();
     for (const { request, event: event2, xmr, fill } of verified) {
       const id5 = fill.id;
       const leg = await withSwapLock(id5, async () => {
@@ -40559,8 +40647,7 @@ zoo`.split("\n"));
     const { legs, expires } = plan2;
     check41(live2() && same14(totals(legs), plan2.total));
     const { lockGrants = {} } = await session7().get("lockGrants");
-    const used = /* @__PURE__ */ new Set();
-    for (const g of Object.values(lockGrants)) if (g.until > Date.now()) for (const id5 of points(g)) used.add(id5);
+    const used = reservedInputs(lockGrants);
     for (const l of legs) reserve(points(l.q), used);
     for (const { row: row2 } of legs) {
       const s = await operatorSession(raw, row2.offer);

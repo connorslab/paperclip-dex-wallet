@@ -1,3 +1,4 @@
+import {transferReserve,returnLimit} from "./delegated-return.mjs";
 // Private local drafts only. The caller holds the journal lock, reserves
 // (chain,address,nonce), and stores signed bytes privately before any handoff.
 // caps is the independent, preapproved per-action budget, never a page quote:
@@ -79,9 +80,14 @@ export async function xmrEvmFunds(d,readers,{anchor,destinations=[],transfer=fal
   const balance=quantity(result.balance);
   // Pending/latest veto a stale finalized view. They never choose a nonce
   // or provide additional spendable balance. Never simulate secret calldata.
+  let payoutGas=21000n;
+  if(d.external&&d.external!==address&&destinations.includes(d.external)){
+    payoutGas=await returnLimit(readers,chain,d.external,toQuantity(height));
+    check(payoutGas===await returnLimit(readers,chain,d.external));
+  }
   await Promise.all(readers.map(async read=>{
     for(const to of destinations){
-      check(await read("eth_getCode",to,toQuantity(height))==="0x"&&await read("eth_getCode",to,"latest")==="0x");
+      if(to===address||to!==d.external)check(await read("eth_getCode",to,toQuantity(height))==="0x"&&await read("eth_getCode",to,"latest")==="0x");
       if(chain===5042){
         const data="0xfe575a87"+to.slice(2).padStart(64,"0");
         check(await read("eth_call",{to:"0x3600000000000000000000000000000000000000",data},
@@ -95,7 +101,7 @@ export async function xmrEvmFunds(d,readers,{anchor,destinations=[],transfer=fal
     check(code==="0x"&&(reviewPending||current===result.nonce&&pending===current&&quantity(available)>=balance));
     if(unusedAfter!==undefined)check(quantity(available)===balance);
   }));
-  const market=await gasMarket(chain,readers),gas=transfer?21000n:market.gas;
+  const market=await gasMarket(chain,readers),gas=transfer?payoutGas:market.gas;
   // Recheck the reviewed ceiling against fresh prices. Applying the initial
   // 2x reserve again at every step would stall on a one-wei price increase.
   const max=prior?limit(prior.maxFeePerGas):market.ceiling;
@@ -123,7 +129,7 @@ async function budget(plan,d,caps,readers,prior){
     const refund=prior?total:fundingHold(view.market,true,max);
     const drip=caps.gasBudget?BigInt(caps.gasBudget)+
       (BigInt(caps.gasBudget)>0n?21000n*max:0n):0n;
-    check(BigInt(balanceWei)>=value+charge+2n*total+refund+42000n*max+drip);
+    check(BigInt(balanceWei)>=value+charge+2n*total+refund+transferReserve*max+drip);
   }
   return {fees,balanceWei};
 }

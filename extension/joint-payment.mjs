@@ -16,7 +16,7 @@ const order=0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
 function check(ok){if(!ok)throw Error("Invalid joint payment")}
 
 // Require both pins to agree before quoting or signing a funding transaction.
-function pinnedKey(chain){
+export function pinnedKey(chain){
   const script=coordinationScript(chain);
   const coordinator=unhex(feeKeys[chain],33);
   check(ec.utils.isValidPublicKey(coordinator)&&scriptFor(coordinator)===script);

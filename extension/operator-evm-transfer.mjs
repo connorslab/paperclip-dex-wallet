@@ -1,3 +1,4 @@
+import {externalGas,returnGas} from "./delegated-return.mjs";
 import {minimumLock} from "./lock-policy.mjs";
 // Private extension service. The trusted UI supplies live approval and the
 // dedicated signer. Neither a destination nor an amount comes from the UI.
@@ -28,13 +29,13 @@ function number(x){
   check(Number.isSafeInteger(n));
   return n;
 }
-function gasCost(chain,f){
+function gasCost(chain,f,action){
   const cap=chain===1?5000000000n:1000000000000n;
   check(f&&Object.keys(f).length===4&&
     ["gasLimit","maxFeePerGas","maxPriorityFeePerGas","maxTotalFee"].every(k=>
       typeof f[k]==="string"&&/^(0|[1-9][0-9]{0,19})$/.test(f[k])));
-  const price=BigInt(f.maxFeePerGas),cost=21000n*price;
-  check(f.gasLimit==="21000"&&price>0n&&price<=cap&&BigInt(f.maxPriorityFeePerGas)<=price&&
+  const price=BigInt(f.maxFeePerGas),cost=BigInt(f.gasLimit)*price;
+  check((f.gasLimit==="21000"||action==="withdraw"&&BigInt(f.gasLimit)===returnGas)&&price>0n&&price<=cap&&BigInt(f.maxPriorityFeePerGas)<=price&&
     cost<=BigInt(f.maxTotalFee)&&BigInt(f.maxTotalFee)<=(chain===1?145000n:180000n)*cap);
   return cost;
 }
@@ -187,9 +188,14 @@ async function policy(raw,s,action){
 
 // finalizedSnapshot pins the chain and escrow runtime. Its provider only
 // exposes escrow code, so read EOA code directly at that same anchored height.
+async function checkCode(read,p,addr,block){
+  if(addr===p.destination&&p.action==="withdraw"){
+    check(await externalGas(read,p.chain,addr,block)===BigInt(p.fees.gasLimit));
+  }else check(await read("eth_getCode",addr,block)==="0x");
+}
 async function accounts(read,p,block){
   for(const addr of [p.address,p.destination]){
-    check(await read("eth_getCode",addr,block)==="0x");
+    await checkCode(read,p,addr,block);
     if(p.chain===5042){
       const data="0xfe575a87"+addr.slice(2).padStart(64,"0");
       check(await read("eth_call",{to:stable,data},block)==="0x"+"0".repeat(64));
@@ -208,10 +214,10 @@ async function snapshot(p,readers,prior,witness){
     await accounts(read,p,at);
     const balance=units(await req("eth_getBalance",p.address,at));
     const nonce=number(await req("eth_getTransactionCount",p.address,at));
-    check(nonce<Number.MAX_SAFE_INTEGER&&units(head.gasLimit)>=21000n&&
+    check(nonce<Number.MAX_SAFE_INTEGER&&units(head.gasLimit)>=BigInt(p.fees.gasLimit)&&
       units(head.baseFeePerGas)<=BigInt(p.fees.maxFeePerGas));
     // Unfinalized observations can veto a review but never supply a nonce.
-    for(const addr of [p.address,p.destination])check(await read("eth_getCode",addr,"latest")==="0x");
+    for(const addr of [p.address,p.destination])await checkCode(read,p,addr,"latest");
     for(const tag of ["latest","pending"])
       check(number(await read("eth_getTransactionCount",p.address,tag))===nonce);
     check(units(await read("eth_getBalance",p.address,"pending"))===balance);
@@ -237,7 +243,7 @@ function pending(s,p){
 }
 async function build(raw,s,action,io,prior){
   const {fee,witness,...base}=await policy(raw,s,action),x=s.transferPending;
-  const fees=structuredClone(x?x.review.fees:io.fees),cost=gasCost(base.chain,fees);
+  const fees=structuredClone(x?x.review.fees:io.fees),cost=gasCost(base.chain,fees,action);
   const p={offer:s.offer,revision:s.revision,action,...base,fees,gasCost:String(cost)};
   const view=await snapshot(p,io.readers,prior??x?.review,witness);
   const balance=BigInt(view.balance),nonce=view.nonce;
@@ -327,14 +333,14 @@ export async function confirmTransfer(raw,s,io){
       const {fee,witness,...base}=await policy(raw,s,action);
       check(p.offer===s.offer&&p.action===action&&p.revision+1===s.revision&&
         Object.keys(base).every(k=>p[k]===base[k])&&
-        String(gasCost(p.chain,p.fees))===p.gasCost&&(action!=="fee"||p.amount===String(fee)));
+        String(gasCost(p.chain,p.fees,action))===p.gasCost&&(action!=="fee"||p.amount===String(fee)));
       pending(s,{...p,hash});
       const {result}=await finalizedSnapshot(p.chain,readers,async(provider,{index,head})=>{
         if(witness)await witness(provider,head);
         const req=(method,...params)=>provider.request({method,params});
         const r=await req("eth_getTransactionReceipt",hash);
         check(r.status==="0x1"&&r.from?.toLowerCase()===p.address&&r.to?.toLowerCase()===p.destination&&
-          number(r.blockNumber)>p.height&&units(r.gasUsed)===21000n);
+          number(r.blockNumber)>p.height&&units(r.gasUsed)>=21000n&&units(r.gasUsed)<=BigInt(p.fees.gasLimit));
         const block=await req("eth_getBlockByNumber",r.blockNumber,false);
         check(block.number===r.blockNumber&&block.hash===r.blockHash&&number(block.timestamp)<=number(head.timestamp));
         await accounts(readers[index],p,r.blockNumber);
@@ -353,7 +359,7 @@ export async function confirmTransfer(raw,s,io){
           number(await req("eth_getTransactionCount",p.address,head.number))===p.nonce+1);
         return {hash,action,chain:p.chain,asset:p.asset,amount:p.amount,destination:p.destination,
           nonce:p.nonce,block:r.blockHash,height:number(r.blockNumber),index:r.transactionIndex,
-          gasCost:String(21000n*units(r.effectiveGasPrice))};
+          gasCost:String(units(r.gasUsed)*units(r.effectiveGasPrice))};
       });
       await current(raw,s);
       check(live()===true);

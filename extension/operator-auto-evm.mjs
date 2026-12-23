@@ -1,3 +1,4 @@
+import {transferReserve} from "./delegation.mjs";
 // Called under the offer lock with a grant bound to this bid and settlement
 // account. The settlement services own evidence checks and journal-before-send.
 import {operatorSession} from "./recovery.mjs";
@@ -43,7 +44,7 @@ export function payerCost(s,q){
   // Extra balance held against a refund spike is never signing authority.
   const {gas,cap}=gasPolicy(d.chain),rate=q.rate;
   const floor=feeEstimate(d.chain,q.gasPrice).refund*wei;
-  const call=gas*rate,other=(2n*gas+42000n)*rate;
+  const call=gas*rate,other=(2n*gas+transferReserve)*rate;
   check(rate>=q.gasPrice&&rate<=cap&&q.gas===other+(call>floor?call:floor));
   return {networkFee:String(other+call),charge:String(q.fee),total:String(q.required),
     gasLimit:String(call)};

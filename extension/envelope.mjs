@@ -150,11 +150,17 @@ export async function openEvent(event, recipient, now, requiredWork) {
       }),
   );
   if (expiration !== sent + ttl) {
-    // Short offers retain an hour-long SMSG envelope. Only the signed
-    // offer lifetime can shorten the relay tag, never a bid or a reply.
-    check(payload[0] === 1 && ttl === 3600);
+    check(payload[0] === 1);
     const duration = decode(hex(payload), 1, "iiiiiiiiii----iiii-ibb")[7];
-    check(duration >= 600n && duration < 3600n && expiration === sent + Number(duration));
+    if (duration === BigInt(ttl)) {
+      // The maker sets relay expiry before signing the SMSG envelope.
+      // Allow up to five seconds of preparation, never a later expiry.
+      check(ttl >= 3600 && sent + ttl - expiration <= 5);
+    } else {
+      // Short offers retain an hour-long envelope and an exact signed cutoff.
+      check(ttl === 3600 && duration >= 600n && duration < 3600n &&
+        expiration === sent + Number(duration));
+    }
   }
   return {
     id: hex(concat(stamp.reverse(), ripemd160(raw.slice(8)))),

@@ -1,3 +1,4 @@
+import {delegation,implementation} from "../delegation.mjs";
 // HTTPS reads are bound to the provider selected by the settlement verifier.
 // No request from a web page can supply a URL or a raw RPC call.
 export const hosts=['rpc.mainnet.arc.io','arc.drpc.org','ethereum-rpc.publicnode.com','ethereum-rpc.polkachu.com'];
@@ -124,6 +125,9 @@ export async function evm(msg){
     check(result&&['hash','timestamp','stateRoot','number'].every(k=>Object.hasOwn(result,k)));
     result=Object.fromEntries(Object.entries(result).filter(([k])=>['hash','timestamp','stateRoot','number','parentHash','gasLimit','baseFeePerGas'].includes(k)));
   }
-  if(method==='eth_getCode'&&params[0].toLowerCase()!==escrow)check(result==='0x');
+  if(method==='eth_getCode'&&params[0].toLowerCase()!==escrow){
+    const target=params[0].toLowerCase();
+    check(result==='0x'||result===delegation||target===implementation&&/^0x[a-f0-9]{22370}$/.test(result));
+  }
   return {result};
 }
