@@ -33,7 +33,9 @@ export function moneroSummary(s){
     // are not transaction hashes, even when both are 32 bytes long.
     settlement:typeof s.settlement==="string"?s.settlement:undefined,
     noticePending:!!s.outbox?.length,noticeCount:Array.isArray(s.settlement)?s.settlement.length:0,
-    lock:s.lock??s.peerLock?.txid??s.observedEvmLock,lockIndex:s.peerLock?.vout,lockDepth:s.lockDepth,
+    lock:s.lock??s.peerLock?.txid??s.observedEvmLock??s.makerProof?.txid??s.reportedEvmLock,
+    makerProof:s.makerProof,evmLockPending:s.xmrEvm?.attempt?.action==="lock"?s.xmrEvm.attempt.hash:undefined,
+    lockIndex:s.peerLock?.vout,lockDepth:s.lockDepth,
     xmrTxid:s.xmrTxid,xmrDepth:s.xmrDepth,sweepId:s.sweep?.txid,
     chainIds:Object.fromEntries(Object.entries(s.chainTx??{}).map(([k,r])=>[k,r.txid])),
     evmIds:Object.fromEntries(Object.entries(s.xmrEvm?.history??{}).map(([k,r])=>[k,r.hash])),
@@ -182,7 +184,11 @@ export async function receiveMoneroNotice(raw,s,type,live){
     return found;
   });
   if(!row)return s;
-  if(type===19)s.notice=row;
+  if(type===19){
+    const {readNotice}=await import("./operator-xmr-evm.mjs");
+    s.reportedEvmLock=readNotice(row,a.maker,a.taker,a).lock;
+    s.notice=row;
+  }
   else{
     (s.settlement??=[]).push(row);
     const {plan}=await verifyContract(s);

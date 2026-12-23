@@ -1031,6 +1031,15 @@ header span {box-shadow:inset 0 0 0 1px #ffbd893d;border-radius:7px}
 #setup .swap-depth progress::-webkit-progress-bar {background:#e3ebe9}
 #setup .swap-depth progress::-webkit-progress-value {background:#147657;border-radius:8px;transition:width .25s}
 #setup .swap-depth progress::-moz-progress-bar {background:#147657;border-radius:8px}
+#setup .swap-depth progress.finalizing {
+  background:linear-gradient(90deg,#e3ebe9 30%,#54a88d 50%,#e3ebe9 70%) 50% 0/240% 100%;
+}
+#setup .swap-depth progress.finalizing::-webkit-progress-bar {background:transparent}
+#setup .swap-depth progress.finalizing::-moz-progress-bar {background:transparent}
+@media(prefers-reduced-motion:no-preference){
+  #setup .swap-depth progress.finalizing {animation:lock-finality 2s linear infinite}
+}
+@keyframes lock-finality {from{background-position:100% 0}to{background-position:0 0}}
 
 /* Highlight the live step without moving the labels or connector. */
 #setup .swap-progress.in-flight li.current .step-marker {outline:none}

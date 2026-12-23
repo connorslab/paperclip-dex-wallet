@@ -8,6 +8,7 @@ import {inspectOperator,operatorClaim,utxoMinimum} from "./peer.mjs";
 import {isUtxoChain,confirmationAllowance,verifySpend,verifyPayment,verifyDeposit,verifyRecovery} from "./preflight.mjs";
 import {recover} from "./adaptor.mjs";
 import {jointPayment,recoverJoint,scriptFor} from "./joint-payment.mjs";
+import {lockProof} from "./evm-lock-proof.mjs";
 import {armed,fundedUtxo,canApprove,checkMakerLock,checkArcGas,usingKeys,fundingCutoff,sendBy} from "./operator-peer.mjs";
 import {checkUtxoDeposit,feeBudget} from "./trusted-input.mjs";
 import {walletScript} from "./engine.mjs";
@@ -192,12 +193,12 @@ export async function monitor(raw,id,hash){
   if(!s.funding){
     const lock=await checkMakerLock(raw,id);
     if(s.stage==="lock evidence"){
-      s.makerProof={txid:s.btcLock?.txid||t.lock?.txid||s.lock,asset:lock.asset,depth:lock.depth,height:lock.height,at:Date.now()};
+      s.makerProof=lockProof(s.btcLock?.txid||t.lock?.txid||s.lock,lock);
       await save(s.stage);
     }
-    return isUtxoChain(lock.asset)?lock.depth+" "+lock.asset+" confirmations Â· "+lock.remaining+
+    return isUtxoChain(lock.asset)?lock.depth+" "+lock.asset+" confirmations · "+lock.remaining+
       (lock.unit===2?" seconds":" blocks")+" left on the lock":
-      "Finalized "+network+" stage "+lock.stage+" Â· "+lock.remaining+" seconds to funding deadline";
+      "Finalized "+network+" stage "+lock.stage+" · "+lock.remaining+" seconds to funding deadline";
   }
   if(["recovery signed","recovery submitted"].includes(s.stage)){
     await confirmedSpend(t.b,{...t.second,txid:s.funding.txid,vout:0},s.pendingTx.txid);
@@ -217,6 +218,9 @@ export async function monitor(raw,id,hash){
   }
   if(s.stage==="awaiting escrow release"||(!t.lock&&s.stage==="recoverable")){
     const e=await checkMakerLock(raw,id,hash||s.refundHash);
+    // Older automatic swaps did not journal their maker observation.
+    const backfill=!s.makerProof?.lockHeight;
+    if(backfill)s.makerProof=lockProof(s.lock,e);
     if(e.outcome==="claimed"){
       check(e.settlement);
       if(s.settlementAccount){
@@ -232,7 +236,7 @@ export async function monitor(raw,id,hash){
       try{await jointOutput(s,t)}catch(error){return restoreRecovery(error)}
       if(s.stage==="recoverable"){
         check(e.settlement===s.refundHash);
-        return network+" refund verified Â· "+t.b+" recovery available";
+        return network+" refund verified · "+t.b+" recovery available";
       }
       s.refundHash=e.settlement;
       s.receipt="Finalized "+network+" refund";
@@ -240,7 +244,8 @@ export async function monitor(raw,id,hash){
     }
     check(!hash&&s.stage==="awaiting escrow release");
     await jointOutput(s,t);
-    return t.b+" confirmed Â· "+network+" stage "+e.stage+" Â· first deadline "+new Date(e.deadlines[0]*1000).toISOString();
+    if(backfill)await save(s.stage);
+    return t.b+" confirmed · "+network+" stage "+e.stage+" · first deadline "+new Date(e.deadlines[0]*1000).toISOString();
   }
   async function restoreRecovery(error){
     if(!(error instanceof MissingOutput))throw error;
@@ -260,7 +265,7 @@ export async function monitor(raw,id,hash){
     return btcTimeout(raw,s,t,save);
   }
   if(lock.remaining<=0)return btcTimeout(raw,s,t,save);
-  return t.b+" confirmed Â· "+t.a+" lock unspent Â· "+
+  return t.b+" confirmed · "+t.a+" lock unspent · "+
     lock.remaining+(lock.unit===2?" seconds":" blocks")+" remaining";
 }
 const reservation=(coin,prev)=>"sent-"+coin+"-"+prev.txid+":"+prev.vout;
@@ -369,6 +374,9 @@ async function makePlan(raw,s,account,kind,input,hash){
     windowOpen({...lock,coin},kind);
     check(Date.now()-oldest<60000);
     if(isUtxoChain(s.approved.get))await verifyDirectFunding(raw,s,lock);
+    // Save alongside the signed transaction, never in the approved plan.
+    // A retry uses a temporary context, and a later head must not change the plan.
+    s.makerProof=lockProof(s.btcLock?.txid||t.lock?.txid||s.lock,lock);
     return {...base,input,...(Array.isArray(input)?{paths}:paths[0]),...(changeIndex?{changeIndex}:{}),amount:String(t.second.amount),
       destination:t.second.script,charge:String(q.coordinationFee),feeScript:q.feeScript,
       fee:String(q.networkFee),change:String(change),changeScript};
@@ -610,6 +618,7 @@ export async function authorize(raw,account,review,live,backup,autoId){
     }
     const fresh=await makePlan(raw,context,account,kind,input,s.refundHash);
     check(valid()&&same(fresh,plan)&&await endpoint(coin)===server);
+    if(retry&&kind==="funding")s.makerProof=context.makerProof;
     const t=await terms(s);
     if(!txid){
       check(!s.pendingTx||kind==="recovery"&&s.stage==="recoverable");

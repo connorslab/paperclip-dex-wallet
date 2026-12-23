@@ -11798,7 +11798,7 @@ zoo`.split("\n"));
   }
   function allow(method, p2, arc2) {
     const [a, b] = p2;
-    if (p2.length === 0) return ["eth_chainId", "eth_gasPrice", "eth_maxPriorityFeePerGas"].includes(method);
+    if (p2.length === 0) return ["eth_chainId", "eth_blockNumber", "eth_gasPrice", "eth_maxPriorityFeePerGas"].includes(method);
     if (method === "eth_feeHistory") return p2.length === 3 && a === "0x1" && b === "latest" && Array.isArray(p2[2]) && !p2[2].length;
     if (p2.length === 1) return method === "eth_getTransactionReceipt" && hash2(a) || method === "eth_getLogs" && filter(a, arc2);
     if (p2.length !== 2) return false;

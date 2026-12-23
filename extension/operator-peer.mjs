@@ -1,3 +1,4 @@
+import {ownerLockProof} from "./evm-lock-proof.mjs";
 import {checkListing} from "./listing.mjs";
 import {negotiate,bidVersion,needsHeader,negotiated} from "./negotiated.mjs";
 import {minimumLock} from "./lock-policy.mjs";
@@ -109,6 +110,7 @@ const summary=s=>({offer:s.offer,pay:s.approved.pay,asset:s.approved.get,stage:s
   replyUntil:["awaiting claim","awaiting escrow"].includes(s.stage)?s.deadline+s.approved.lock:undefined,
   localFundingOnly:s.stage==="funding signed"&&s.pendingTx?.plan?.kind==="funding"&&!s.funding,
   fundingVout:s.funding?.vout,fundingProof:s.fundingProof,makerProof:s.makerProof,refund:s.refundHash,
+  ownerProof:s.ownerHistory?.lock&&ownerLockProof(s.approved.pay,s.ownerHistory.lock),
   txid:s.settlement||(["claim","recovery","refund","swipe"].includes(s.pendingTx?.plan?.kind)?s.pendingTx.txid:undefined),
   receipt:s.receipt});
 export async function usingKeys(raw,s,fn){
@@ -430,6 +432,7 @@ export async function checkMakerLock(raw,id,spend){
     const snapshot=await finalizedSwap(s.arc,chain===1?ethAbi:arcAbi,[reader(0,chain),reader(1,chain)],s.lock,spend,s.disclosed?.hash);
     check(snapshot.result.deadlines.every((v,i)=>v===s.arc.start+(i+1)*s.arc.duration));
     return {asset:s.approved.get,coin:s.approved.pay,height:snapshot.height,stage:snapshot.result.stage,deadlines:snapshot.result.deadlines,
+      lockHeight:snapshot.result.lockHeight,lockBlock:snapshot.result.lockBlock,block:snapshot.hash,
       swap:snapshot.result.id,now:snapshot.result.now,
       refundReveal:snapshot.result.refundReveal,settlement:snapshot.result.settlement,
       outcome:snapshot.result.outcome,remaining:s.arc.deadline-snapshot.result.now};

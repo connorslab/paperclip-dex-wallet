@@ -234,6 +234,7 @@ export function reconcileOwner(raw,offer,id,observations){
     check(a.finalizedTime<=clock()&&clock()-a.finalizedTime<=(plan.chain===1?1800:120),"stale witnesses");
     (s.ownerHistory??={})[plan.action]=a;
     if(plan.action==="lock"){
+      a.checkedAt=Date.now();
       s.lock=a.hash;
       Object.assign(s.arc,{start:a.start,deadline:a.deadline});
       s.stage="owner locked";

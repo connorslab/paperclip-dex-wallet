@@ -61,7 +61,7 @@ function shape(c,start,deadline){
   return {start,deadline,deadlines,tuple,id};
 }
 
-function readNotice(row,leader,follower,a){
+export function readNotice(row,leader,follower,a){
   const {bid,lock:duration}=a;
   check(moneroEnvelope(a,row)&&row.signer===leader&&row.src===leader&&row.dst===follower,
     "unauthenticated lock notice");

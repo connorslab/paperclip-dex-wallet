@@ -8,6 +8,7 @@ import {hex,unhex} from "./transaction.mjs";
 import {sha256} from "./crypto-lib.js";
 import {Transaction,toQuantity as q} from "./evidence/ethers.js";
 import {escrow} from "./evidence/engine.mjs";
+import {lockProof} from "./evm-lock-proof.mjs";
 import {finalizedSnapshot} from "./evidence/finalized.mjs";
 import {feePreview} from "./operator-fees.mjs";
 import {claimGasRequest} from "./operator-fees.mjs";
@@ -294,6 +295,7 @@ async function run(raw,input,grant,live){
     check(await current(),"stale confirmation");
     Object.assign(s,row);
     history[action]=evidence;
+    if(action==="lock")s.makerProof=lockProof(state.lock,{...state,asset:b.asset});
     if(action==="release"){s.readySigned=true;s.xmrTxid=d.xmrTxid}
     delete e.attempt;
     s.pending=false;
@@ -333,6 +335,10 @@ async function run(raw,input,grant,live){
   if(!b.owner&&!s.notice)return receiveMoneroNotice(raw,s,19,live);
   const api=await open(),state=await api.inspect();
   check(await current()&&(!b.owner||history.lock?.hash===state.lock),"lock history");
+  if(!b.owner&&!s.makerProof){
+    s.makerProof=lockProof(state.lock,{...state,asset:b.asset});
+    await save(s.stage);
+  }
   if(state.outcome){
     const claimed=state.outcome==="claimed";
     if(!e.outcome){

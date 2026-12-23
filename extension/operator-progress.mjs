@@ -1,4 +1,8 @@
 // Display data only. Never pass the encrypted transcript or a wallet key to the view.
+import {lockDepth,pendingDepth} from "./evm-lock-proof.mjs";
+const evm=coin=>coin==="ETH"||coin==="USDC";
+const network=coin=>coin==="ETH"?"Ethereum":"Arc";
+const confirmations=n=>n.toLocaleString()+(n===1?" confirmation":" confirmations");
 const txid=id=>typeof id==="string"&&/^(?:0x)?[0-9a-f]{64}$/.test(id);
 const short=id=>id.slice(0,9)+"…"+id.slice(-7);
 export function missedFunding(row,now=Date.now()){
@@ -89,7 +93,7 @@ export function stageTitle(stage,coin){
 function moneroProgress(row){
   const {stage,pay,asset,xmrTxid,xmrDepth,confirmations,chainIds={},evmIds={}}=row;
   const first=pay==="XMR"?asset:pay;
-  const chain=utxo(first),lock=row.lock??chainIds.lock??evmIds.lock;
+  const chain=utxo(first),lock=row.lock??chainIds.lock??evmIds.lock??row.evmLockPending;
   const sweep=row.sweepId??(stage.startsWith("monero sweep")||Number.isSafeInteger(confirmations)?row.payout:undefined);
   const closed=stage==="draft cancelled",swiped=stage==="counterparty swipe";
   const recovered=stage==="recovered"||stage==="owner refunded";
@@ -97,7 +101,8 @@ function moneroProgress(row){
   const refund=recovered||swiped||row.outcome==="refunded"||/^(chain|evm) (refund|swipe)/.test(stage)||
     !!sweep&&pay==="XMR";
   const names=closed?["Closed"]:["Bid",first+" lock","XMR lock",refund?"Recovery":"Claim",refund?"Recovered":"Received"];
-  const lockVerified=txid(lock)&&(chain?row.lockDepth>=6:!!evmIds.lock||!!row.settlement||stage==="evm lock confirmed"||pay==="XMR"&&txid(xmrTxid));
+  const evmDepth=chain?undefined:lockDepth(row.makerProof,first,lock);
+  const lockVerified=txid(lock)&&(chain?row.lockDepth>=6:!!evmDepth||evmIds.lock===lock||!!row.settlement||stage==="evm lock confirmed");
   const xmrVerified=txid(xmrTxid)&&xmrDepth>=10;
   const claimed=txid(row.settlement)||txid(sweep)||complete&&!closed;
   const firstDone=lockVerified||txid(xmrTxid);
@@ -127,6 +132,7 @@ function moneroProgress(row){
   const vout=chain?(pay==="XMR"?row.lockIndex:0):undefined;
   add(first+" lock",lock,lockVerified?(chain?count(row.lockDepth):"Finalized"):
     stage==="chain lock pending"?"Check submission":"Awaiting confirmation",vout);
+  if(evmDepth)locks[0].proof=row.makerProof;
   add("XMR lock",xmrTxid,Number.isSafeInteger(xmrDepth)?count(xmrDepth):"Awaiting confirmation");
   for(const [key,label] of Object.entries({claim:"claim",refund:"refund",refundSpend:"refund payout",swipe:"timeout payout"})){
     const id=chainIds[key];
@@ -172,13 +178,16 @@ export function progress(row,now=Date.now()){
     ["refund reply","awaiting claim","awaiting escrow","escrow review","lock evidence"].includes(stage)||row.pendingAction==="lock"?1:
     ["funding signed","funding submitted","owner locked"].includes(stage)?2:
     ownerPayout(row)?4:3;
-  const maker=row.makerProof;
-  const verified=payingEvm&&!!row.makerLock||row.makerLock&&maker?.txid===row.makerLock&&maker.asset===first&&
+  const maker=payingEvm?row.ownerProof:row.makerProof;
+  const firstId=row.makerLock??(row.pendingAction==="lock"?row.evmHash:undefined);
+  const evmProof=!direct&&lockDepth(maker,first,firstId)?maker:undefined;
+  const verified=!!evmProof||payingEvm&&!!row.makerLock||row.makerLock&&maker?.txid===row.makerLock&&maker.asset===first&&
     Number.isSafeInteger(maker.at)&&Number.isSafeInteger(maker.height)&&maker.height>0&&
-    (!direct||Number.isSafeInteger(maker.depth)&&maker.depth>=6);
+    (direct?Number.isSafeInteger(maker.depth)&&maker.depth>=6:maker.lockHeight===undefined);
   const closed=closedBeforeSubmission(row,now);
   const title=row.historyOnly?"Backup · "+stage:closed?"Funding window closed":mode==="paused"?"Checking saved transaction":expired?"Bid window expired":
     row.preview?"Checking "+asset+" funding":noticePending?"Waiting for the "+asset+" lock":uncertain&&!complete?receipt:
+    stage==="lock evidence"&&evmProof?first+" lock finalized":
     (mode==="active"&&automaticTitle(row,first))||row.transfer&&"Check the pending transfer"||
     ownerPayout(row)&&"Collect your "+asset||({
     draft:row.settlementAccount&&(payingEvm||!row.gasRequested)?"Check funding":"Review swap","awaiting maker":"Waiting for the maker","refund reply":"Review refund terms",
@@ -215,9 +224,9 @@ export function progress(row,now=Date.now()){
     locks:[{name:first+" lock",id:row.makerLock,status:"Finalized"},{name:"Refund",id:row.txid,status:"Finalized"}],
     checked:[true,true,true]};
   const locks=[
-    {name:first+" lock",id:row.makerLock,vout:row.makerVout,
+    {name:first+" lock",id:firstId,vout:row.makerVout,proof:evmProof,
       status:row.makerLock?(recovery?"Refund verified":settled?"Claim verified":
-        verified?(direct?maker.depth+" confirmations":"Finalized"):(direct?"From contract":"Maker reported")):"Waiting",
+        verified?(direct?maker.depth+" confirmations":"Finalized"):(direct?"From contract":"Checking escrow")):firstId?"Checking escrow":"Waiting",
       observed:verified?maker?.at:undefined},
     {name:second+" lock",id:funding??row.preview?.txid,vout:row.preview?.index??(funding?row.fundingVout??0:undefined),
       status:row.preview?"Checking confirmations":!funding?"Waiting":released?"Verified at release":evidenced?proof.depth+" confirmations":stage==="funding signed"?"Signed locally":
@@ -265,8 +274,7 @@ export function confirmationTarget(row){
   let coin,id,index=0;
   if(row.monero){
     const target=moneroProgress(row).target;
-    if(!target)return;
-    ({coin,txid:id,index}=target);
+    if(target)({coin,txid:id,index}=target);
   }else if(stage==="owner locked"&&row.preview){
     coin=asset;id=row.preview.txid;index=row.preview.index;
   }else if(stage==="funding submitted"){
@@ -278,8 +286,21 @@ export function confirmationTarget(row){
   }else if(ownerPayout(row)&&["submitted","acknowledged"].includes(row.payout)){
     coin=asset;id=row.payoutHash;
   }
+  if(row.monero||row.pendingAction==="lock"){
+    const first=row.pay==="XMR"?row.asset:row.pay;
+    if(evm(first)){
+      const hash=row.monero?row.lock??row.evmLockPending:row.evmHash;
+      if(hash&&!lockDepth(row.makerProof,first,hash)&&!row.evmIds?.lock&&!row.settlement&&!row.xmrTxid)
+        return evmTarget(first,hash);
+    }
+  }
+  if(stage==="lock evidence"&&evm(coin)&&!progress(row).checked[1])return evmTarget(coin,id);
   if(utxo(coin)&&txid(id)&&id.length===64&&
       Number.isSafeInteger(index)&&index>=0&&index<65536)return {coin,txid:id,index};
+}
+
+function evmTarget(coin,id){
+  if(txid(id)&&id.startsWith("0x"))return {coin,txid:id,evm:true};
 }
 
 export function confirmationCount(target,reply,now=Date.now()){
@@ -297,7 +318,7 @@ export function renderProgress(row,{el,button}){
   const head=el("div"),track=el("ol");
   head.append(el("strong",title),el("small",closed?"Closed":complete?"Complete":"Step "+(index+1)+" of "+names.length));
   names.forEach((name,i)=>{
-    const step=el("li","",i===index&&!complete?"current":checked[i]?"done":i<index?"unchecked":"");
+    const step=el("li","",i===index&&!complete&&!(i===1&&locks[0]?.proof)?"current":checked[i]?"done":i<index?"unchecked":"");
     if(i<index&&!checked[i])step.title="No local confirmation saved";
     step.append(el("span","","step-marker"),el("span",name));
     if(i===index)step.setAttribute("aria-current","step");
@@ -313,14 +334,17 @@ export function renderProgress(row,{el,button}){
       "Paperclip is checking for the maker’s "+row.asset+".":"Check the maker’s "+row.asset+" before continuing.")+" Don’t send another deposit.","proof-note"));
   }
   const target=confirmationTarget(row);
-  if(target||saved){
+  const finalized=index===1&&locks[0]?.proof;
+  if(target||saved||finalized){
     const meter=el("div","","swap-depth"),line=el("div"),bar=el("progress");
-    const label=saved?.label??target.coin+" confirmations";
-    bar.max=saved?10:6;
+    const label=saved?.label??(finalized?network(finalized.asset):target.evm?network(target.coin):target.coin)+" confirmations";
+    bar.max=finalized||target?.evm?1:saved?10:6;
     bar.setAttribute("aria-label",label);
-    bar.hidden=!saved;
-    if(saved)bar.value=saved.depth;
-    line.append(el("span",label),el("b",saved?saved.depth+" of "+bar.max:"Checking…"));
+    bar.hidden=!saved&&!finalized;
+    if(finalized)bar.value=1;
+    else if(saved)bar.value=saved.depth;
+    line.append(el("span",label),el("b",finalized?(finalized.height-finalized.lockHeight+1).toLocaleString()+" · Finalized":
+      saved?saved.depth+" of "+bar.max:"Checking…"));
     line.setAttribute("aria-live","polite");
     meter.append(line,bar);
     card.append(meter);
@@ -347,7 +371,12 @@ export function renderProgress(row,{el,button}){
         catch{copy.textContent="Select the ID above to copy"}
       },"quiet");
       if(Number.isInteger(lock.vout))item.append(el("small","Output "+lock.vout));
-      if(lock.observed)item.append(el("small",(lock.id===target?.txid?"Last proof · "+lock.status+" · ":"Checked ")+new Date(lock.observed).toLocaleString()));
+      if(lock.proof){
+        const p=lock.proof;
+        item.append(el("small",network(p.asset)+" · Block "+p.lockHeight.toLocaleString()),
+          el("small",confirmations(p.height-p.lockHeight+1)+" at verification"));
+      }
+      if(lock.observed||lock.proof?.at)item.append(el("small",(lock.id===target?.txid?"Last proof · "+lock.status+" · ":"Checked ")+new Date(lock.observed??lock.proof.at).toLocaleString()));
       item.append(code,copy);
     }
     transactions.append(item);
@@ -368,10 +397,10 @@ export function confirmationReader(card,row,live){
     reading=true;
     let count;
     try{
-      if(initial)count=confirmationCount(target,initial);
+      if(initial&&!target.evm)count=confirmationCount(target,initial);
       else if(await chrome.permissions.contains({permissions:["unlimitedStorage"]})&&live()){
-        const reply=await globalThis.paperclip.dispatch({type:"swap-confirmations",...target});
-        count=confirmationCount(target,reply);
+        if(target.evm)count=await pendingDepth(target,msg=>globalThis.paperclip.dispatch(msg));
+        else count=confirmationCount(target,await globalThis.paperclip.dispatch({type:"swap-confirmations",...target}));
       }
     }catch{}finally{reading=false}
     if(!live()||!card.isConnected)return;
@@ -379,6 +408,14 @@ export function confirmationReader(card,row,live){
     if(count===undefined){
       value.textContent="Retrying…";
       if(status)status.textContent=row.makerProof?.txid===target.txid||original==="Awaiting confirmation"?"Rechecking":original;
+      return;
+    }
+    if(target.evm){
+      // Finality is a chain checkpoint, not a six-block threshold.
+      bar.removeAttribute("value");
+      bar.classList.add("finalizing");
+      value.textContent=count?count.toLocaleString()+" · Verifying":"Pending";
+      if(status)status.textContent=count?confirmations(count):"Pending";
       return;
     }
     bar.value=Math.min(count,bar.max);

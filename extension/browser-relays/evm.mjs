@@ -32,7 +32,7 @@ function filter(q,arc){
 }
 function allow(method,p,arc){
   const [a,b]=p;
-  if(p.length===0)return ['eth_chainId','eth_gasPrice','eth_maxPriorityFeePerGas'].includes(method);
+  if(p.length===0)return ['eth_chainId','eth_blockNumber','eth_gasPrice','eth_maxPriorityFeePerGas'].includes(method);
   if(method==='eth_feeHistory')return p.length===3&&a==='0x1'&&b==='latest'&&Array.isArray(p[2])&&!p[2].length;
   if(p.length===1)return method==='eth_getTransactionReceipt'&&hash(a)||method==='eth_getLogs'&&filter(a,arc);
   if(p.length!==2)return false;

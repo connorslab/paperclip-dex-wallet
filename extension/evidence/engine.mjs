@@ -159,7 +159,7 @@ function buildEngine(t,abi,provider,network,readOnly){
         'Claim precedes lock');
       return transferEvidence(swap,signed,r,b);
     }
-    return swap;
+    return action==='lock'?{...swap,lockHeight:Number(b.number),lockBlock:b.hash}:swap;
   }
   async function transferEvidence(swap,signed,r,b){
     const units=x=>{
@@ -345,7 +345,8 @@ function buildEngine(t,abi,provider,network,readOnly){
       // A mined refund publishes the maker's scalar. Never return the taker's share.
       if(mainnet&&outcome==='refunded')refundReveal=reveal;
     }
-    return {asset:network.asset,id:swap.id,stage,outcome,deadlines:swap.time,now,...(payout?{payout}:{}),
+    return {asset:network.asset,id:swap.id,stage,outcome,deadlines:swap.time,now,
+      lockHeight:swap.lockHeight,lockBlock:swap.lockBlock,...(payout?{payout}:{}),
       ...(refundReveal?{refundReveal}:{}),...(mainnet&&outcome?{settlement:spendHash}:{})};
   };
   return {inspect,submit,reconcile,preview,confirmedReveal,locate,asset:network.asset};
