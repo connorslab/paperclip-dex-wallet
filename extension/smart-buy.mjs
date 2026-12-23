@@ -8,14 +8,13 @@ import {reviewMarket} from "./trusted-input.mjs";
 import {lockQuote,approveSwap,fundingConsent} from "./operator-auto.mjs";
 import {reviewMoneroEntry,openMoneroDraft} from "./operator-xmr-entry.mjs";
 import {xmrAnchor,unlockedMoneroBalance} from "./operator-xmr-wallet.mjs";
-import {quoteMonero,approveMonero} from "./operator-xmr-auto.mjs";
+import {quoteMonero,approveMonero,moneroFundingConsent} from "./operator-xmr-auto.mjs";
 import {withSwapLock} from "./operator-poll.mjs";
 import {fundingQuote} from "./operator-evm.mjs";
 import {fundingStillFits} from "./operator-evm-gas.mjs";
 import {compatible} from "./operator-capability.mjs";
 import {checkListing} from "./listing.mjs";
-import {hex} from "./transaction.mjs";
-import {sha256} from "./crypto-lib.js";
+import {depositKey} from "./settlement-deposit.mjs";
 import {feePreview} from "./operator-fees.mjs";
 
 const check=(ok,reason="changed")=>{if(!ok)throw Error(reason)};
@@ -132,7 +131,7 @@ async function prepare(raw,account,state,live){
         q=await quoteMonero(raw,row,account,undefined,used);
         check(!q.chain.returnOnly,"deposit");
         if(row.settlementAccount){
-          check(q.chain.available==="0"&&q.chain.shortfall===q.chain.required,"deposit");
+          check(!q.chain.unsettled&&q.chain.available==="0"&&q.chain.shortfall===q.chain.required,"deposit");
           deposit=q.chain;
         }
       }else q=await lockQuote(raw,row,account,undefined,undefined,used,batch);
@@ -156,15 +155,12 @@ async function externalFunding(raw,legs,live,expires){
       s.settlementAccount.address===deposit.address&&s.settlementAccount.external===from);
     let consent=q;
     if(row.monero){
-      const fresh=await quoteMonero(raw,row,null,q.chain);
-      check(fresh.id===q.id&&same(fresh.chain,q.chain)&&fresh.xmrFee===q.xmrFee&&fresh.xmrRequired===q.xmrRequired);
-      consent={monero:true,id:q.id,login,until:row.expires*1000,bid:row.bid,offer:row.offer,
-        revision:row.revision,total:q.chain.required,quote:q};
+      consent=await moneroFundingConsent(raw,row,q,login);
     }else{
       const fresh=await fundingQuote(raw,s);
       check(fundingStillFits(deposit,fresh)&&same(q,await fundingConsent(s,row,deposit)));
     }
-    const key="deposit-"+hex(sha256(new TextEncoder().encode(deposit.chain+"/"+deposit.address)));
+    const key=depositKey(deposit);
     calls.push({to:deposit.address,key,value:String(deposit.shortfall),consent});
   }
   const {deposit}=legs[0];

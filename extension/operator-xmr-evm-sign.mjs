@@ -80,7 +80,7 @@ export async function xmrEvmFunds(d,readers,{anchor,destinations=[],transfer=fal
   const balance=quantity(result.balance);
   // Pending/latest veto a stale finalized view. They never choose a nonce
   // or provide additional spendable balance. Never simulate secret calldata.
-  let payoutGas=21000n;
+  let payoutGas=21000n,unsettled=false;
   if(d.external&&d.external!==address&&destinations.includes(d.external)){
     payoutGas=await returnLimit(readers,chain,d.external,toQuantity(height));
     check(payoutGas===await returnLimit(readers,chain,d.external));
@@ -99,6 +99,7 @@ export async function xmrEvmFunds(d,readers,{anchor,destinations=[],transfer=fal
       read("eth_getTransactionCount",address,"latest"),read("eth_getTransactionCount",address,"pending"),
       read("eth_getBalance",address,"pending")]);
     check(code==="0x"&&(reviewPending||current===result.nonce&&pending===current&&quantity(available)>=balance));
+    if(quantity(available)!==balance)unsettled=true;
     if(unusedAfter!==undefined)check(quantity(available)===balance);
   }));
   const market=await gasMarket(chain,readers),gas=transfer?payoutGas:market.gas;
@@ -110,7 +111,7 @@ export async function xmrEvmFunds(d,readers,{anchor,destinations=[],transfer=fal
   const fees={gasLimit:String(gas),maxFeePerGas:String(max),
     maxPriorityFeePerGas:String(tip),maxTotalFee:String(total)};
   checkReviewedGas(market,fees);
-  return {height,block:hash,nonce,fees,balanceWei:String(balance),market};
+  return {height,block:hash,nonce,fees,balanceWei:String(balance),market,unsettled};
 }
 
 async function budget(plan,d,caps,readers,prior){

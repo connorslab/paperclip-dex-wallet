@@ -1,6 +1,8 @@
 // Private operator lane. Consent is bound to the original bid, not mutable
 // peer replies. The worker checks the encrypted journal under the offer lock.
 import {operatorSession} from "./recovery.mjs";
+import {checkListing} from "./listing.mjs";
+import {requestDeposit} from "./settlement-deposit.mjs";
 import {layout} from "./vault.mjs";
 import {hex} from "./transaction.mjs";
 import {armed,fundedUtxo,privateEvm} from "./operator-peer.mjs";
@@ -111,6 +113,39 @@ export async function quoteMonero(raw,row,account,reviewedFees,excluded){
   }
   return {id:await identity(s),xmrFee,...balance,chain,until:Date.now()+60000};
 }
+// Bind both single and split deposits to the same journal and fee limits.
+// The watcher verifies finalized funds before approving the bid.
+export async function moneroFundingConsent(raw,row,quote,login){
+  const {chain}=quote,d=row.settlementAccount;
+  check(login&&row.monero&&row.stage==="draft"&&row.approvals&&!row.route&&!row.historyOnly&&
+    !row.returnOnly&&!chain.returnOnly&&!chain.unsettled&&chain.nonce===0&&
+    d?.address===chain.address&&d.external===chain.external&&d.chain===chain.chain&&
+    BigInt(chain.shortfall)>0n&&BigInt(chain.available)+BigInt(chain.shortfall)===BigInt(chain.required));
+  const fresh=await quoteMonero(raw,row,null,chain);
+  check(fresh.id===quote.id&&same(fresh.chain,chain)&&fresh.xmrFee===quote.xmrFee&&
+    fresh.xmrRequired===quote.xmrRequired&&(row.pay!=="XMR"||fresh.xmrShortfall==="0"&&quote.xmrShortfall==="0"));
+  return {monero:true,id:quote.id,login,until:row.expires*1000,bid:row.bid,offer:row.offer,
+    revision:row.revision,total:chain.required,quote};
+}
+
+// Called under the popup's offer lock after a trusted click. Only the
+// extension worker receives the consent. The provider sees a native transfer.
+export async function fundMonero(raw,row,quote,live){
+  const expires=Math.min(row.expires*1000,quote.until);
+  const valid=()=>live()&&Date.now()<expires;
+  const {swapUnlock,viewUntil,depositBids}=await session().get(["swapUnlock","viewUntil","depositBids"]);
+  check(valid()&&swapUnlock?.iv?.length&&viewUntil>Date.now()&&!depositBids?.[row.offer]);
+  const s=await operatorSession(raw,row.offer);
+  matches(raw,s,row);
+  await checkListing(s,msg=>globalThis.paperclip.dispatch(msg));
+  check(valid());
+  const consent=await moneroFundingConsent(raw,row,quote,String(swapUnlock.iv));
+  const current=await session().get(["swapUnlock","viewUntil"]);
+  check(valid()&&current.viewUntil>Date.now()&&current.swapUnlock?.id===swapUnlock.id&&
+    String(current.swapUnlock.iv)===consent.login);
+  return requestDeposit(row.settlementAccount,quote.chain,expires,consent).catch(()=>"unknown");
+}
+
 export async function approveMonero(raw,row,account,quote,live,excluded){
   const {swapUnlock:before}=await session().get("swapUnlock");
   const valid=()=>live()&&Date.now()<quote.until;

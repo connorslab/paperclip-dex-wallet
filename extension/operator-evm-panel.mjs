@@ -1,5 +1,4 @@
-import {hex} from "./transaction.mjs";
-import {sha256} from "./crypto-lib.js";
+import {depositKey,depositPending,requestDeposit} from "./settlement-deposit.mjs";
 import {formatEther,getAddress} from "./evidence/ethers.js";
 import {operatorSession} from "./recovery.mjs";
 import {feePreview} from "./operator-fees.mjs";
@@ -213,7 +212,7 @@ export function showSettlement(r,ui){
     detailBox.append(el("p","Unused funds return to your verified wallet after settlement. If the bid expires, close the draft to recover them.","settle-note"));
     const hint=el("p","","settle-note");hint.role="status";
     step.append(hint);
-    const key="deposit-"+hex(sha256(new TextEncoder().encode(d.chain+"/"+d.address)));
+    const key=depositKey(d);
     const pending="Waiting for confirmation. Do not send another payment.";
     const footer=()=>step.append(button("Back to swap",back,"settle-back"));
     if(!q.shortfall&&!q.unsettled){
@@ -235,13 +234,7 @@ export function showSettlement(r,ui){
     // clear the previous request. Never use a provider reply as payment proof.
     const draw=async()=>{
       const store=chrome.storage.local;
-      let waiting=(await store.get(key))[key];
-      if(waiting&&!q.unsettled&&q.available>=BigInt(waiting)){
-        await navigator.locks.request(key,async()=>{
-          if((await store.get(key))[key]===waiting)await store.remove(key);
-        });
-        waiting=null;
-      }
+      const waiting=await depositPending(key,q);
       if((!q.shortfall&&!q.unsettled)||!hint.isConnected)return;
       const expiry=r.expires*1000;
       if(waiting||q.unsettled){
@@ -285,9 +278,7 @@ export function showSettlement(r,ui){
             if(!live())return;
             hint.textContent="Check your external wallet to approve the deposit.";
             requested=true;
-            const answer=await chrome.runtime.sendMessage({type:"fund-settlement",key,consent,chain:d.chain,
-              from:d.external,to:d.address,value:String(q.shortfall),required:String(q.required),
-              expires:Math.min(Date.now()+60000,expiry)});
+            const answer=await requestDeposit(d,q,expiry,consent);
             if(!live())return;
             if(answer==="invalid")hint.textContent="Could not verify this funding request. Reopen the wallet from the DEX tab. No transfer requested.";
             else if(answer==="connect")hint.textContent="Open the DEX tab and reconnect "+short(d.external)+" on "+chain+". Then try again.";

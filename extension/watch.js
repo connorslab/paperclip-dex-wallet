@@ -30824,6 +30824,29 @@ zoo`.split("\n"));
     }
   });
 
+  // settlement-deposit.mjs
+  function requestDeposit(d, q, expires, consent) {
+    return chrome.runtime.sendMessage({
+      type: "fund-settlement",
+      key: depositKey(d),
+      consent,
+      chain: d.chain,
+      from: d.external,
+      to: d.address,
+      value: String(q.shortfall),
+      required: String(q.required),
+      expires: Math.min(Date.now() + 6e4, expires)
+    });
+  }
+  var depositKey;
+  var init_settlement_deposit = __esm({
+    "settlement-deposit.mjs"() {
+      init_transaction();
+      init_crypto_lib();
+      depositKey = (d) => "deposit-" + hex2(sha256(new TextEncoder().encode(d.chain + "/" + d.address)));
+    }
+  });
+
   // monero-swap.mjs
   function check10(ok, why) {
     if (!ok) throw Error(why);
@@ -38930,7 +38953,7 @@ zoo`.split("\n"));
     check37(Number.isSafeInteger(nonce));
     if (unusedAfter !== void 0) check37(nonce === 0 && !reviewPending);
     const balance = quantity3(result.balance);
-    let payoutGas = 21000n;
+    let payoutGas = 21000n, unsettled = false;
     if (d.external && d.external !== address7 && destinations2.includes(d.external)) {
       payoutGas = await returnLimit(readers, chain2, d.external, toQuantity(height));
       check37(payoutGas === await returnLimit(readers, chain2, d.external));
@@ -38954,6 +38977,7 @@ zoo`.split("\n"));
         read2("eth_getBalance", address7, "pending")
       ]);
       check37(code2 === "0x" && (reviewPending || current7 === result.nonce && pending2 === current7 && quantity3(available3) >= balance));
+      if (quantity3(available3) !== balance) unsettled = true;
       if (unusedAfter !== void 0) check37(quantity3(available3) === balance);
     }));
     const market = await gasMarket(chain2, readers), gas2 = transfer2 ? payoutGas : market.gas;
@@ -38967,7 +38991,7 @@ zoo`.split("\n"));
       maxTotalFee: String(total)
     };
     checkReviewedGas(market, fees2);
-    return { height, block: hash8, nonce, fees: fees2, balanceWei: String(balance), market };
+    return { height, block: hash8, nonce, fees: fees2, balanceWei: String(balance), market, unsettled };
   }
   async function budget(plan2, d, caps, readers, prior) {
     check37(limit(caps.gasLimit) * limit(caps.maxFeePerGas) === limit(caps.maxTotalFee));
@@ -39284,7 +39308,7 @@ zoo`.split("\n"));
         returnAmount: String(remaining > 0n ? remaining : 0n)
       };
     }
-    const { balanceWei: available3, fees: fees2, nonce, market } = await xmrEvmFunds(
+    const { balanceWei: available3, fees: fees2, nonce, market, unsettled } = await xmrEvmFunds(
       s.settlementAccount,
       readers,
       { prior: reviewedFees, reviewPending: !!e?.attempt, destinations: [b2.address, b2.external, ...b2.owner ? [b2.feeAddress] : []] }
@@ -39301,7 +39325,17 @@ zoo`.split("\n"));
     }
     const delta = required - amount5(available3);
     check38(same12(s, await operatorSession(raw, s.offer)), "stale quote");
-    return { ...b2, ...fees2, fundingReserve, ...cost, required: String(required), available: available3, nonce, shortfall: String(delta > 0n ? delta : 0n) };
+    return {
+      ...b2,
+      ...fees2,
+      fundingReserve,
+      ...cost,
+      required: String(required),
+      available: available3,
+      nonce,
+      shortfall: String(delta > 0n ? delta : 0n),
+      ...s.stage === "draft" && unsettled ? { unsettled: true } : {}
+    };
   }
   function authorize2(b2, c, expired) {
     if (c?.returnOnly === true) {
@@ -39609,6 +39643,8 @@ zoo`.split("\n"));
   __export(operator_xmr_auto_exports, {
     advanceMonero: () => advanceMonero,
     approveMonero: () => approveMonero,
+    fundMonero: () => fundMonero,
+    moneroFundingConsent: () => moneroFundingConsent,
     moneroRow: () => moneroRow,
     quoteMonero: () => quoteMonero,
     resumeMonero: () => resumeMonero,
@@ -39710,6 +39746,37 @@ zoo`.split("\n"));
     }
     return { id: await identity2(s), xmrFee, ...balance, chain: chain2, until: Date.now() + 6e4 };
   }
+  async function moneroFundingConsent(raw, row2, quote2, login) {
+    const { chain: chain2 } = quote2, d = row2.settlementAccount;
+    check39(login && row2.monero && row2.stage === "draft" && row2.approvals && !row2.route && !row2.historyOnly && !row2.returnOnly && !chain2.returnOnly && !chain2.unsettled && chain2.nonce === 0 && d?.address === chain2.address && d.external === chain2.external && d.chain === chain2.chain && BigInt(chain2.shortfall) > 0n && BigInt(chain2.available) + BigInt(chain2.shortfall) === BigInt(chain2.required));
+    const fresh6 = await quoteMonero(raw, row2, null, chain2);
+    check39(fresh6.id === quote2.id && same13(fresh6.chain, chain2) && fresh6.xmrFee === quote2.xmrFee && fresh6.xmrRequired === quote2.xmrRequired && (row2.pay !== "XMR" || fresh6.xmrShortfall === "0" && quote2.xmrShortfall === "0"));
+    return {
+      monero: true,
+      id: quote2.id,
+      login,
+      until: row2.expires * 1e3,
+      bid: row2.bid,
+      offer: row2.offer,
+      revision: row2.revision,
+      total: chain2.required,
+      quote: quote2
+    };
+  }
+  async function fundMonero(raw, row2, quote2, live2) {
+    const expires = Math.min(row2.expires * 1e3, quote2.until);
+    const valid = () => live2() && Date.now() < expires;
+    const { swapUnlock, viewUntil, depositBids } = await session6().get(["swapUnlock", "viewUntil", "depositBids"]);
+    check39(valid() && swapUnlock?.iv?.length && viewUntil > Date.now() && !depositBids?.[row2.offer]);
+    const s = await operatorSession(raw, row2.offer);
+    matches2(raw, s, row2);
+    await checkListing(s, (msg) => globalThis.paperclip.dispatch(msg));
+    check39(valid());
+    const consent = await moneroFundingConsent(raw, row2, quote2, String(swapUnlock.iv));
+    const current7 = await session6().get(["swapUnlock", "viewUntil"]);
+    check39(valid() && current7.viewUntil > Date.now() && current7.swapUnlock?.id === swapUnlock.id && String(current7.swapUnlock.iv) === consent.login);
+    return requestDeposit(row2.settlementAccount, quote2.chain, expires, consent).catch(() => "unknown");
+  }
   async function approveMonero(raw, row2, account7, quote2, live2, excluded) {
     const { swapUnlock: before } = await session6().get("swapUnlock");
     const valid = () => live2() && Date.now() < quote2.until;
@@ -39788,6 +39855,8 @@ zoo`.split("\n"));
   var init_operator_xmr_auto = __esm({
     "operator-xmr-auto.mjs"() {
       init_recovery();
+      init_listing();
+      init_settlement_deposit();
       init_vault();
       init_transaction();
       init_operator_peer();
@@ -40668,7 +40737,7 @@ zoo`.split("\n"));
           q = await quoteMonero(raw, row2, account7, void 0, used);
           check41(!q.chain.returnOnly, "deposit");
           if (row2.settlementAccount) {
-            check41(q.chain.available === "0" && q.chain.shortfall === q.chain.required, "deposit");
+            check41(!q.chain.unsettled && q.chain.available === "0" && q.chain.shortfall === q.chain.required, "deposit");
             deposit2 = q.chain;
           }
         } else q = await lockQuote(raw, row2, account7, void 0, void 0, used, batch);
@@ -40691,24 +40760,12 @@ zoo`.split("\n"));
       check41(live2() && s.stage === "draft" && s.revision === row2.revision && s.settlementAccount.address === deposit3.address && s.settlementAccount.external === from);
       let consent = q;
       if (row2.monero) {
-        const fresh6 = await quoteMonero(raw, row2, null, q.chain);
-        check41(fresh6.id === q.id && same14(fresh6.chain, q.chain) && fresh6.xmrFee === q.xmrFee && fresh6.xmrRequired === q.xmrRequired);
-        consent = {
-          monero: true,
-          id: q.id,
-          login,
-          until: row2.expires * 1e3,
-          bid: row2.bid,
-          offer: row2.offer,
-          revision: row2.revision,
-          total: q.chain.required,
-          quote: q
-        };
+        consent = await moneroFundingConsent(raw, row2, q, login);
       } else {
         const fresh6 = await fundingQuote(raw, s);
         check41(fundingStillFits(deposit3, fresh6) && same14(q, await fundingConsent(s, row2, deposit3)));
       }
-      const key2 = "deposit-" + hex2(sha256(new TextEncoder().encode(deposit3.chain + "/" + deposit3.address)));
+      const key2 = depositKey(deposit3);
       calls.push({ to: deposit3.address, key: key2, value: String(deposit3.shortfall), consent });
     }
     const { deposit: deposit2 } = legs[0];
@@ -40819,8 +40876,7 @@ zoo`.split("\n"));
       init_operator_evm_gas();
       init_operator_capability();
       init_listing();
-      init_transaction();
-      init_crypto_lib();
+      init_settlement_deposit();
       init_operator_fees();
       check41 = (ok, reason = "changed") => {
         if (!ok) throw Error(reason);

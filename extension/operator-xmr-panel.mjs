@@ -1,4 +1,6 @@
 import {renderProgress,stageTitle} from "./operator-progress.mjs";
+import {depositKey,depositPending} from "./settlement-deposit.mjs";
+import {getAddress} from "./evidence/ethers.js";
 import {feePreview} from "./operator-fees.mjs";
 
 const names={XMR:"XMR",BTC:"BTC",LTC:"LTC",XBT:"XBT",ETH:"ETH",USDC:"USDC (Arc)"};
@@ -112,13 +114,22 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
   records.append(note("Keep your recovery words and the latest encrypted swap backup. Restored swaps are view only."));
   if(historyOnly||finished||attention||!enabled||active&&(!beforeAcceptance||!network))return;
 
+  const fundable=network&&draft&&wallet&&!active&&!returning&&row.approvals&&!row.route;
+  let followingDeposit=false;
   const monitor=typeof watchDraft==="function"&&(!!network||xmrDraft);
   let watching=monitor&&!!network&&(beforeAcceptance||returning);
   let expiryTimer,reading=0,waiting=watching&&!active&&(returning||draft),checkFees,approval;
   let nextXmrRead=0,checkXmrBalance=false;
+  function depositView(show){
+    if(!fundable)return;
+    card.querySelector("strong").textContent=title;
+    card.hidden=values.hidden=show;
+    review.classList.toggle("deposit-view",show);
+  }
   // Expiry can change the kind of approval without changing the journal revision.
   // Retire the old controls, then let the freshly read row select the next view.
   function retireBid(){
+    depositView(false);
     ++reading;
     waiting=false;
     clearTimeout(expiryTimer);
@@ -134,6 +145,46 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
     if(xmrDraft&&info)info.hidden=true;
     status.textContent=network&&monitor&&detail?"Checking the saved bid…":"Bid expired. Reopen the saved swap to refresh.";
   }
+  function checkingDeposit(approved){
+    depositView(false);
+    clearTimeout(expiryTimer);
+    waiting=watching;
+    checkFees.hidden=true;
+    review.hidden=false;
+    card.querySelector("strong").textContent=approved?"Swap approved":"Checking deposit";
+    review.replaceChildren(note(approved?"Your bid will start automatically once the deposit is final and the approved limits still fit.":
+        "Check your external wallet for the transfer. Don’t send another deposit."));
+    status.textContent="";
+  }
+  function fundingButton(quote,expires){
+    const hint=note("Confirm the transfer in your wallet. Once the deposit is final, Paperclip sends the bid over public Nostr and settles automatically.");
+    hint.role="status";
+    const send=act(payer?"Fund gas & approve swap":"Fund & approve swap",async(raw,current)=>{
+      const valid=()=>current()&&send.isConnected&&Date.now()<expires;
+      if(!valid())return;
+      const {fundMonero}=await import("./operator-xmr-auto.mjs");
+      status.textContent="";
+      hint.textContent="Rechecking the offer, balance and gas…";
+      try{
+        const result=await fundMonero(raw,row,quote,valid);
+        if(!current()||!send.isConnected)return;
+        if(result==="connect")hint.textContent="Reconnect your "+network+" wallet on the DEX tab and try again.";
+        else if(result==="declined")hint.textContent="Transfer declined. No bid sent.";
+        else if(result==="expired"||result==="invalid")throw Error();
+        else{
+          followingDeposit=result==="approved";
+          checkingDeposit(followingDeposit);
+        }
+      }catch{
+        if(!current()||!send.isConnected)return;
+        send.remove();
+        hint.textContent="Couldn’t confirm the offer and funding limits. Checking again…";
+        nextXmrRead=0;
+      }
+    },review);
+    send.classList.add("deposit-approve");
+    review.append(hint,el("small","Auto-checking · Bid closes at "+new Date(row.expires*1000).toLocaleTimeString(),"deposit-deadline"));
+  }
   const showQuote=async(raw,current,automatic=false)=>{
     const request=++reading;
     const live=()=>request===reading&&current()&&review.isConnected;
@@ -147,6 +198,15 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
     try{
       const {quoteMonero,approveMonero}=await import("./operator-xmr-auto.mjs");
       if(!live())return;
+      if(fundable){
+        const {depositBids}=await chrome.storage.session.get("depositBids");
+        if(!live())return;
+        const pending=depositBids?.[row.offer];
+        if(pending?.monero&&pending.bid===row.bid&&pending.revision===row.revision&&pending.until>Date.now()){
+          followingDeposit=true;
+          return checkingDeposit(true);
+        }
+      }
       const quote=await quoteMonero(raw,row,account);
       if(!live())return;
       if(pastDeadline())return retireBid();
@@ -160,6 +220,7 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
         expiryTimer=setTimeout(()=>{
           if(used||!review.isConnected)return;
           if(pastDeadline())return retireBid();
+          depositView(false);
           approval?.remove();
           if(xmrDraft&&info)info.hidden=true;
           checkFees.hidden=false;
@@ -182,6 +243,12 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
           wallet&&(wallet.address!==chain.address||wallet.chain!==chain.chain||wallet.external!==chain.external))
           throw Error();
       }
+      if(fundable){
+        const pending=await depositPending(depositKey(wallet),chain);
+        if(!live())return;
+        if(pending)return checkingDeposit(false);
+      }
+      depositView(false);
       const charge=returning?0n:network&&payer?feePreview(pay,row.send).amount:atoms(chain.charge);
       if(charge)cost("Coordination fee · 2%",String(charge),pay,network&&!payer?18:units(pay));
       if(!returning)cost("Max XMR fee per transfer",xmrFee,"XMR");
@@ -196,6 +263,7 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
         cost("Spendable XMR",quote.xmrAvailable,"XMR");
         cost("Total required incl. fees",quote.xmrRequired,"XMR");
         if(shortfall){
+          checkFees.hidden=false;
           cost("XMR shortfall",quote.xmrShortfall,"XMR");
           if(info)info.hidden=true;
           if(monitor){
@@ -243,6 +311,32 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
           cost("Confirmed balance",chain.available,other,18);
           cost("Deposit needed",chain.shortfall,other,18);
           review.hidden=false;
+          if(fundable){
+            checkFees.hidden=true;
+            depositView(true);
+            const title=el("div","","deposit-title");
+            title.append(el("strong",payer?"Fund claim gas":"Fund your swap"),el("span",network));
+            const total=el("div","","deposit-amount"),icon=el("img");
+            icon.src=other+".png";icon.alt="";
+            total.append(icon,el("span",payer?"Claim gas only":"Send from wallet"),
+              el("b",amount(chain.shortfall,18)+" "+other));
+            const details=el("details","","swap-menu");
+            details.open=!!review.querySelector("details[open]");
+            details.append(el("summary","Fees and balance"),costs);
+            const line=(label,value)=>{
+              const item=el("div",label,"approval-line");
+              item.append(el("b",value));return item;
+            };
+            const short=a=>getAddress(a).slice(0,8)+"…"+getAddress(a).slice(-6);
+            review.replaceChildren(title,total,line("From",short(chain.external)),
+              line("To settlement",short(chain.address)),
+              line("Swap amount",amount(row.send,units(pay))+" "+names[pay]),
+              line("Receive before fees",amount(row.receive,units(asset))+" "+names[asset]),details);
+            fundingButton(quote,expires);
+            status.textContent="";
+            expire();
+            return;
+          }
           const reason=payer?"Fund the claim gas. ":"";
           const hint=waiting?"Balance updates automatically. Wait for confirmation before sending more.":
             "Check the balance again after the deposit confirms.";
@@ -292,6 +386,8 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
       if(!live())return;
       if(pastDeadline())return retireBid();
       clearTimeout(expiryTimer);
+      depositView(false);
+      checkFees.hidden=false;
       if(xmrDraft&&info)info.hidden=true;
       review.replaceChildren();
       status.textContent="Could not verify balances and fees. "+(waiting?"Retrying automatically.":
@@ -339,7 +435,16 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
       }catch{
         if(live()&&review.isConnected)status.textContent="Could not refresh the saved bid. Retrying automatically.";
       }
-    }else if(waiting&&Date.now()>=nextXmrRead)await showQuote(raw,live,true);
+    }else if(waiting){
+      if(fundable&&followingDeposit&&detail){
+        const {resumeDrafts}=await import("./operator-peer.mjs");
+        const [latest]=await resumeDrafts(raw,row.offer);
+        if(!live()||!review.isConnected)return;
+        if(latest?.bid===row.bid&&(latest.revision!==row.revision||latest.stage!==row.stage||latest.autoId))
+          return detail(latest,returnToList);
+      }
+      if(Date.now()>=nextXmrRead)await showQuote(raw,live,true);
+    }
   }
   if(watching)watchDraft(refresh,0);
 }

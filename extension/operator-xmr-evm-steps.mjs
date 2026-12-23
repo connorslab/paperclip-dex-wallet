@@ -114,7 +114,7 @@ export async function quoteXmrEvm(raw,s,account,reviewedFees){
       available,nonce,networkFee:fees.maxTotalFee,total:fees.maxTotalFee,
       returnAmount:String(remaining>0n?remaining:0n)};
   }
-  const {balanceWei:available,fees,nonce,market}=await xmrEvmFunds(s.settlementAccount,readers,
+  const {balanceWei:available,fees,nonce,market,unsettled}=await xmrEvmFunds(s.settlementAccount,readers,
     {prior:reviewedFees,reviewPending:!!e?.attempt,destinations:[b.address,b.external,...(b.owner?[b.feeAddress]:[])]});
   const minimum=fundingHold(market,b.owner,amount(fees.maxFeePerGas));
   const hold=reviewedFees?.fundingReserve===undefined?minimum:amount(reviewedFees.fundingReserve);
@@ -131,7 +131,8 @@ export async function quoteXmrEvm(raw,s,account,reviewedFees){
   }
   const delta=required-amount(available);
   check(same(s,await operatorSession(raw,s.offer)),"stale quote");
-  return {...b,...fees,fundingReserve,...cost,required:String(required),available,nonce,shortfall:String(delta>0n?delta:0n)};
+  return {...b,...fees,fundingReserve,...cost,required:String(required),available,nonce,shortfall:String(delta>0n?delta:0n),
+    ...(s.stage==="draft"&&unsettled?{unsettled:true}:{})};
 }
 
 function authorize(b,c,expired){
