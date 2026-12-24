@@ -67,9 +67,9 @@
   }
   function aoutput(out, instance) {
     abytes(out, void 0, "output");
-    const min2 = instance.outputLen;
-    if (!(out.length >= min2)) {
-      throw new RangeError('"output" expected length >= ' + min2);
+    const min3 = instance.outputLen;
+    if (!(out.length >= min3)) {
+      throw new RangeError('"output" expected length >= ' + min3);
     }
   }
   function clean(...arrays) {
@@ -752,12 +752,12 @@
   function isPosBig(n2) {
     return typeof n2 === "bigint" && _0n <= n2;
   }
-  function inRange(n2, min2, max2) {
-    return isPosBig(n2) && isPosBig(min2) && isPosBig(max2) && min2 <= n2 && n2 < max2;
+  function inRange(n2, min3, max2) {
+    return isPosBig(n2) && isPosBig(min3) && isPosBig(max2) && min3 <= n2 && n2 < max2;
   }
-  function aInRange(title, n2, min2, max2) {
-    if (!inRange(n2, min2, max2))
-      throw new RangeError("expected valid " + title + ": " + min2 + " <= n < " + max2 + ", got " + n2);
+  function aInRange(title, n2, min3, max2) {
+    if (!inRange(n2, min3, max2))
+      throw new RangeError("expected valid " + title + ": " + min3 + " <= n < " + max2 + ", got " + n2);
   }
   function bitLen(n2) {
     if (n2 < _0n)
@@ -1154,10 +1154,10 @@
     const invertedZs = FpInvertBatch(c.Fp, points2.map((p) => p.Z));
     return points2.map((p, i) => c.fromAffine(p.toAffine(invertedZs[i])));
   }
-  function validateW(W2, bits, min2 = 1) {
+  function validateW(W2, bits, min3 = 1) {
     anumber2(W2, "windowSize");
-    if (W2 < min2 || W2 > bits)
-      throw new RangeError("invalid window size, expected [" + min2 + ".." + bits + "], got W=" + W2);
+    if (W2 < min3 || W2 > bits)
+      throw new RangeError("invalid window size, expected [" + min3 + ".." + bits + "], got W=" + W2);
   }
   function validateTableBytes(numPoints, fpBytes) {
     const bytes8 = numPoints * (4 * fpBytes + 128);
@@ -6774,23 +6774,23 @@ zoo`.split("\n"));
             }
             groups.push(carry);
           }
-          const top = groups.length - 1;
-          let sig = top * 5;
-          for (let v = groups[top]; ; v = Math.floor(v / BASE)) {
+          const top2 = groups.length - 1;
+          let sig = top2 * 5;
+          for (let v = groups[top2]; ; v = Math.floor(v / BASE)) {
             sig++;
             if (v < BASE)
               break;
           }
           const res = new Uint8Array(zeros2 + sig);
           let j = res.length - 1;
-          for (let g = 0; g < top; g++) {
+          for (let g = 0; g < top2; g++) {
             let v = groups[g];
             for (let k = 0; k < 5; k++) {
               res[j--] = v % BASE;
               v = Math.floor(v / BASE);
             }
           }
-          for (let v = groups[top]; j >= zeros2; v = Math.floor(v / BASE))
+          for (let v = groups[top2]; j >= zeros2; v = Math.floor(v / BASE))
             res[j--] = v % BASE;
           return res;
         },
@@ -8795,8 +8795,8 @@ zoo`.split("\n"));
     );
     return pub4;
   }
-  function fillAmount(full, payment, min2, variable, requested) {
-    requireThat2(min2 > 0n && payment > 0n && requested >= min2 && requested <= full && (requested === full || variable === true), "Invalid fill size");
+  function fillAmount(full, payment, min3, variable, requested) {
+    requireThat2(min3 > 0n && payment > 0n && requested >= min3 && requested <= full && (requested === full || variable === true), "Invalid fill size");
     const amount6 = (payment * requested + full - 1n) / full;
     requireThat2(
       (amount6 * full - payment * requested) * 10000n <= payment * requested,
@@ -9294,13 +9294,13 @@ zoo`.split("\n"));
     return [h && h + (h === 1 ? " hour" : " hours"), m && m + (m === 1 ? " minute" : " minutes"), s && s + (s === 1 ? " second" : " seconds")].filter(Boolean).join(" ") || "0 seconds";
   }
   function lockReason(o) {
-    const min2 = minimumLock(o);
-    if (o.unit !== 2 || !Number.isSafeInteger(o.lock)) return "This pair needs a timed contract lock of at least " + lockLabel(min2) + ".";
+    const min3 = minimumLock(o);
+    if (o.unit !== 2 || !Number.isSafeInteger(o.lock)) return "This pair needs a timed contract lock of at least " + lockLabel(min3) + ".";
     if (o.lock > 345600) return "This contract lock exceeds the 4-day maximum.";
-    if (o.lock >= min2) return "";
+    if (o.lock >= min3) return "";
     const slow = [o.pay, o.get].find((c) => c === "BTC" || c === "XBT");
-    const why = slow && min2 === 21600 ? " to allow six " + slow + " confirmations and time for recovery" : "";
-    return "This offer locks for " + lockLabel(o.lock) + ". " + o.pay + " \u2192 " + o.get + " requires at least " + lockLabel(min2) + why + ".";
+    const why = slow && min3 === 21600 ? " to allow six " + slow + " confirmations and time for recovery" : "";
+    return "This offer locks for " + lockLabel(o.lock) + ". " + o.pay + " \u2192 " + o.get + " requires at least " + lockLabel(min3) + why + ".";
   }
   var minimumTimedLock;
   var init_lock_policy = __esm({
@@ -13100,9 +13100,9 @@ zoo`.split("\n"));
   }
   function output(out, instance) {
     bytes4(out);
-    const min2 = instance.outputLen;
-    if (out.length < min2) {
-      throw new Error(`digestInto() expects output buffer of length at least ${min2}`);
+    const min3 = instance.outputLen;
+    if (out.length < min3) {
+      throw new Error(`digestInto() expects output buffer of length at least ${min3}`);
     }
   }
   async function asyncLoop(iters, tick3, cb) {
@@ -18607,8 +18607,8 @@ zoo`.split("\n"));
           let response = new FetchResponse(resp.statusCode, resp.statusMessage, resp.headers, resp.body, _request);
           if (response.statusCode === 301 || response.statusCode === 302) {
             try {
-              const location = response.headers.location || "";
-              return req.redirect(location).#send(attempt + 1, expires, 0, _request, response);
+              const location2 = response.headers.location || "";
+              return req.redirect(location2).#send(attempt + 1, expires, 0, _request, response);
             } catch (error) {
             }
             return response;
@@ -18652,11 +18652,11 @@ zoo`.split("\n"));
           }
           signal();
         }
-        redirect(location) {
+        redirect(location2) {
           const current7 = this.url.split(":")[0].toLowerCase();
-          const target = location.split(":")[0].toLowerCase();
-          assert(this.method === "GET" && (current7 !== "https" || target !== "http") && location.match(/^https?:/), `unsupported redirect`, "UNSUPPORTED_OPERATION", { operation: `redirect(${this.method} ${JSON.stringify(this.url)} => ${JSON.stringify(location)})` });
-          const req = new _FetchRequest(location);
+          const target = location2.split(":")[0].toLowerCase();
+          assert(this.method === "GET" && (current7 !== "https" || target !== "http") && location2.match(/^https?:/), `unsupported redirect`, "UNSUPPORTED_OPERATION", { operation: `redirect(${this.method} ${JSON.stringify(this.url)} => ${JSON.stringify(location2)})` });
+          const req = new _FetchRequest(location2);
           req.method = "GET";
           req.allowGzip = this.allowGzip;
           req.timeout = this.timeout;
@@ -21976,40 +21976,40 @@ zoo`.split("\n"));
           }));
         }
         popKeyword(allowed) {
-          const top = this.peek();
-          if (top.type !== "KEYWORD" || !allowed.has(top.text)) {
-            throw new Error(`expected keyword ${top.text}`);
+          const top2 = this.peek();
+          if (top2.type !== "KEYWORD" || !allowed.has(top2.text)) {
+            throw new Error(`expected keyword ${top2.text}`);
           }
           return this.pop().text;
         }
         popType(type) {
           if (this.peek().type !== type) {
-            const top = this.peek();
-            throw new Error(`expected ${type}; got ${top.type} ${JSON.stringify(top.text)}`);
+            const top2 = this.peek();
+            throw new Error(`expected ${type}; got ${top2.type} ${JSON.stringify(top2.text)}`);
           }
           return this.pop().text;
         }
         popParen() {
-          const top = this.peek();
-          if (top.type !== "OPEN_PAREN") {
+          const top2 = this.peek();
+          if (top2.type !== "OPEN_PAREN") {
             throw new Error("bad start");
           }
-          const result = this.#subTokenString(this.#offset + 1, top.match + 1);
-          this.#offset = top.match + 1;
+          const result = this.#subTokenString(this.#offset + 1, top2.match + 1);
+          this.#offset = top2.match + 1;
           return result;
         }
         popParams() {
-          const top = this.peek();
-          if (top.type !== "OPEN_PAREN") {
+          const top2 = this.peek();
+          if (top2.type !== "OPEN_PAREN") {
             throw new Error("bad start");
           }
           const result = [];
-          while (this.#offset < top.match - 1) {
+          while (this.#offset < top2.match - 1) {
             const link = this.peek().linkNext;
             result.push(this.#subTokenString(this.#offset + 1, link));
             this.#offset = link;
           }
-          this.#offset = top.match + 1;
+          this.#offset = top2.match + 1;
           return result;
         }
         peek() {
@@ -22019,15 +22019,15 @@ zoo`.split("\n"));
           return this.#tokens[this.#offset];
         }
         peekKeyword(allowed) {
-          const top = this.peekType("KEYWORD");
-          return top != null && allowed.has(top) ? top : null;
+          const top2 = this.peekType("KEYWORD");
+          return top2 != null && allowed.has(top2) ? top2 : null;
         }
         peekType(type) {
           if (this.length === 0) {
             return null;
           }
-          const top = this.peek();
-          return top.type === type ? top.text : null;
+          const top2 = this.peek();
+          return top2.type === type ? top2.text : null;
         }
         pop() {
           const result = this.peek();
@@ -31084,8 +31084,8 @@ zoo`.split("\n"));
   }
   function readParent(a, round, bid, parent, raw, splits, proposals) {
     const { type, role } = round;
-    const evm3 = type === 17 || type === 18;
-    const fields2 = evm3 ? decode(raw, type, type === 17 ? "ibiiibbbb" : "bbbbbi", false) : decode(raw, type, type === 13 ? "bbbbb" : void 0);
+    const evm4 = type === 17 || type === 18;
+    const fields2 = evm4 ? decode(raw, type, type === 17 ? "ibiiibbbb" : "bbbbbi", false) : decode(raw, type, type === 13 ? "bbbbb" : void 0);
     const index = type === 5 || type === 17 ? 7 : 3;
     const viewShare = fields2[index];
     try {
@@ -31093,7 +31093,7 @@ zoo`.split("\n"));
       const proof = assembleMoneroBidProof(moneroSplitContext(type, bid, parent), fields2[index + 1], splits);
       const share = { viewShare, proof };
       const pin3 = { parent, view: view2, adaptor: hex2(proof.subarray(0, 33)), spend: hex2(proof.subarray(33, 65)) };
-      if (evm3) {
+      if (evm4) {
         if (role === "follower") {
           proposals.claimer = new TextDecoder().decode(fields2[index - 1]);
           check11(a.claimer === void 0 || a.claimer === proposals.claimer, "Changed EVM claimer");
@@ -31185,7 +31185,7 @@ zoo`.split("\n"));
     } else {
       for (const role of Object.keys(proofs)) inspectMoneroShare(pins[role], proofs[role]);
     }
-    const evm3 = complete && a.kind === 7 ? {
+    const evm4 = complete && a.kind === 7 ? {
       chain: [a.pay, a.get].includes("ETH") ? 1 : 5042,
       escrow: moneroEscrow.toLowerCase(),
       claim: commitment2(pins.follower.adaptor),
@@ -31199,7 +31199,7 @@ zoo`.split("\n"));
     }
     return {
       pins,
-      evm: evm3,
+      evm: evm4,
       next: rounds[completed] ?? null,
       proofsChecked: Object.keys(proofs).length,
       lockVerified: false,
@@ -31448,17 +31448,17 @@ zoo`.split("\n"));
     };
     if (o.offerReceive !== void 0) Object.assign(a, { offerReceive: o.offerReceive, offerSend: o.offerSend, offerMinimum: o.offerMinimum });
     moneroRounds(a);
-    const evm3 = kind === 7;
+    const evm4 = kind === 7;
     check13(
       variable === false && minimum === receive && unit2 === 2 && Number.isSafeInteger(lock3) && lock3 >= minimumLock(o) && lock3 <= 345600 && hasOfferTime(expires, now5) && maker !== taker && secp256k1.utils.isValidPublicKey(unhex(taker, 33)),
       "Unsupported Monero terms"
     );
     const msg = await openEvent(e, unhex(channel, 32), now5);
-    const f2 = decode(msg.payload, 1, evm3 ? "iiiiiiiiii------ii-ibb" : "iiiiiiiiii----iiii-ib");
+    const f2 = decode(msg.payload, 1, evm4 ? "iiiiiiiiii------ii-ibb" : "iiiiiiiiii----iiii-ib");
     check13([0n, 1n, 2n].includes(f2[20] ?? 0n), "Unsupported maker policy");
     const pins = [protocol, code[get], code[pay], ...signedMoneroAmounts(a, f2), expires - msg.sent, unit2, lock3, kind];
     check13(
-      msg.signer === maker && msg.id === id5 && pins.every((v, i) => BigInt(v) === f2[i + 1]) && f2[7] >= 600n && f2[7] <= 172800n && msg.ttl === Math.max(3600, Number(f2[7])) && hasDirectNostr(f2[21]) && (evm3 ? new TextDecoder().decode(f2[22]).toLowerCase() === moneroEscrow.toLowerCase() : f2[15] > 0n && f2[16] > 0n && f2[get === "XMR" ? 16 : 15] <= 100000n),
+      msg.signer === maker && msg.id === id5 && pins.every((v, i) => BigInt(v) === f2[i + 1]) && f2[7] >= 600n && f2[7] <= 172800n && msg.ttl === Math.max(3600, Number(f2[7])) && hasDirectNostr(f2[21]) && (evm4 ? new TextDecoder().decode(f2[22]).toLowerCase() === moneroEscrow.toLowerCase() : f2[15] > 0n && f2[16] > 0n && f2[get === "XMR" ? 16 : 15] <= 100000n),
       "Signed Monero offer mismatch"
     );
     const tags = e.tags.filter((t2) => t2[0] === "bsx-bound");
@@ -31474,7 +31474,7 @@ zoo`.split("\n"));
       check13(tags.length === 0 && msg.bound === false, "Conflicting maker capability");
       a.stockOffer = id5;
     }
-    if (!evm3) a.feeRate = String(f2[get === "XMR" ? 16 : 15]);
+    if (!evm4) a.feeRate = String(f2[get === "XMR" ? 16 : 15]);
     return Object.freeze({ ...a, offered: msg.sent, lockAllowed: false });
   }
   function checkHistory(a, history2, now5) {
@@ -35780,6 +35780,7 @@ zoo`.split("\n"));
     checkBidFunds: () => checkBidFunds,
     confirmedSpend: () => confirmedSpend,
     discardUnsignedAttempt: () => discardUnsignedAttempt,
+    fundingInventory: () => fundingInventory,
     fundingTimeLeft: () => fundingTimeLeft,
     monitor: () => monitor,
     prepare: () => prepare3,
@@ -36197,6 +36198,12 @@ zoo`.split("\n"));
       }
     }
     return { candidates, rate };
+  }
+  async function fundingInventory(coin, account7, excluded) {
+    const { candidates, rate } = await fundingCandidates(coin, account7);
+    const rows = [...candidates.values()].filter((r) => !excluded.has(outpoint(r)));
+    const flags = await chrome.storage.local.get(rows.flatMap((r) => [reservation(coin, r), frozen(coin, r)]));
+    return { rate, values: rows.filter((r) => !flags[reservation(coin, r)] && !flags[frozen(coin, r)]).map((r) => BigInt(r.amount)) };
   }
   async function selectInput(s, { candidates, rate }, selected4, minRate = 0) {
     const { pay: coin, send: send2 } = s.approved, amount6 = BigInt(send2);
@@ -40044,13 +40051,13 @@ zoo`.split("\n"));
     }
     return usingKeys(raw, s, async (keys) => {
       const utxo2 = direct(fill);
-      const evm3 = privateEvm && settlementPair(fill);
-      if (fundedUtxo && (utxo2 || evm3)) {
+      const evm4 = privateEvm && settlementPair(fill);
+      if (fundedUtxo && (utxo2 || evm4)) {
         const { compatible: compatible2 } = await Promise.resolve().then(() => (init_operator_capability(), operator_capability_exports));
-        s.verifiedOffer = await compatible2(pending2.offer, event2, maker, now5, evm3, fill.receive);
+        s.verifiedOffer = await compatible2(pending2.offer, event2, maker, now5, evm4, fill.receive);
         if (replaceRevision !== void 0) check40(s.verifiedOffer);
       }
-      if (evm3 && s.verifiedOffer) {
+      if (evm4 && s.verifiedOffer) {
         const { settlementAddress: settlementAddress2 } = await Promise.resolve().then(() => (init_operator_evm_account(), operator_evm_account_exports));
         const chain2 = [fill.pay, fill.get].includes("ETH") ? 1 : 5042;
         let index = s.settlementAccount?.index;
@@ -40492,9 +40499,9 @@ zoo`.split("\n"));
         const active2 = permit && !permit.paused;
         const reconcile = permit?.resumable || permit?.replay || permit?.payoutSigned;
         const payout = ["released", "recoverable", "refund ready", "swipe ready"].includes(stage);
-        const evm3 = s.settlementAccount && (["ETH", "USDC"].includes(s.approved.pay) || stage === "awaiting escrow release" || stage.endsWith(" received") || s.transferPending);
-        const expiredPayer = evm3 && stage === "awaiting maker" && s.deadline < seconds();
-        if (active2 && (!peerStages.has(stage) || expiredPayer) && (evm3 || payout || reconcile || stage === "refund reply" || stage === "lock evidence")) {
+        const evm4 = s.settlementAccount && (["ETH", "USDC"].includes(s.approved.pay) || stage === "awaiting escrow release" || stage.endsWith(" received") || s.transferPending);
+        const expiredPayer = evm4 && stage === "awaiting maker" && s.deadline < seconds();
+        if (active2 && (!peerStages.has(stage) || expiredPayer) && (evm4 || payout || reconcile || stage === "refund reply" || stage === "lock evidence")) {
           if (payout || reconcile) {
             try {
               await monitor(raw, offer);
@@ -40507,7 +40514,7 @@ zoo`.split("\n"));
               await auto.advanceSwap(raw, row2, live2);
               checked = true;
             } catch {
-              if (evm3 && evmCheck(row2) && live2() && current7(await operatorSession(raw, offer))) {
+              if (evm4 && evmCheck(row2) && live2() && current7(await operatorSession(raw, offer))) {
                 const { checkStatus: checkStatus2 } = await Promise.resolve().then(() => (init_operator_evm(), operator_evm_exports));
                 try {
                   await checkStatus2(raw, row2, live2);
@@ -40931,6 +40938,123 @@ zoo`.split("\n"));
     }
   });
 
+  // swap-max.mjs
+  var swap_max_exports = {};
+  __export(swap_max_exports, {
+    connectedBalance: () => connectedBalance,
+    evmBudgets: () => evmBudgets,
+    maxEstimate: () => maxEstimate,
+    moneroBudgets: () => moneroBudgets,
+    utxoBudgets: () => utxoBudgets
+  });
+  function utxoBudgets({ values, rate }, get) {
+    if (!Number.isSafeInteger(rate) || rate <= 0 || rate > 1e6) throw Error();
+    const sorted = values.slice().sort((a, b2) => a === b2 ? 0 : a > b2 ? -1 : 1);
+    return budgets((legs) => {
+      let sum2 = 0n, best = 0n;
+      for (let i = 0; i < Math.min(sorted.length, Number(legs) * 32); i++) {
+        sum2 += sorted[i];
+        if (i + 1 < legs) continue;
+        const extra = BigInt(i + 1) - legs;
+        const bytes8 = get === "XMR" ? BigInt(xmrFundingSize(1, true, true)) * legs + 68n * extra : 172n * legs + 69n * extra;
+        const network = (BigInt(rate) * bytes8 + 999n) / 1000n + legs - 1n;
+        if (network > 100000n * legs) break;
+        const left = sum2 - network - (get === "XMR" ? 546n * legs : 0n);
+        if (left > best) best = left;
+      }
+      return best;
+    });
+  }
+  function moneroBudgets(scan2, view2, grants, now5) {
+    const age = now5 - scan2?.checked;
+    if (scan2?.id !== view2.scanId || scan2.external || scan2.error || !(age >= 0 && age < 15e4) || !/^[0-9]{1,19}$/.test(scan2.result?.amount)) return;
+    if (Object.values(grants).some((g) => g.until > now5 && g.chain?.pay === "XMR" && !g.chain.returnOnly)) return;
+    const available3 = BigInt(scan2.result.amount);
+    return budgets((n2) => available3 - min2((available3 * 49n + 1048n) / 1049n, n2 * 10000000000n));
+  }
+  function evmBudgets(balance, market, get) {
+    const { gas: gas2, rate } = payerFunding(market);
+    const assistance = get === "XMR" ? BigInt(claimGasRequest(market.chain === 1 ? "ETH" : "USDC")) + 21000n * rate : 0n;
+    return budgets((n2) => (balance - n2 * (gas2 + assistance) - (n2 === 1n ? 21000n : 100000n + n2 * 40000n) * rate) / 10000000000n);
+  }
+  async function connectedBalance(asset) {
+    const chain2 = asset === "ETH" ? "0x1" : "0x13b2";
+    if (window !== top || document.hidden || location.origin !== "https://dex.paperclip-xbt.xyz" || !["/", "/dex/", "/dex/index.html"].includes(location.pathname) || typeof evmWallet === "undefined") return;
+    const account7 = evmWallet.receivingAddress(asset);
+    if (!account7) return;
+    const selected4 = sessionStorage.getItem("paperclip.evmProvider"), options2 = /* @__PURE__ */ new Set();
+    const collect2 = ({ detail }) => {
+      if (selected4 && detail?.info?.rdns === selected4 && detail.provider?.request) options2.add(detail.provider);
+    };
+    window.addEventListener("eip6963:announceProvider", collect2);
+    try {
+      window.dispatchEvent(new Event("eip6963:requestProvider"));
+    } finally {
+      window.removeEventListener("eip6963:announceProvider", collect2);
+    }
+    if (!selected4) {
+      for (const p of window.ethereum?.providers ?? [window.ethereum]) if (p?.request) options2.add(p);
+    }
+    if (options2.size !== 1) return;
+    const [provider] = options2;
+    const matches3 = async () => await provider.request({ method: "eth_chainId" }) === chain2 && (await provider.request({ method: "eth_accounts" }))?.[0]?.toLowerCase() === account7 && evmWallet.receivingAddress(asset) === account7 && !document.hidden;
+    if (!await matches3()) return;
+    const read2 = async (tag2) => {
+      const v = await provider.request({ method: "eth_getBalance", params: [account7, tag2] });
+      if (typeof v !== "string" || !/^0x[0-9a-f]{1,64}$/i.test(v)) throw Error();
+      return BigInt(v);
+    };
+    const [latest, pending2] = await Promise.all([read2("latest"), read2("pending")]);
+    if (await matches3()) return String(latest < pending2 ? latest : pending2);
+  }
+  async function maxEstimate(pay, get, tab) {
+    if (!assets2.includes(pay) || !assets2.includes(get) || pay === get || evm3(pay) && evm3(get)) return { error: "pair" };
+    const session9 = chrome.storage.session;
+    const { walletView: view2, viewUntil, lockGrants = {}, xmrSync } = await session9.get(["walletView", "viewUntil", "lockGrants", "xmrSync"]);
+    if (!view2?.scanId || !(viewUntil > Date.now())) return { error: "locked" };
+    let amounts;
+    if (evm3(pay)) {
+      const chain2 = pay === "ETH" ? 1 : 5042;
+      const market = await gasMarket(chain2, [reader2(0, chain2), reader2(1, chain2)]);
+      const [frame] = await chrome.scripting.executeScript({
+        target: { tabId: tab, frameIds: [0] },
+        world: "MAIN",
+        func: connectedBalance,
+        args: [pay]
+      });
+      if (typeof frame?.result !== "string" || !/^\d{1,78}$/.test(frame.result)) return { error: "connect" };
+      amounts = evmBudgets(BigInt(frame.result), market, get);
+    } else if (pay === "XMR") {
+      amounts = moneroBudgets(xmrSync, view2, lockGrants, Date.now());
+      if (!amounts) return { error: "sync" };
+    } else {
+      const inventory = await fundingInventory(pay, view2.account, reservedInputs(lockGrants));
+      amounts = utxoBudgets(inventory, get);
+    }
+    const after = await session9.get(["walletView", "viewUntil", "lockGrants"]);
+    if (after.walletView?.scanId !== view2.scanId || !(after.viewUntil > Date.now())) return { error: "locked" };
+    if (JSON.stringify(after.lockGrants ?? {}) !== JSON.stringify(lockGrants)) return { error: "retry" };
+    return amounts[0] === "0" ? { error: "empty" } : { amounts };
+  }
+  var evm3, assets2, min2, budgets;
+  var init_swap_max = __esm({
+    "swap-max.mjs"() {
+      init_operator_settle();
+      init_smart_buy();
+      init_operator_evm_gas();
+      init_operator_fees();
+      init_operator_peer();
+      init_operator_xmr_utxo();
+      evm3 = (c) => c === "ETH" || c === "USDC";
+      assets2 = ["BTC", "XBT", "LTC", "XMR", "ETH", "USDC"];
+      min2 = (a, b2) => a < b2 ? a : b2;
+      budgets = (fn2) => Array.from({ length: 15 }, (_, i) => {
+        const value2 = fn2(BigInt(i + 1));
+        return value2 > 0n ? String(value2) : "0";
+      });
+    }
+  });
+
   // operator-watch.mjs
   init_vault();
 
@@ -41126,6 +41250,13 @@ zoo`.split("\n"));
       if (state.walletView?.scanId === msg.scanId && state.viewUntil > Date.now()) return result;
     }
     read2().then((result) => reply(result ?? null), () => reply(null));
+    return true;
+  });
+  chrome.runtime.onMessage.addListener((message, sender, reply) => {
+    if (message?.type !== "dex-pay-max" || sender.id !== chrome.runtime.id || sender.frameId !== 0 || !Number.isSafeInteger(sender.tab?.id) || !sender.tab.active || !sender.url) return;
+    const url = new URL(sender.url);
+    if (url.origin !== "https://dex.paperclip-xbt.xyz" || !["/", "/dex/", "/dex/index.html"].includes(url.pathname)) return;
+    Promise.resolve().then(() => (init_swap_max(), swap_max_exports)).then(({ maxEstimate: maxEstimate2 }) => maxEstimate2(message.pay, message.get, sender.tab.id)).then(reply, () => reply({ error: "retry" }));
     return true;
   });
   chrome.runtime.onMessage.addListener((msg, sender, reply) => {

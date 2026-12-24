@@ -30,6 +30,18 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
   return true;
 });
 
+// Only our isolated content script can request this estimate. Keep this
+// outside handleDex and the page's postMessage channel.
+chrome.runtime.onMessage.addListener((message,sender,reply)=>{
+  if(message?.type!=="dex-pay-max"||sender.id!==chrome.runtime.id||sender.frameId!==0||
+     !Number.isSafeInteger(sender.tab?.id)||!sender.tab.active||!sender.url)return;
+  const url=new URL(sender.url);
+  if(url.origin!=="https://dex.paperclip-xbt.xyz"||!["/","/dex/","/dex/index.html"].includes(url.pathname))return;
+  import("./swap-max.mjs").then(({maxEstimate})=>maxEstimate(message.pay,message.get,sender.tab.id))
+    .then(reply,()=>reply({error:"retry"}));
+  return true;
+});
+
 // Only a trusted popup can quote or commit a Smart Buy. Never accept
 // an approval from the content bridge or an external message.
 chrome.runtime.onMessage.addListener((msg,sender,reply)=>{

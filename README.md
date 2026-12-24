@@ -1,4 +1,4 @@
-# Paperclip DEX Wallet · Browser beta 0.8.62
+# Paperclip DEX Wallet · Browser beta 0.8.63
 
 **For testing in a fresh, empty browser profile only. This build can sign and broadcast on mainnet. Do not import an existing wallet, deposit funds or use it to manage an active swap.** The invite-only [Paperclip DEX](https://dex.paperclip-xbt.xyz/) uses BasicSwap-compatible orders advertised over Nostr.
 
@@ -7,6 +7,12 @@
 ## Connecting to the exchange
 
 Open [Paperclip DEX](https://dex.paperclip-xbt.xyz/) and enter your invite code on the login page. Choose **Wallets** on the exchange to check the connection. If you’re still using 0.8.40, open the [compatible exchange](https://dex.paperclip-xbt.xyz/dex/index.html) after signing in. Wait for any active swap to finish before updating.
+
+### Using Max
+
+Unlock the extension and reload the DEX after updating. Select **Max** beside the pay amount in Smart Buy or Single. This fills an editable estimate and shares that amount with the current DEX tab. It never places a bid or requests a payment.
+
+BTC, XBT and LTC use mature outputs with six confirmations. Sync XMR first. For ETH or native USDC on Arc, connect the paying wallet on the correct network. Max leaves room for estimated network fees. The entered budget already includes the coordination fee. Actual costs depend on gas prices, the offers selected and how your inputs can be split. Review the final amounts in the wallet.
 
 ### Smart Buy with an external wallet
 
@@ -22,7 +28,7 @@ For swaps between Monero and ETH or USDC on Arc, the unlocked wallet checks the 
 
 ## Setup
 
-Download the browser ZIP and SHA256SUMS from the [0.8.62 release](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.62). Compare the SHA-256 digest for your file before loading it.
+Download the browser ZIP and SHA256SUMS from the [0.8.63 release](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.63). Compare the SHA-256 digest for your file before loading it.
 
 - **Chromium-based desktop browsers** · Extract paperclip-dex-wallet-chromium.zip to a permanent folder. Open the browser's Extensions manager, enable developer mode, select Load unpacked and choose the folder containing manifest.json. Use a new profile. The Chromium extension ID matches the older desktop build.
 - **Firefox desktop** · In a new test profile, open about:debugging, choose This Firefox, then Load Temporary Add-on and select paperclip-dex-wallet-firefox.zip. This build is unsigned. [Mozilla signing](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/) is required for normal installation. Temporary installations can disappear on restart.

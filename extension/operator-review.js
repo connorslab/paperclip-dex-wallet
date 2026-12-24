@@ -30,3 +30,131 @@ if (window === top && location.origin === "https://dex.paperclip-xbt.xyz") {
     };
   });
 }
+
+// Max is an isolated, user-initiated edit. The public message bridge above
+// never accepts balance requests. Only the final pay field is shared with the DEX.
+function installPayMax(){
+  if(window!==top||location.origin!=="https://dex.paperclip-xbt.xyz"||
+     !["/","/dex/","/dex/index.html"].includes(location.pathname))return;
+  const byId=id=>document.getElementById(id);
+  const input=byId("amount"),clear=byId("clear-amount"),box=input?.closest("#swap .box");
+  if(!box||!box.contains(clear)||byId("max-amount"))return;
+  const max=document.createElement("button"),note=document.createElement("small");
+  max.type="button";
+  max.id="max-amount";
+  max.textContent="Max";
+  max.title="Use estimated spendable balance after network fees";
+  max.setAttribute("aria-label","Use maximum spendable amount");
+  max.style.cssText="font-size:12px;min-height:28px;padding:3px 11px;color:var(--rust);background:var(--tint);border:0;box-shadow:none";
+  clear.style.marginLeft="auto";
+  clear.after(max);
+  note.id="max-status";
+  note.setAttribute("role","status");
+  note.style.cssText="display:block;font-size:12px;line-height:1.4;margin:6px 0 8px";
+  note.hidden=true;
+  box.append(note);
+  let revision=0;
+  const symbol=id=>byId(id)?.textContent.trim().split(" ")[0];
+  function status(text="",warn=false){
+    note.textContent=text;
+    note.style.color=warn?"var(--rust)":"var(--muted)";
+    note.hidden=!text;
+  }
+  const receipt=byId("receive");
+  // On narrow screens move the selector below a long amount instead of
+  // breaking the decimal across lines. Restore the site layout on edit.
+  function fit(field,text){
+    if(!field)return;
+    field.parentElement.style.flexWrap=text?"wrap":"";
+    field.style.flex=text?"1 1 "+Math.max(3,text.length)+"ch":"";
+    field.style.maxWidth=text?"100%":"";
+    field.parentElement.lastElementChild.style.marginLeft=text?"auto":"";
+  }
+  let fitted=false;
+  function reset(){
+    if(fitted){
+      fit(input,"");
+      fit(receipt,"");
+      fitted=false;
+    }
+    revision++;
+    status();
+    max.disabled=false;
+    max.textContent="Max";
+    max.removeAttribute("aria-busy");
+  }
+  for(const id of ["amount","target"])byId(id)?.addEventListener("input",reset);
+  for(const id of ["targetMode","singleMode","smartMode","planSettings"])byId(id)?.addEventListener("click",reset);
+  const pair=()=>symbol("pay")+"/"+symbol("get");
+  let direction=pair();
+  const observe=new MutationObserver(()=>{
+    const next=pair();
+    if(next!==direction){direction=next;reset()}
+  });
+  for(const id of ["pay","get"])observe.observe(byId(id),{childList:true});
+  max.addEventListener("click",async event=>{
+    if(!event.isTrusted||document.hidden||max.disabled||!box.contains(max)||!max.getClientRects().length)return;
+    const pay=symbol("pay"),get=symbol("get"),ticket=++revision;
+    const initial=input.value,target=byId("target")?.value;
+    const valid=()=>ticket===revision&&!document.hidden&&box.contains(max)&&box.isConnected&&
+      pay===symbol("pay")&&get===symbol("get")&&input.value===initial&&byId("target")?.value===target;
+    const retry="Couldn’t check the balance and fees. Try Max again.";
+    max.disabled=true;
+    max.setAttribute("aria-busy","true");
+    max.textContent="•••";
+    status("Checking balance and fees…");
+    let timer;
+    try{
+      const result=await Promise.race([
+        chrome.runtime.sendMessage({type:"dex-pay-max",pay,get}),
+        new Promise(resolve=>{timer=setTimeout(()=>resolve(null),25000)})
+      ]);
+      if(!valid())return;
+      if(!result?.amounts){
+        const messages={
+          locked:"Unlock Paperclip DEX Wallet, then choose Max.",
+          connect:"Connect your "+(pay==="ETH"?"Ethereum":"Arc")+" wallet, then choose Max.",
+          sync:"Sync XMR in Paperclip and wait for any XMR payments to finish.",
+          empty:"No spendable "+pay+" after network fees.",
+          pair:"Max is unavailable for this pair."
+        };
+        return status(messages[result?.error]||retry,true);
+      }
+      const digits=pay==="XMR"?12:8;
+      const format=n=>{
+        const s=n.padStart(digits+1,"0");
+        return (s.slice(0,-digits)+"."+s.slice(-digits)).replace(/\.?0+$/,"");
+      };
+      if(input.readOnly)byId("targetMode").click();
+      if(input.readOnly)return status("Choose Set budget first.",true);
+      // The site computes the route synchronously. A split can require more
+      // network fees. Only lower the estimate, even if the route changes.
+      let count=1;
+      for(;;){
+        const atoms=result.amounts[count-1];
+        if(!atoms||atoms==="0")return status("This split needs more spendable funds. Try Single.",true);
+        input.value=format(atoms);
+        input.dispatchEvent(new Event("input",{bubbles:true}));
+        fit(input,input.value);
+        fit(receipt,receipt?.textContent.trim());
+        fitted=true;
+        const strip=byId("routeStrip");
+        const legs=strip&&!strip.hidden?strip.querySelectorAll(".plan-bar > span").length:0;
+        if(legs<=count)break;
+        count=legs;
+      }
+      status("Estimated max · "+(pay==="ETH"||pay==="USDC"?"Gas reserved":"Network fees reserved"));
+    }catch{if(valid())status(retry,true)}
+    finally{
+      clearTimeout(timer);
+      if(ticket===revision){
+        max.disabled=false;
+        max.textContent="Max";
+        max.removeAttribute("aria-busy");
+        if(!valid())status();
+      }
+    }
+  });
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",installPayMax,{once:true});
+else installPayMax();
