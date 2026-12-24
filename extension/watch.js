@@ -41080,7 +41080,7 @@ zoo`.split("\n"));
     return "";
   }
   function swapIndicator(rows, complete, now5 = Date.now()) {
-    let active2 = 0, attention = !complete;
+    let active2 = 0, attention = false, checking = false;
     for (const row2 of rows) {
       const stage = row2.stage;
       if (inactiveBid(row2, now5)) continue;
@@ -41088,10 +41088,14 @@ zoo`.split("\n"));
       const finished2 = ["draft cancelled", "owner refunded", "recovered", row2.asset + " received"].includes(stage);
       if (!row2.transfer && (!row2.returnOnly || row2.evmComplete) && !running && (finished2 || stage === "draft")) continue;
       const waiting = ["awaiting maker", "awaiting claim", "awaiting escrow"].includes(stage) && !row2.returnOnly && !row2.transfer && row2.receipt !== "Submission uncertain" && row2.receipt !== "Delivery uncertain" && !(row2.monitorUntil <= now5) && !(stage === "awaiting maker" && row2.expires * 1e3 <= now5);
-      if (row2.historyOnly || row2.autoPaused || stage === "counterparty swipe" || !running && !waiting) attention = true;
-      else active2++;
+      if (row2.historyOnly || row2.autoPaused || stage === "counterparty swipe") attention = true;
+      else if (running || waiting) active2++;
+      else if (row2.returnOnly && row2.returnKey && !row2.evmPending && !row2.pendingAction && !row2.lock && !row2.transfer && !row2.xmrTxid && !row2.settlement && (!row2.returnChecked || row2.emptyReturnUntil)) checking = true;
+      else attention = true;
     }
-    return { active: active2, attention };
+    if (attention) return { active: active2, attention };
+    if (!complete) return { active: active2, attention: true, incomplete: true };
+    return checking ? { active: active2, attention, checking } : { active: active2, attention };
   }
 
   // operator-watch.mjs

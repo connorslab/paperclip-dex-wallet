@@ -11,9 +11,10 @@ function refreshBadge(){
   return navigator.locks.request("paperclip-toolbar",async()=>{
     const {pending,swapIndicator}=await chrome.storage.session.get(["pending","swapIndicator"]);
     const review=pending?.expires>Date.now(),active=swapIndicator?.active||0;
-    const attention=swapIndicator?.attention;
+    const {attention,checking,incomplete}=swapIndicator||{};
     const label=active+" active swap"+(active===1?"":"s");
-    const status=attention?"Swap needs review":review?"Request ready for review":active?label:"";
+    const status=incomplete?"Couldn’t check all swaps":attention?(active?"Another swap needs review":"Swap needs review"):
+      review?"Request ready for review":active?label:checking?"Expired bid balance check pending":"";
     await chrome.action.setTitle({title:"Paperclip DEX Wallet"+(status?" · "+status:"")});
     await chrome.action.setBadgeBackgroundColor({color:attention?"#A3420C":review?"#2254AB":"#00775B"});
     await chrome.action.setBadgeText({text:attention?"!":review?"1":active?String(Math.min(active,999)):""});

@@ -42,7 +42,7 @@ export function inactiveBid(row,now=Date.now()){
 }
 
 export function swapIndicator(rows,complete,now=Date.now()){
-  let active=0,attention=!complete;
+  let active=0,attention=false,checking=false;
   for(const row of rows){
     const stage=row.stage;
     if(inactiveBid(row,now))continue;
@@ -52,10 +52,18 @@ export function swapIndicator(rows,complete,now=Date.now()){
     const waiting=["awaiting maker","awaiting claim","awaiting escrow"].includes(stage)&&
       !row.returnOnly&&!row.transfer&&row.receipt!=="Submission uncertain"&&row.receipt!=="Delivery uncertain"&&
       !(row.monitorUntil<=now)&&!(stage==="awaiting maker"&&row.expires*1000<=now);
-    if(row.historyOnly||row.autoPaused||stage==="counterparty swipe"||(!running&&!waiting))attention=true;
-    else active++;
+    if(row.historyOnly||row.autoPaused||stage==="counterparty swipe")attention=true;
+    else if(running||waiting)active++;
+    // Only eligible expired bids have a return key. A first check or a
+    // recheck of a previous zero is pending, not a known return or failure.
+    else if(row.returnOnly&&row.returnKey&&!row.evmPending&&!row.pendingAction&&
+      !row.lock&&!row.transfer&&!row.xmrTxid&&!row.settlement&&
+      (!row.returnChecked||row.emptyReturnUntil))checking=true;
+    else attention=true;
   }
-  return {active,attention};
+  if(attention)return {active,attention};
+  if(!complete)return {active,attention:true,incomplete:true};
+  return checking?{active,attention,checking}:{active,attention};
 }
 
 const utxo=coin=>["XBT","BTC","LTC"].includes(coin);

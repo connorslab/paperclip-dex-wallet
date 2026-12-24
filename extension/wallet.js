@@ -20,7 +20,7 @@ import {selection,moneroBalance,scanTicket} from "./monero.mjs";
 
 const main = document.querySelector("main"),
   status = document.querySelector("#status");
-const operator = ["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37","0.8.38","0.8.39","0.8.40","0.8.41","0.8.42","0.8.43","0.8.44","0.8.45","0.8.46","0.8.47","0.8.48","0.8.49","0.8.50","0.8.51","0.8.52","0.8.53","0.8.54","0.8.55","0.8.56","0.8.57","0.8.58","0.8.59","0.8.60","0.8.61","0.8.62","0.8.63","0.8.64"].includes(chrome.runtime.getManifest().version);
+const operator = ["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37","0.8.38","0.8.39","0.8.40","0.8.41","0.8.42","0.8.43","0.8.44","0.8.45","0.8.46","0.8.47","0.8.48","0.8.49","0.8.50","0.8.51","0.8.52","0.8.53","0.8.54","0.8.55","0.8.56","0.8.57","0.8.58","0.8.59","0.8.60","0.8.61","0.8.62","0.8.63","0.8.64","0.8.65"].includes(chrome.runtime.getManifest().version);
 const entropyNote =
   "Your browser’s cryptographic random generator creates 256 bits on this device. The 24 words encode those bits and an 8-bit checksum. BIP39 and BIP32 derive the wallet keys. Your password only encrypts the local copy.";
 let entropy,
@@ -100,15 +100,20 @@ function recheck(extend = false) {
 function showReminder(indicator){
   const alert=document.querySelector("#swap-attention");
   if(!alert)return;
-  const {active=0,attention=false}=indicator||{};
-  alert.hidden=!active&&!attention;
+  const {active=0,attention=false,checking=false,incomplete=false}=indicator||{};
+  alert.hidden=!active&&!attention&&!checking;
   if(alert.hidden)return;
   const label=active+" active swap"+(active===1?"":"s");
-  alert.dataset.tone=attention?"review":"active";
+  alert.dataset.tone=attention?"review":active?"active":"checking";
   alert.querySelector("b").textContent=attention?"!":"";
-  alert.querySelector("strong").textContent=attention?"Swap needs review":label;
-  alert.querySelector("small").textContent=attention?(active?label+" also being monitored":"Open Swaps to check the next step"):
-    "Monitoring in the background";
+  const title=alert.querySelector("strong"),detail=alert.querySelector("small");
+  if(attention){
+    title.textContent=incomplete?"Couldn’t check all swaps":active?"Another swap needs review":"Swap needs review";
+    detail.textContent=active?label+" still monitored":"Open Swaps to check the next step";
+  }else{
+    title.textContent=active?label:"Expired bid";
+    detail.textContent=checking?(active?"Expired bid balance check pending":"Balance check pending"):"Monitoring in the background";
+  }
 }
 chrome.storage.onChanged.addListener((change, area) => {
   if(area==="session"&&change.swapIndicator)showReminder(change.swapIndicator.newValue);

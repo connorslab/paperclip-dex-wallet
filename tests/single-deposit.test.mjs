@@ -128,7 +128,7 @@ for(const [pay,asset] of [["USDC","XMR"],["ETH","XMR"],["XMR","USDC"],["XMR","ET
     const {session,sent}=expired(pay,asset);
     const original=structuredClone(io.saved);
     assert.equal(progress(await read()).title,"Check balance");
-    assert.equal(swapIndicator([await read()],true).attention,true);
+    assert.deepEqual(swapIndicator([await read()],true),{active:0,attention:false,checking:true});
     assert.equal((await verify()).empty,true);
     const row=await read();
     assert.equal(inactiveBid(row),"Bid expired");
@@ -149,6 +149,24 @@ for(const [pay,asset] of [["USDC","XMR"],["ETH","XMR"],["XMR","USDC"],["XMR","ET
     assert.equal(inactiveBid(await read()),"");
   });
 }
+test("an expired bid check never marks an active XBT to XMR swap for review",async()=>{
+  expired("USDC","XMR");
+  const running={pay:"XBT",asset:"XMR",monero:true,stage:"needs contract",autoUntil:Date.now()+60000};
+  const pending=await read();
+  const status=(other,complete=true)=>swapIndicator([running,other],complete);
+  assert.deepEqual(status(pending),{active:1,attention:false,checking:true});
+  assert.deepEqual(status(pending,false),{active:1,attention:true,incomplete:true});
+  for(const flag of ["autoPaused","historyOnly","evmPending","lock","pendingAction","transfer","xmrTxid","settlement"])
+    assert.equal(status({...pending,[flag]:true}).attention,true);
+  assert.deepEqual(swapIndicator([running,{stage:"needs contract"},pending],true),{active:1,attention:true});
+  await verify();
+  const empty=await read();
+  assert.deepEqual(status(empty),{active:1,attention:false});
+  assert.deepEqual(status({...empty,emptyReturnUntil:1}),{active:1,attention:false,checking:true});
+  io.chain.address="mismatch";
+  await assert.rejects(verify());
+  assert.deepEqual(status(await read()),{active:1,attention:true});
+});
 test("late deposits, dust, uncertain funds and failed reads restore the reminder",async()=>{
   for(const change of [()=>io.chain.available="1",()=>Object.assign(io.chain,{available:"300",returnAmount:"100"}),
     ()=>io.chain.unsettled=true,()=>io.chain.nonce++,f=>f.local[depositKey(f.wallet)]="120"]){
@@ -193,13 +211,17 @@ test("toolbar clears the expired reminder without hiding other swaps or reviews"
   });
   session.swapIndicator=swapIndicator([await read()],true);
   await update();
+  const active={stage:"awaiting maker",expires:Date.now()/1000+90};
+  session.swapIndicator=swapIndicator([await read(),active],true);
+  await update();
+  session.swapIndicator=swapIndicator([await read(),active,{stage:"needs contract"}],true);
+  await update();
   await verify();
   session.swapIndicator=swapIndicator([await read()],true);
   await update();
-  const active={stage:"awaiting maker",expires:Date.now()/1000+90};
   session.swapIndicator=swapIndicator([await read(),active,active],true);
   await update();
   session.pending={expires:Date.now()+60000};
   await update();
-  assert.deepEqual(badges,["!","","2","1"]);
+  assert.deepEqual(badges,["","1","!","","2","1"]);
 });

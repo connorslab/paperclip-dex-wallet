@@ -426,6 +426,10 @@ body.popup:has(#review:not([hidden])){width:420px;max-width:100%;margin-inline:a
 #setup .swap-reminder[data-tone=active] button:hover{background:#d7f0e7}
 .swap-reminder[data-tone=active] small{color:#316455}
 .swap-reminder[data-tone=active] b{background:#00775b;border:0;width:9px;height:9px;flex:none;margin:0 4px;box-shadow:0 0 0 4px #c2e9dc}
+#setup .swap-reminder[data-tone=checking] button{background:#edf4f8;border-color:#cddfea;color:#234664}
+#setup .swap-reminder[data-tone=checking] button:hover{background:#e2edf4}
+.swap-reminder[data-tone=checking] small{color:#48647b}
+.swap-reminder[data-tone=checking] b{width:13px;height:13px;margin:0 3px;flex:none;border-style:dotted}
 .swap-reminder button>span:last-child{font-size:21px;margin-left:auto}
 #setup .swap-activity label[hidden],#setup .swap-activity .actions:empty,#setup .swap-activity .notice:empty{display:none}
 .swap-heading,.swap-icons{display:flex;align-items:center}
