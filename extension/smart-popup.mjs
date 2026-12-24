@@ -17,6 +17,8 @@ export async function smartReview(pending,reviewKey,discard){
   const card=$("review"),action=$("draft"),pass=$("bid-password");
   const {pay,get}=pending.offer;
   const n=pending.legs.length;
+  // Match smartAction's last eligible second for every offer in the plan.
+  const deadline=Math.min(pending.expires,...pending.legs.map(l=>(l.offer.expires-119)*1000));
   card.classList.add("smart-review");
   card.querySelector("h2").textContent="Smart Buy";
   $("read-only").hidden=true;
@@ -36,8 +38,12 @@ export async function smartReview(pending,reviewKey,discard){
       await fn();
     };
   }
+  function watchDeadline(){
+    timer=setTimeout(()=>unavailable("expired"),deadline-Date.now());
+  }
   function unavailable(reason){
-    token=null;summary.replaceChildren();
+    clearTimeout(timer);token=null;summary.replaceChildren();$("draft-result").textContent="";
+    if(Date.now()>=deadline)reason=Date.now()<pending.expires?"cutoff":"expired";
     const messages={
       inputs:"Each swap needs separate confirmed inputs. Try fewer offers or a smaller amount.",
       balance:"Unlocked XMR doesn’t cover the whole plan. Try a smaller amount.",
@@ -46,17 +52,26 @@ export async function smartReview(pending,reviewKey,discard){
       offer:"One of the signed offers can’t settle. Refresh the plan.",
       deposit:"Check existing settlement balances in Swaps before funding again.",
       external:"Choose a single offer for this external payment.",
+      cutoff:"An offer has less than 2 minutes left. Refresh the offers on the DEX.",
       expired:"This plan expired. Refresh the offers on the DEX.",
+      quote:"Fee quote expired. Refresh to check current fees.",
       unlock:"Unlock your wallet to review this plan."
     };
     status.textContent=(messages[reason]??"Couldn’t verify every offer, balance and fee.")+" No bids sent.";
-    if(reason==="expired")action.hidden=true;
+    if(reason==="expired"||reason==="cutoff"){
+      pass.value="";
+      $("private-bid").hidden=true;
+      return;
+    }
+    if(reason==="quote")button("Refresh quote",prepare);
     else button(pass.parentElement.hidden?"Check again":"Unlock & review",prepare);
+    watchDeadline();
   }
   function display({total:t,rows,external}){
     const banner=el("div","","smart-amounts");
     for(const [text,c,value] of [["Maximum debit",pay,show(t.debit,pay,evm(pay))],["Receive before fees",get,show(t.receive,get)]]){
       const row=el("div"),img=el("img");img.alt="";img.src=c+".png";
+      if(value.indexOf(" ")>18)banner.classList.add("long-amounts");
       row.append(img,el("span",text),el("b",value));banner.append(row);
     }
     const line=(k,v)=>{
@@ -84,28 +99,42 @@ export async function smartReview(pending,reviewKey,discard){
   async function prepare(){
     token=null;summary.replaceChildren();$("draft-result").textContent="";
     action.disabled=true;action.textContent="Checking plan…";
-    status.textContent="Checking "+n+" offers, balances and fees…";
-    if(Date.now()>=pending.expires)return unavailable("expired");
+    status.textContent=pay==="XMR"?"Checking "+n+" offers and verifying Monero funds. This can take a minute.":"Checking "+n+" offers, balances and fees…";
+    if(Date.now()>=deadline)return unavailable("expired");
+    watchDeadline();
     try{
       if(!await unlocked(record)){
         const raw=await reviewKey(record,pass);raw.fill(0);
       }
+      if(Date.now()>=deadline)return unavailable("expired");
       const q=await request("quote");
+      clearTimeout(timer);
+      if(Date.now()>=deadline)return unavailable("expired");
       if(q?.result!=="quote")return unavailable(q?.reason);
-      if(Date.now()>=q.expires)return unavailable("expired");
+      if(Date.now()>=q.expires)return unavailable("quote");
       display(q);token=q.token;action.dataset.external=String(q.external);
-      button(q.external?"Fund & approve Smart Buy":"Approve Smart Buy",commit);
-      timer=setTimeout(()=>{token=null;status.textContent="Fee quote expired.";button("Refresh quote",prepare)},q.expires-Date.now());
+      const until=Math.min(q.expires,deadline);
+      button(q.external?"Fund & approve Smart Buy":"Approve Smart Buy",()=>commit(until));
+      timer=setTimeout(()=>unavailable("quote"),until-Date.now());
     }catch{unavailable(pass.parentElement.hidden?"changed":"unlock")}
   }
-  async function commit(){
+  async function commit(until){
+    // Timers may not have fired yet after sleep.
+    if(Date.now()>=until)return unavailable("quote");
     action.textContent="Starting swaps…";
     status.textContent=action.dataset.external==="true"?"Confirm the batch in your external wallet.":"Rechecking the approved plan…";
     let response;
     try{response=await request("approve")}catch{}
     token=null;action.hidden=true;$("draft-result").textContent="";
     $("private-bid").hidden=true;
-    summary.querySelector("details")?.removeAttribute("open");
+    // A bid response is not a receipt for the entire quote.
+    const detail=summary.querySelector("details");
+    detail.open=false;
+    const label=detail.querySelector("summary");
+    label.textContent="Original quote · "+asset(pay)+" → "+asset(get);
+    const totals=el("div","","smart-details");
+    for(const item of [...summary.children])if(item!==detail)totals.append(item);
+    label.after(totals);
     const result=response?.result;
     if(result==="processed"&&response.count===n)status.textContent=n+" bids sent. Keep the browser open for automatic settlement.";
     else if(result==="funding")status.textContent="Waiting for confirmed deposits. The wallet will start each bid automatically.";
@@ -116,8 +145,22 @@ export async function smartReview(pending,reviewKey,discard){
     else status.textContent="Check each swap in Swap activity before retrying. Some requests may have gone through.";
     $("discard").textContent="Done";$("discard").onclick=discard;
   }
+  // Enter in the password field can only request a quote.
+  pass.onkeydown=e=>{
+    if(e.key!=="Enter"||e.isComposing)return;
+    e.preventDefault();
+    if(!e.isTrusted||e.repeat||window!==top||document.hidden||action.disabled||
+       !record||token||pass.parentElement.hidden||!pass.value)return;
+    clearTimeout(timer);
+    return prepare();
+  };
   if(!record){
     action.hidden=true;status.textContent="Set up Paperclip DEX Wallet before reviewing a Smart Buy.";$("wallet").hidden=false;
   }else if(ready)await prepare();
-  else{status.textContent="Unlock to check "+n+" offers.";button("Unlock & review",prepare)}
+  else{
+    if(Date.now()>=deadline)return unavailable("expired");
+    watchDeadline();
+    status.textContent="Unlock to check "+n+" offers.";
+    button("Unlock & review",prepare);
+  }
 }

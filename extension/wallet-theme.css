@@ -356,7 +356,11 @@ header #wallet-home:focus-visible{outline:2px solid #ffb588;outline-offset:2px}
 
 /* Approval surfaces use the same type, amount grid and address treatment. */
 body.popup:has(#review:not([hidden])){width:420px;max-width:100%;margin-inline:auto;padding:12px 14px}
-@media(max-width:370px){.popup>header{flex-wrap:wrap;font-size:14px}}
+.popup>header{container-type:inline-size;flex-wrap:wrap}
+@container (max-width:330px){
+  .popup header #wallet-home{font-size:14px;gap:4px}
+  .popup header #wallet-home img{width:20px}
+}
 .popup #review:not([hidden]){font-size:13px}
 .popup #review #review-route:not([hidden]){
   background:radial-gradient(ellipse at 105% 0%,#275476,#102840 70%);
@@ -828,7 +832,7 @@ body.popup:has(#review:not([hidden])){width:420px;max-width:100%;margin-inline:a
 body {
   --ocean:linear-gradient(112deg,#0b233d 5%,#143953 78%,#14515c);
   --card-shadow:0 2px 3px #132e4605,0 6px 18px -10px #132e462b;
-  background:radial-gradient(ellipse at 100% 0,#e1eeea88,transparent 430px),#f6f5ef;
+  background:radial-gradient(ellipse at 100% 0,#e1eeea88,transparent 430px) no-repeat fixed,#f6f5ef;
   font-variant-numeric:tabular-nums;
 }
 body>header,.popup>header {background:var(--ocean);box-shadow:0 3px 14px #0b223715}

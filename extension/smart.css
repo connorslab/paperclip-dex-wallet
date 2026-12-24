@@ -6,21 +6,25 @@
 .smart-amounts>div{display:grid;grid-template-columns:29px 1fr;gap:1px 10px;align-items:center}
 .smart-amounts>div+div{margin-top:10px;border-top:1px solid #ffffff38;padding-top:10px}
 .smart-amounts img{grid-row:span 2;width:29px;height:29px}
+.smart-amounts.long-amounts{container-type:inline-size}
+.smart-amounts.long-amounts>div{grid-template-columns:20px 1fr;gap:5px 7px}
+.smart-amounts.long-amounts img{grid-row:auto;width:20px;height:20px}
+.smart-amounts.long-amounts b{grid-column:1/-1;font-size:clamp(14px,5.8cqi,18px)}
 .smart-amounts span{font-weight:600;color:#deeff9}
 .smart-amounts b{font-size:18px;letter-spacing:-.03em;overflow-wrap:anywhere;line-height:1.25;color:white}
 .smart-row{display:flex;justify-content:space-between;gap:8px}
 .smart-row b{text-align:right;overflow-wrap:anywhere}
 .smart-details details{border:1px solid #9da9ab66;border-radius:12px;padding:10px}
 .smart-details summary{font-weight:750;cursor:pointer}
-.smart-details details .smart-row{margin-top:10px}
+.smart-details details>.smart-row,.smart-details details>.smart-details{margin-top:10px}
 .smart-details code{display:block;overflow-wrap:anywhere;font:11px/1.5 monospace}
 .smart-review #draft-result{font-size:12px;line-height:1.5;margin:5px 0 10px}
 .smart-review #private-bid:not([hidden]){display:flex;flex-direction:column}
 .smart-review #private-bid[hidden]{display:none}
 .smart-details details .smart-row{display:grid;grid-template-columns:auto minmax(0,1fr)}
-.smart-details details .smart-row b{font-variant-numeric:tabular-nums;text-wrap:balance}
+.smart-details details .smart-row b{max-width:100%;font-variant-numeric:tabular-nums;text-wrap:balance}
 .smart-details details code{color:inherit;opacity:.8}
-#review.smart-review .smart-amounts b{text-align:left}
+#review.smart-review .smart-amounts b{max-width:100%;text-align:left}
 .smart-review #draft{order:2;min-height:44px;border-radius:12px;background:linear-gradient(106deg,#ff702d,#ff914e);font-size:14px;font-weight:800;color:#102741}
 .smart-review #draft:disabled{opacity:.6}
 .smart-review #discard{width:100%;margin-top:6px;min-height:34px;background:transparent;border:0;box-shadow:none;color:#ae410e}

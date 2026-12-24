@@ -60,23 +60,26 @@ function installPayMax(){
     note.style.color=warn?"var(--rust)":"var(--muted)";
     note.hidden=!text;
   }
-  const receipt=byId("receive");
-  // On narrow screens move the selector below a long amount instead of
-  // breaking the decimal across lines. Restore the site layout on edit.
+  const receipt=byId("receive"),targetField=byId("target");
+  // A market change can preserve the budget and replace just the quote.
+  // Size both rows from the visible values, including edits after Max.
   function fit(field,text){
     if(!field)return;
-    field.parentElement.style.flexWrap=text?"wrap":"";
+    const row=field.parentElement;
+    row.style.flexWrap=text?"wrap":"";
+    row.lastElementChild.style.marginLeft=text?"auto":"";
     field.style.flex=text?"1 1 "+Math.max(3,text.length)+"ch":"";
     field.style.maxWidth=text?"100%":"";
-    field.parentElement.lastElementChild.style.marginLeft=text?"auto":"";
   }
-  let fitted=false;
+  function layout(){
+    fit(input,input.value);
+    if(targetField&&!targetField.hidden)fit(targetField,targetField.value);
+    else fit(receipt,receipt?.textContent.trim());
+  }
+  if(receipt)new MutationObserver(layout).observe(receipt,{childList:true,characterData:true,subtree:true});
+  layout();
   function reset(){
-    if(fitted){
-      fit(input,"");
-      fit(receipt,"");
-      fitted=false;
-    }
+    layout();
     revision++;
     status();
     max.disabled=false;
@@ -125,19 +128,24 @@ function installPayMax(){
         const s=n.padStart(digits+1,"0");
         return (s.slice(0,-digits)+"."+s.slice(-digits)).replace(/\.?0+$/,"");
       };
-      if(input.readOnly)byId("targetMode").click();
+      const wasTarget=input.readOnly;
+      if(wasTarget)byId("targetMode").click();
       if(input.readOnly)return status("Choose Set budget first.",true);
       // The site computes the route synchronously. A split can require more
       // network fees. Only lower the estimate, even if the route changes.
       let count=1;
       for(;;){
         const atoms=result.amounts[count-1];
-        if(!atoms||atoms==="0")return status("This split needs more spendable funds. Try Single.",true);
+        if(!atoms||atoms==="0"){
+          // Discard the trial budget if it required more locks than we can fund.
+          if(wasTarget)byId("targetMode").click();
+          const field=wasTarget?targetField:input;
+          field.value=wasTarget?target:initial;
+          field.dispatchEvent(new Event("input",{bubbles:true}));
+          return status("Max can’t cover this split. Try Single.",true);
+        }
         input.value=format(atoms);
         input.dispatchEvent(new Event("input",{bubbles:true}));
-        fit(input,input.value);
-        fit(receipt,receipt?.textContent.trim());
-        fitted=true;
         const strip=byId("routeStrip");
         const legs=strip&&!strip.hidden?strip.querySelectorAll(".plan-bar > span").length:0;
         if(legs<=count)break;

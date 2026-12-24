@@ -21,6 +21,7 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
   const draft=stage==="draft",payer=pay==="XMR",other=payer?asset:pay;
   const network=other==="ETH"?"Ethereum":other==="USDC"?"Arc":null;
   const returning=row.returnOnly===true;
+  const badge=returning&&network?network:"Monero";
   const inFlight=returning&&["evm withdraw pending","evm withdraw submitted"].includes(stage);
   const settled=stage==="recovered"||stage===asset+" received"||stage==="owner refunded";
   const finished=stage==="draft cancelled"||returning&&row.evmComplete===true||settled&&(!network||row.evmComplete!==false);
@@ -52,7 +53,7 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
   if(compact){
     const head=el("div");
     head.append(el("strong",expired?"Bid expired":title),
-      el("small",historyOnly?"View only":finished?"Closed":active?"Automatic":"Monero"));
+      el("small",historyOnly?"View only":finished?"Closed":active?"Automatic":badge));
     card.append(head);
   }
   body.append(card);
@@ -194,7 +195,7 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
       waiting=watching;
       nextXmrRead=0;
       card.classList.add("attention");
-      card.querySelector("small").textContent="Monero";
+      card.querySelector("small").textContent=badge;
     }
     if(xmrDraft){
       nextXmrRead=Infinity;
@@ -303,7 +304,7 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
           review.hidden=false;
           review.replaceChildren(costs,el("p",balance?"Nothing remains after reserving the maximum network fee.":
             quote.empty?"No funds to return. Find this bid under Finished.":quote.pending?
-              "Deposit unconfirmed. Check your external wallet before sending again.":"No confirmed balance to return."));
+              "Deposit unconfirmed. Do not send more funds. Check again after confirmation.":"No confirmed balance to return."));
           if(quote.empty){
             card.classList.remove("attention");
             card.querySelector("small").textContent="Finished";
