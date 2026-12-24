@@ -2,7 +2,7 @@ import {transferReserve} from "./delegation.mjs";
 // A wallet button can authorize one verified swap through payout or recovery.
 // A new browser session can resume only the exact saved local approval.
 import {operatorSession,exportJournal,backupLimit} from "./recovery.mjs";
-import {canApprove,deliver,retryEnvelope,fundedUtxo,armed,sendBy} from "./operator-peer.mjs";
+import {canApprove,deliver,retryEnvelope,retryableBid,fundedUtxo,armed,sendBy} from "./operator-peer.mjs";
 import {authorize,checkBidFunds,prepare,signedReview,reviewRetry} from "./operator-settle.mjs";
 import {hex} from "./transaction.mjs";
 
@@ -264,6 +264,19 @@ async function saveJournal(raw,group){
   return file;
 }
 
+// The worker normally prunes expired grants on its next pass. A fresh quote
+// for the same offer may need the old bid's inputs before that pass runs.
+export async function releaseExpiredGrant(s){
+  if(!retryableBid(s))return;
+  const id=await identity(s);
+  await guarded(async()=>{
+    const {lockGrants={}}=await session().get("lockGrants");
+    const g=lockGrants[id];
+    if(g?.mode!=="completion"||g.relay?.event!==s.outbox.id||g.fundingStarted||g.wire)return;
+    delete lockGrants[id];
+    await session().set({lockGrants});
+  });
+}
 export async function automatic(s){
   if(!s||!canApprove(s)||s.route!=="nostr-peer"||s.historyOnly||!chrome.storage.session)return;
   const id=await identity(s);

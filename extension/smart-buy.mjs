@@ -3,7 +3,7 @@
 import {storage,sessionRaw,watch} from "./vault.mjs";
 import {addresses} from "./receive.mjs";
 import {operatorSession} from "./recovery.mjs";
-import {draftBid,resumeDrafts} from "./operator-peer.mjs";
+import {draftBid,resumeDrafts,openDirectDraft} from "./operator-peer.mjs";
 import {reviewMarket} from "./trusted-input.mjs";
 import {lockQuote,approveSwap,fundingConsent} from "./operator-auto.mjs";
 import {reviewMoneroEntry,openMoneroDraft} from "./operator-xmr-entry.mjs";
@@ -88,16 +88,18 @@ async function prepare(raw,account,state,live){
   check(live());
   const ready=await native({type:"wallet-readiness",pay,get});
   check(ready?.ready,"setup");
-  const used=reservedInputs(state.lockGrants),legs=[],batch=new Map();
+  const selected=new Set(),legs=[],batch=new Map();
   let firstHeight;
   for(const {request,event,xmr,fill} of verified){
     const id=fill.id;
     const leg=await withSwapLock(id,async()=>{
       check(live());
-      const s=await operatorSession(raw,id);
+      const direct=!xmr&&!evm(pay)&&!evm(get);
+      const s=direct?null:await operatorSession(raw,id);
       check(!s||s.stage==="draft"&&!s.historyOnly&&!s.route&&!s.resumeApproval&&!s.transferPending&&!s.imported,"existing");
       let row;
-      if(xmr){
+      if(direct)row=await openDirectDraft(raw,request,event,fill);
+      else if(xmr){
         // New legs can scan from the same verified height. Saved drafts keep
         // their original anchor. Never accept a height from the site.
         if(!s)firstHeight??=await xmrAnchor();
@@ -120,6 +122,9 @@ async function prepare(raw,account,state,live){
         row.send===fill.send&&row.receive===fill.receive&&row.asset===get&&row.pay===pay&&
         row.offer===id&&(!request.recipient||row.settlementAccount?.external===request.recipient.address),"existing");
       check(live());
+      // A retry may just have retired the previous bid's reservation.
+      const used=reservedInputs((await session().get("lockGrants")).lockGrants);
+      reserve(selected,used);
       const excluded=[...used];
       let q,deposit;
       if(evm(pay)&&!xmr){
@@ -137,6 +142,7 @@ async function prepare(raw,account,state,live){
       }else q=await lockQuote(raw,row,account,undefined,undefined,used,batch);
       if(!evm(pay)&&pay!=="XMR")check(points(q).length,"inputs");
       reserve(points(q),used);
+      for(const id of points(q))selected.add(id);
       return {row,q,deposit,excluded};
     });
     check(leg&&live());legs.push(leg);
@@ -214,7 +220,7 @@ async function execute(raw,account,plan,live){
 }
 
 export async function smartAction(message){
-  const state=await session().get(["pending","peerEvents","viewUntil","swapUnlock","lockGrants"]);
+  const state=await session().get(["pending","peerEvents","viewUntil","swapUnlock"]);
   const login=active(state),p=state.pending;
   check(login&&p?.legs&&p.expires===message.review&&p.expires>Date.now());
   let cancelled=false,raw;

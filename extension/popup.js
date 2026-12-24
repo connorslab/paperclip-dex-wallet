@@ -441,27 +441,35 @@ async function localDraft(pending,event,monero) {
         await continueSwap(row,raw,record,pending);
         return;
       }
-      const {draftBid,resumeDrafts,fundedUtxo,privateEvm}=await import("./operator-peer.mjs");
+      const {draftBid,resumeDrafts,openDirectDraft,fundedUtxo,privateEvm}=await import("./operator-peer.mjs");
       const latest=await chrome.storage.session.get("pending");
       if(document.hidden||section.hidden||(evm&&!check.checked)||JSON.stringify(latest.pending)!==JSON.stringify(pending)||
         pending.expires<=Date.now())throw Error();
-      const {operatorOffers}=await import("./recovery.mjs");
-      const find=async()=>(await resumeDrafts(raw,pending.offer.id))[0];
-      const existing=(await operatorOffers(raw)).includes(pending.offer.id)?await find():null;
       const {reviewMarket}=await import("./trusted-input.mjs");
       const {fill}=await reviewMarket(pending,event);
-      const changed=existing&&(existing.receive!==fill.receive||existing.send!==fill.send);
-      if(changed&&(existing.stage!=="draft"||existing.route||existing.historyOnly)){
+      let row;
+      if(swapUtxo(fill.pay)&&swapUtxo(fill.get)){
+        const {withSwapLock}=await import("./operator-poll.mjs");
+        row=await withSwapLock(fill.id,()=>openDirectDraft(raw,pending,event,fill));
+        if(!row){
+          result.textContent="This swap is updating. Try again in a moment.";
+          return;
+        }
+      }else{
+        const {operatorOffers}=await import("./recovery.mjs");
+        const find=async()=>(await resumeDrafts(raw,fill.id))[0];
+        const existing=(await operatorOffers(raw)).includes(fill.id)?await find():null;
+        const renew=fundedUtxo&&privateEvm&&existing?.stage==="draft"&&!existing.historyOnly&&!existing.route&&
+          existing.settlementAccount&&!existing.transfer&&(existing.receive!==fill.receive||existing.send!==fill.send||
+          existing.expires*1000<=Date.now()||!existing.approvals||swapUtxo(existing.pay)&&!existing.gasRequested);
+        if(!existing||renew)await draftBid(raw,pending,event,existing?.revision);
+        row=await find();
+      }
+      if(row&&(row.receive!==fill.receive||row.send!==fill.send)){
         result.textContent="This offer already has a swap at another amount. Open it in Swap activity.";
         return;
       }
-      const renew=fundedUtxo&&existing?.stage==="draft"&&!existing.historyOnly&&!existing.route&&
-        ([existing.pay,existing.asset].every(swapUtxo)||
-         privateEvm&&existing.settlementAccount&&!existing.transfer)&&
-        (changed||existing.expires*1000<=Date.now()||!existing.approvals||existing.settlementAccount&&swapUtxo(existing.pay)&&!existing.gasRequested);
-      if(!existing||renew)await draftBid(raw,pending,event,existing?.revision);
-      const row=await find();
-      if(!row||row.receive!==fill.receive||row.send!==fill.send||row.pay!==pending.offer.pay||row.asset!==pending.offer.get||
+      if(!row||row.pay!==pending.offer.pay||row.asset!==pending.offer.get||
         row.recipient!==(pending.recipient?.address??null))throw Error();
       if(row.approvals){
         await continueSwap(row,raw,record,pending,checkGas);

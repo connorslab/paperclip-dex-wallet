@@ -36901,6 +36901,7 @@ zoo`.split("\n"));
     maintainSession: () => maintainSession,
     needsSession: () => needsSession,
     payoutCap: () => payoutCap,
+    releaseExpiredGrant: () => releaseExpiredGrant,
     restoreApproval: () => restoreApproval,
     resumeCompletion: () => resumeCompletion,
     resumeDirect: () => resumeDirect,
@@ -37140,6 +37141,17 @@ zoo`.split("\n"));
     const receipt = await globalThis.paperclip.saveSnapshot(bytes8, group, sha2563);
     check32(receipt?.ok === true && receipt.sha256 === sha2563);
     return file;
+  }
+  async function releaseExpiredGrant(s) {
+    if (!retryableBid(s)) return;
+    const id5 = await identity(s);
+    await guarded(async () => {
+      const { lockGrants = {} } = await session5().get("lockGrants");
+      const g = lockGrants[id5];
+      if (g?.mode !== "completion" || g.relay?.event !== s.outbox.id || g.fundingStarted || g.wire) return;
+      delete lockGrants[id5];
+      await session5().set({ lockGrants });
+    });
   }
   async function automatic(s) {
     if (!s || !canApprove(s) || s.route !== "nostr-peer" || s.historyOnly || !chrome.storage.session) return;
@@ -39933,12 +39945,14 @@ zoo`.split("\n"));
     draftBid: () => draftBid,
     fundedUtxo: () => fundedUtxo,
     fundingCutoff: () => fundingCutoff,
+    openDirectDraft: () => openDirectDraft,
     privateEvm: () => privateEvm,
     reader: () => reader2,
     receivePeer: () => receivePeer,
     refreshPeer: () => refreshPeer,
     resumeDrafts: () => resumeDrafts,
     retryEnvelope: () => retryEnvelope,
+    retryableBid: () => retryableBid,
     sendBy: () => sendBy,
     usingKeys: () => usingKeys
   });
@@ -40018,6 +40032,9 @@ zoo`.split("\n"));
       a.gasRequest ?? null
     );
   }
+  function retryableBid(s, now5 = seconds()) {
+    return !!(s?.stage === "awaiting maker" && s.route === "nostr-peer" && !s.imported && !s.historyOnly && s.approved?.kind === 5 && direct(s.approved) && s.messages?.length === 2 && canApprove(s) && Number.isSafeInteger(s.deadline) && s.deadline > 0 && s.deadline <= now5 && hasOfferTime(s.approved.expires, now5) && s.outbox?.created_at === s.deadline - 600 && s.outbox.id && ["Relay acknowledged", "Delivery uncertain"].includes(s.receipt) && !s.btcLock && !s.lock && !s.makerProof && !s.pendingTx && !s.funding && !s.fundingProof && !s.settlement && !s.settlementAccount && !s.transferPending && !s.ownerPending && !s.disclosed && !s.xmrVersion && !s.resumeApproval?.fundingStarted && !s.resumeApproval?.wire);
+  }
   async function draftBid(raw, pending2, event2, replaceRevision) {
     if (privateEvm && settlementPair(pending2.offer)) {
       return navigator.locks.request("paperclip-evm-index", () => saveDraft(raw, pending2, event2, replaceRevision));
@@ -40042,7 +40059,8 @@ zoo`.split("\n"));
     };
     if (replaceRevision !== void 0) {
       const old = await operatorSession(raw, fill.id);
-      check40(fundedUtxo && (direct(fill) || privateEvm && settlementPair(fill)) && old?.revision === replaceRevision && old.stage === "draft" && !old.historyOnly && !old.route && !old.receipt && !old.pendingTx && !old.funding && old.outbox && old.messages.length === 2 && old.approved.maker === maker && (old.deadline <= now5 || !old.verifiedOffer || old.approved.receive !== fill.receive || old.settlementAccount && isUtxoChain(old.approved.pay) && !old.approved.gasRequest));
+      check40(fundedUtxo && (direct(fill) || privateEvm && settlementPair(fill)) && old?.revision === replaceRevision && old.approved.maker === maker && old.approved.pay === fill.pay && old.approved.get === fill.get);
+      if (!retryableBid(old, now5)) check40(old.stage === "draft" && !old.historyOnly && !old.imported && !old.resumeApproval && !old.route && !old.receipt && !old.pendingTx && !old.funding && old.outbox && old.messages.length === 2 && (old.deadline <= now5 || !old.verifiedOffer || old.approved.receive !== fill.receive || old.approved.send !== fill.send || old.settlementAccount && isUtxoChain(old.approved.pay) && !old.approved.gasRequest));
       if (old.settlementAccount) {
         check40(old.settlementAccount.external === recipient && !old.transferPending);
         s.settlementAccount = old.settlementAccount;
@@ -40134,6 +40152,20 @@ zoo`.split("\n"));
       rows.push(row2);
     }
     return rows;
+  }
+  async function openDirectDraft(raw, pending2, event2, fill) {
+    check40(direct(fill) && fill.id === pending2.offer.id);
+    const s = await operatorSession(raw, fill.id);
+    if (s?.stage === "draft") check40(!s.resumeApproval && !s.transferPending);
+    const edit = s?.stage === "draft" && !s.route && !s.historyOnly && !s.imported && (s.deadline <= seconds() || !s.verifiedOffer || s.approved.send !== fill.send || s.approved.receive !== fill.receive);
+    const retry = retryableBid(s);
+    if (!s || edit || retry) await draftBid(raw, pending2, event2, s?.revision);
+    if (retry) {
+      const { releaseExpiredGrant: releaseExpiredGrant2 } = await Promise.resolve().then(() => (init_operator_auto(), operator_auto_exports));
+      await releaseExpiredGrant2(s);
+    }
+    const [row2] = await resumeDrafts(raw, fill.id);
+    return row2;
   }
   async function receivePeer(raw, id5, event2) {
     const s = await operatorSession(raw, id5), now5 = seconds();
@@ -40747,16 +40779,18 @@ zoo`.split("\n"));
     check41(live2());
     const ready = await native6({ type: "wallet-readiness", pay, get });
     check41(ready?.ready, "setup");
-    const used = reservedInputs(state.lockGrants), legs = [], batch = /* @__PURE__ */ new Map();
+    const selected4 = /* @__PURE__ */ new Set(), legs = [], batch = /* @__PURE__ */ new Map();
     let firstHeight;
     for (const { request, event: event2, xmr, fill } of verified) {
       const id5 = fill.id;
       const leg = await withSwapLock(id5, async () => {
         check41(live2());
-        const s = await operatorSession(raw, id5);
+        const direct2 = !xmr && !evm2(pay) && !evm2(get);
+        const s = direct2 ? null : await operatorSession(raw, id5);
         check41(!s || s.stage === "draft" && !s.historyOnly && !s.route && !s.resumeApproval && !s.transferPending && !s.imported, "existing");
         let row2;
-        if (xmr) {
+        if (direct2) row2 = await openDirectDraft(raw, request, event2, fill);
+        else if (xmr) {
           if (!s) firstHeight ??= await xmrAnchor();
           check41(live2());
           const draft = openMoneroDraft(raw, request, event2, live2, firstHeight);
@@ -40772,6 +40806,8 @@ zoo`.split("\n"));
         }
         check41(row2?.approvals && row2.stage === "draft" && !row2.route && !row2.autoId && !row2.historyOnly && row2.send === fill.send && row2.receive === fill.receive && row2.asset === get && row2.pay === pay && row2.offer === id5 && (!request.recipient || row2.settlementAccount?.external === request.recipient.address), "existing");
         check41(live2());
+        const used = reservedInputs((await session7().get("lockGrants")).lockGrants);
+        reserve(selected4, used);
         const excluded = [...used];
         let q, deposit2;
         if (evm2(pay) && !xmr) {
@@ -40789,6 +40825,7 @@ zoo`.split("\n"));
         } else q = await lockQuote(raw, row2, account7, void 0, void 0, used, batch);
         if (!evm2(pay) && pay !== "XMR") check41(points(q).length, "inputs");
         reserve(points(q), used);
+        for (const id6 of points(q)) selected4.add(id6);
         return { row: row2, q, deposit: deposit2, excluded };
       });
       check41(leg && live2());
@@ -40853,7 +40890,7 @@ zoo`.split("\n"));
     return { result: "processed", count: results.filter((r) => r.status === "fulfilled" && r.value).length };
   }
   async function smartAction(message) {
-    const state = await session7().get(["pending", "peerEvents", "viewUntil", "swapUnlock", "lockGrants"]);
+    const state = await session7().get(["pending", "peerEvents", "viewUntil", "swapUnlock"]);
     const login = active(state), p = state.pending;
     check41(login && p?.legs && p.expires === message.review && p.expires > Date.now());
     let cancelled = false, raw;

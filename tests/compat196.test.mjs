@@ -258,7 +258,7 @@ test("0.19.7 fork SMSG 2.3 short offer with an additional network",async()=>{
 // Captured from the fork on an isolated regtest relay. The fixture includes
 // only a public offer. Re-sign the outer event at each candidate cutoff.
 test("full-length offer prepared before signing retains the earlier cutoff",async()=>{
-  const stock={"id":"000000006b2ada658312926071fa64dc93e315a9cdf886bcdca4834f","content":"X2/Iy3HOAAACAQBl2iprAAAAABAOAAB+upkSfVv3/Z7nBvFV+81TAsqh6zBZ8w4Fz+d8qtOamoW1AMp/yZS9EMALtsMXccRIHMa4JLya+XOSntXPPLeVhggnJ54nkcF+ws+3f4x6AvuQAAAAVqnRsXlPIQHpDf19ekwNtRVcoUXp/fpiyrgmbr1bwRZCFkpibB1OxJU60hMJ9x2Y3SQ3SIwoBWreTicGgr/FJNIjiJmQkUHNtZr6r6QhTLFo0oNeivWczHtpsVDkBxFLhh5H1cvDY07R7sHm8RplmYeIh6VSQRrbAHnxaGENYehYFvGz8A5vN/FavyFRFOfu","sent":1797970533};
+  const {default:stock}=await import("./variable-offer.json",{with:{type:"json"}});
   const t=stock.sent;
   for(const shift of [0,1,2,5]){
     const e=event(stock,3600-shift,t);

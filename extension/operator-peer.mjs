@@ -133,6 +133,18 @@ function evmBid(a,k){
   return encode(17,bidVersion(a),unhex(a.offer,28),600,a.receive,a.send,paying?null:text(a.destination),
     k.view,concat(pk,proof),text("nostr"),a.gasRequest??null);
 }
+// A direct bid can receive its first reply only before its own deadline.
+// An expired offer, a later protocol step or a deposit is not retryable here.
+export function retryableBid(s,now=seconds()){
+  return !!(s?.stage==="awaiting maker"&&s.route==="nostr-peer"&&!s.imported&&!s.historyOnly&&
+    s.approved?.kind===5&&direct(s.approved)&&s.messages?.length===2&&canApprove(s)&&
+    Number.isSafeInteger(s.deadline)&&s.deadline>0&&s.deadline<=now&&hasOfferTime(s.approved.expires,now)&&
+    s.outbox?.created_at===s.deadline-600&&s.outbox.id&&
+    ["Relay acknowledged","Delivery uncertain"].includes(s.receipt)&&
+    !s.btcLock&&!s.lock&&!s.makerProof&&!s.pendingTx&&!s.funding&&!s.fundingProof&&!s.settlement&&
+    !s.settlementAccount&&!s.transferPending&&!s.ownerPending&&!s.disclosed&&!s.xmrVersion&&
+    !s.resumeApproval?.fundingStarted&&!s.resumeApproval?.wire);
+}
 export async function draftBid(raw,pending,event,replaceRevision){
   if(privateEvm&&settlementPair(pending.offer)){
     return navigator.locks.request("paperclip-evm-index",()=>saveDraft(raw,pending,event,replaceRevision));
@@ -151,10 +163,12 @@ async function saveDraft(raw,pending,event,replaceRevision){
     messages:[{...msg,src:maker}],nonce:hex(crypto.getRandomValues(new Uint8Array(32)))};
   if(replaceRevision!==undefined){
     const old=await operatorSession(raw,fill.id);
-    check(fundedUtxo&&(direct(fill)||privateEvm&&settlementPair(fill))&&old?.revision===replaceRevision&&old.stage==="draft"&&
-      !old.historyOnly&&!old.route&&!old.receipt&&!old.pendingTx&&!old.funding&&old.outbox&&
-      old.messages.length===2&&old.approved.maker===maker&&
-      (old.deadline<=now||!old.verifiedOffer||old.approved.receive!==fill.receive||old.settlementAccount&&isUtxoChain(old.approved.pay)&&!old.approved.gasRequest));
+    check(fundedUtxo&&(direct(fill)||privateEvm&&settlementPair(fill))&&old?.revision===replaceRevision&&
+      old.approved.maker===maker&&old.approved.pay===fill.pay&&old.approved.get===fill.get);
+    if(!retryableBid(old,now))check(old.stage==="draft"&&!old.historyOnly&&!old.imported&&!old.resumeApproval&&!old.route&&
+      !old.receipt&&!old.pendingTx&&!old.funding&&old.outbox&&old.messages.length===2&&
+      (old.deadline<=now||!old.verifiedOffer||old.approved.receive!==fill.receive||old.approved.send!==fill.send||
+       old.settlementAccount&&isUtxoChain(old.approved.pay)&&!old.approved.gasRequest));
     if(old.settlementAccount){
       check(old.settlementAccount.external===recipient&&!old.transferPending);
       s.settlementAccount=old.settlementAccount;
@@ -241,6 +255,23 @@ export async function resumeDrafts(raw,offer){
     rows.push(row);
   }
   return rows;
+}
+
+// Called under the offer lock by both single-offer review and Smart Buy.
+export async function openDirectDraft(raw,pending,event,fill){
+  check(direct(fill)&&fill.id===pending.offer.id);
+  const s=await operatorSession(raw,fill.id);
+  if(s?.stage==="draft")check(!s.resumeApproval&&!s.transferPending);
+  const edit=s?.stage==="draft"&&!s.route&&!s.historyOnly&&!s.imported&&
+    (s.deadline<=seconds()||!s.verifiedOffer||s.approved.send!==fill.send||s.approved.receive!==fill.receive);
+  const retry=retryableBid(s);
+  if(!s||edit||retry)await draftBid(raw,pending,event,s?.revision);
+  if(retry){
+    const {releaseExpiredGrant}=await import("./operator-auto.mjs");
+    await releaseExpiredGrant(s);
+  }
+  const [row]=await resumeDrafts(raw,fill.id);
+  return row;
 }
 
 // Transport is deliberately separate. Never act on an unbound peer, repeated
