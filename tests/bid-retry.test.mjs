@@ -14,7 +14,7 @@ const hooks=registerHooks({resolve(name,ctx,next){
     return {url:"data:text/javascript,"+encodeURIComponent("export const operatorSession=(...args)=>globalThis.journal(...args),operatorOffers=()=>[]"),shortCircuit:true};
   return next(name,ctx);
 }});
-const {openDirectDraft,draftBid,retryableBid}=await import("../extension/operator-peer.mjs");
+const {openBidDraft,draftBid,retryableBid}=await import("../extension/operator-peer.mjs");
 hooks.deregister();
 
 function event({content},created_at){
@@ -47,14 +47,15 @@ for(const [ad,terms] of [
   const request=()=>({offer,expires:Date.now()+60000,requested:terms.variable&&now===start?"100001":offer.minimum});
   async function open(){
     const p=request();
-    return openDirectDraft(raw,p,e,(await reviewMarket(p,e)).fill);
+    return openBidDraft(raw,p,e,(await reviewMarket(p,e)).fill);
   }
   const first=await open();
   assert.ok(first.approvals);
   Object.assign(stored,{route:"nostr-peer",receipt:"Relay acknowledged",stage:"awaiting maker"});
   const {messages,approved,deadline}=stored;
   const id=hex(sha256(new TextEncoder().encode(JSON.stringify([ad.id,messages[1].id,approved,null,deadline]))));
-  stored.resumeApproval=grants[id]={id,mode:"completion",until:(deadline+200000)*1000,relay:{event:first.event}};
+  grants[id]={mode:"completion",until:(deadline+200000)*1000,relay:{event:first.event}};
+  stored.resumeApproval={id,...grants[id]};
   now=deadline-1;
   assert.equal((await open()).bid,first.bid);
   await assert.rejects(draftBid(raw,request(),e,stored.revision));

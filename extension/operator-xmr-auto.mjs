@@ -29,7 +29,7 @@ function eligible(s){
     (s.approved.pay==="XMR")!==(s.approved.get==="XMR")&&
     (!["draft","awaiting maker","needs contract"].includes(s.stage)||Date.now()<s.deadline*1000||returnOnly(s));
 }
-async function identity(s){
+export async function identity(s){
   const a=s.approved;
   const fields=["monero-v1",s.network,s.offer,s.offerEvent.id,a.bid,a.maker,a.taker,a.kind,a.pay,
     a.get,a.send,a.receive,a.lock,s.deadline,s.firstHeight,s.nonce,s.settlementAccount];

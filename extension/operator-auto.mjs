@@ -272,7 +272,8 @@ export async function releaseExpiredGrant(s){
   await guarded(async()=>{
     const {lockGrants={}}=await session().get("lockGrants");
     const g=lockGrants[id];
-    if(g?.mode!=="completion"||g.relay?.event!==s.outbox.id||g.fundingStarted||g.wire)return;
+    if(g?.mode!=="completion"||g.id!==undefined&&g.id!==id||g.fundingStarted||g.wire||
+      s.outbox&&g.relay?.event!==s.outbox.id)return;
     delete lockGrants[id];
     await session().set({lockGrants});
   });

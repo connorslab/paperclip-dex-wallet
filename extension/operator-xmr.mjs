@@ -36,6 +36,7 @@ export function moneroSummary(s){
     lock:s.lock??s.peerLock?.txid??s.observedEvmLock??s.makerProof?.txid??s.reportedEvmLock,
     makerProof:s.makerProof,evmLockPending:s.xmrEvm?.attempt?.action==="lock"?s.xmrEvm.attempt.hash:undefined,
     lockIndex:s.peerLock?.vout,lockDepth:s.lockDepth,
+    observedClaim:s.observedClaim,verifiedClaim:s.verifiedClaim,
     xmrTxid:s.xmrTxid,xmrDepth:s.xmrDepth,sweepId:s.sweep?.txid,
     chainIds:Object.fromEntries(Object.entries(s.chainTx??{}).map(([k,r])=>[k,r.txid])),
     evmIds:Object.fromEntries(Object.entries(s.xmrEvm?.history??{}).map(([k,r])=>[k,r.hash])),
@@ -53,10 +54,17 @@ async function savedCopy(raw,s,live){
   check(await alive(raw,s,live));
 }
 
-export async function draftMonero(raw,terms,event,maker,external,live,firstHeight){
+export async function draftMonero(raw,terms,event,maker,external,live,firstHeight,replaceRevision){
   return navigator.locks.request("paperclip-evm-index",async()=>{
     const id=terms.id;
-    check(live()&&!await operatorSession(raw,id));
+    const old=await operatorSession(raw,id);
+    check(live()&&old?.revision===replaceRevision);
+    if(old){
+      const {retryableBid,checkRetryAccount}=await import("./operator-peer.mjs");
+      check(old.xmrVersion===1&&retryableBid(old)&&old.approved.maker===maker&&
+        old.approved.pay===terms.pay&&old.approved.get===terms.get&&old.approved.kind===terms.kind);
+      if(old.settlementAccount)await checkRetryAccount(old,external);
+    }
     const input={terms,event,maker,nonce:hex(crypto.getRandomValues(new Uint8Array(32))),firstHeight:firstHeight??await xmrAnchor()};
     let settlementAccount;
     if(terms.kind===7){
@@ -79,7 +87,7 @@ export async function draftMonero(raw,terms,event,maker,external,live,firstHeigh
     s.xmrVersion=1;
     if(settlementAccount)s.settlementAccount=settlementAccount;
     // operatorSession advances the revision on commit.
-    s.revision=0;
+    s.revision=old?.revision??0;
     s.stage="draft";
     check(seconds()<s.deadline);
     return save(raw,s,live);

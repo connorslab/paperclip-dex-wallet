@@ -1,7 +1,7 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const manifest=chrome.runtime.getManifest();
-const operator=["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37","0.8.38","0.8.39","0.8.40","0.8.41","0.8.42","0.8.43","0.8.44","0.8.45","0.8.46","0.8.47","0.8.48","0.8.49","0.8.50","0.8.51","0.8.52","0.8.53","0.8.54","0.8.55","0.8.56","0.8.57","0.8.58","0.8.59","0.8.60","0.8.61","0.8.62","0.8.63","0.8.64","0.8.65"].includes(manifest.version);
+const operator=["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37","0.8.38","0.8.39","0.8.40","0.8.41","0.8.42","0.8.43","0.8.44","0.8.45","0.8.46","0.8.47","0.8.48","0.8.49","0.8.50","0.8.51","0.8.52","0.8.53","0.8.54","0.8.55","0.8.56","0.8.57","0.8.58","0.8.59","0.8.60","0.8.61","0.8.62","0.8.63","0.8.64","0.8.65","0.8.66"].includes(manifest.version);
 const heading=$("review").querySelector("h2");
 let reviewTimer,cutoffTimer;
 async function walletHome(){
@@ -427,6 +427,7 @@ async function localDraft(pending,event,monero) {
       save.textContent="Preparing review…";
       const record=await vault.storage();
       raw=await reviewKey(record,pass);
+      const {withSwapLock}=await import("./operator-poll.mjs");
       if(monero){
         const live=()=>window===top&&!document.hidden&&!section.hidden&&!section.inert&&
           (!evm||check.checked)&&pending.expires>Date.now()&&hasOfferTime(pending.offer.expires);
@@ -435,35 +436,23 @@ async function localDraft(pending,event,monero) {
           if(!live()||JSON.stringify(current.pending)!==JSON.stringify(pending)||
             current.peerEvents?.[pending.offer.id]?.id!==event.id)throw Error();
           result.textContent="Opening Monero draft…";
-          return monero.openMoneroDraft(raw,pending,event,live);
+          return withSwapLock(pending.offer.id,()=>monero.openMoneroDraft(raw,pending,event,live));
         });
         if(!live())throw Error();
+        if(!row){result.textContent="This swap is updating. Try again in a moment.";return}
         await continueSwap(row,raw,record,pending);
         return;
       }
-      const {draftBid,resumeDrafts,openDirectDraft,fundedUtxo,privateEvm}=await import("./operator-peer.mjs");
+      const {openBidDraft}=await import("./operator-peer.mjs");
       const latest=await chrome.storage.session.get("pending");
       if(document.hidden||section.hidden||(evm&&!check.checked)||JSON.stringify(latest.pending)!==JSON.stringify(pending)||
         pending.expires<=Date.now())throw Error();
       const {reviewMarket}=await import("./trusted-input.mjs");
       const {fill}=await reviewMarket(pending,event);
-      let row;
-      if(swapUtxo(fill.pay)&&swapUtxo(fill.get)){
-        const {withSwapLock}=await import("./operator-poll.mjs");
-        row=await withSwapLock(fill.id,()=>openDirectDraft(raw,pending,event,fill));
-        if(!row){
-          result.textContent="This swap is updating. Try again in a moment.";
-          return;
-        }
-      }else{
-        const {operatorOffers}=await import("./recovery.mjs");
-        const find=async()=>(await resumeDrafts(raw,fill.id))[0];
-        const existing=(await operatorOffers(raw)).includes(fill.id)?await find():null;
-        const renew=fundedUtxo&&privateEvm&&existing?.stage==="draft"&&!existing.historyOnly&&!existing.route&&
-          existing.settlementAccount&&!existing.transfer&&(existing.receive!==fill.receive||existing.send!==fill.send||
-          existing.expires*1000<=Date.now()||!existing.approvals||swapUtxo(existing.pay)&&!existing.gasRequested);
-        if(!existing||renew)await draftBid(raw,pending,event,existing?.revision);
-        row=await find();
+      const row=await withSwapLock(fill.id,()=>openBidDraft(raw,pending,event,fill));
+      if(!row){
+        result.textContent="This swap is updating. Try again in a moment.";
+        return;
       }
       if(row&&(row.receive!==fill.receive||row.send!==fill.send)){
         result.textContent="This offer already has a swap at another amount. Open it in Swap activity.";
@@ -477,9 +466,10 @@ async function localDraft(pending,event,monero) {
       }
       result.textContent="Draft saved locally. Nothing sent.";
       pass.parentElement.hidden=save.hidden=true;
-    }catch{
+    }catch(error){
       if(!hasOfferTime(pending.offer.expires))return cutoff();
-      result.textContent=monero?"Could not open this Monero swap. Check your Monero connection and refresh the offer.":
+      result.textContent=error?.message==="deposit"?"Couldn’t verify an empty settlement account. Check the previous bid in Swap activity.":
+        monero?"Could not open this Monero swap. Check your Monero connection and refresh the offer.":
         "Could not open this swap. Check your password and refresh the offer.";
       save.disabled=evm&&!check.checked;
     }finally{

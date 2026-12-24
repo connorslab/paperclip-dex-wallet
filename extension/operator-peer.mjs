@@ -133,17 +133,70 @@ function evmBid(a,k){
   return encode(17,bidVersion(a),unhex(a.offer,28),600,a.receive,a.send,paying?null:text(a.destination),
     k.view,concat(pk,proof),text("nostr"),a.gasRequest??null);
 }
-// A direct bid can receive its first reply only before its own deadline.
-// An expired offer, a later protocol step or a deposit is not retryable here.
+// A live listing may outlast the taker's ten-minute reply window. Only
+// replace an unanswered local bid, never a contract or a recovery journal.
 export function retryableBid(s,now=seconds()){
-  return !!(s?.stage==="awaiting maker"&&s.route==="nostr-peer"&&!s.imported&&!s.historyOnly&&
-    s.approved?.kind===5&&direct(s.approved)&&s.messages?.length===2&&canApprove(s)&&
-    Number.isSafeInteger(s.deadline)&&s.deadline>0&&s.deadline<=now&&hasOfferTime(s.approved.expires,now)&&
-    s.outbox?.created_at===s.deadline-600&&s.outbox.id&&
-    ["Relay acknowledged","Delivery uncertain"].includes(s.receipt)&&
-    !s.btcLock&&!s.lock&&!s.makerProof&&!s.pendingTx&&!s.funding&&!s.fundingProof&&!s.settlement&&
-    !s.settlementAccount&&!s.transferPending&&!s.ownerPending&&!s.disclosed&&!s.xmrVersion&&
-    !s.resumeApproval?.fundingStarted&&!s.resumeApproval?.wire);
+  const a=s?.approved;
+  if(!a||s.route!=="nostr-peer"||s.imported||s.historyOnly||s.offer!==a.offer||
+    !Number.isSafeInteger(s.deadline)||s.deadline<=0||s.deadline>now||!hasOfferTime(a.expires,now)||
+    s.btcLock||s.lock||s.makerProof||s.pendingTx||s.funding||s.fundingProof||s.settlement||
+    s.transferPending||s.ownerPending||s.ownerHistory||s.ownerNotice||s.ownerPayout||s.arc||s.ready||
+    s.disclosed||s.refundHash||s.resumeApproval?.fundingStarted||s.resumeApproval?.wire||
+    s.acceptedAt||s.joint||s.pending||s.readySigned||s.peerLock||s.chainTx||s.payment||s.xmrTxid||
+    s.sweep||s.observedEvmLock||s.reportedEvmLock||s.fragments?.length||!s.messages?.[0])return false;
+  const unused=s.xmrVersion===1&&s.stage==="evm unused deposit";
+  const closed=unused||s.stage==="draft cancelled";
+  if(closed){
+    if(a.kind!==7||!s.settlementAccount)return false;
+  }else if(s.stage!=="awaiting maker"||!["Relay acknowledged","Delivery uncertain"].includes(s.receipt)||
+    s.xmrEvm||s.transferHistory)return false;
+  if(s.xmrVersion===1){
+    const leader=a.get==="XMR",other=leader?a.pay:a.get,e=s.xmrEvm;
+    if(!(leader||a.pay==="XMR")||!s.initialEvent||s.local!==a.taker||s.messages[0].id!==a.bid||
+      s.deadline!==s.messages[0].sent+600||s.messages.length!==(a.kind===5&&leader?1:5)||
+      s.transferHistory||s.pending!==false||s.readySigned!==false||a[leader?"follower":"leader"])return false;
+    if(a.kind===5)return !s.settlementAccount&&isUtxoChain(other);
+    return !!(a.kind===7&&evmAsset(other)&&s.settlementAccount?.address===s.account&&s.account&&
+      (!closed||(unused||s.evmComplete)&&e?.expiredBid&&e.expiredFrom==="awaiting maker"&&
+        e.outcome==="unused"&&!e.attempt&&!s.outbox?.length));
+  }
+  if(s.xmrVersion||s.xmrEvm||s.messages.length!==2||!canApprove(s))return false;
+  if(closed)return !s.outbox&&s.receipt==="No lock submitted from this wallet";
+  return !!(s.outbox?.created_at===s.deadline-600&&s.outbox.id&&
+    (a.kind===5&&direct(a)&&!s.settlementAccount||settlementSession(s)&&!evmPayer(a)));
+}
+
+// The old account must be clear on both providers. A UI balance, an expired
+// timer or a cancelled label alone cannot retire an EVM deposit.
+export async function checkRetryAccount(s,external){
+  try{await requireEmptyAccount(s,external)}catch{throw Error("deposit")}
+}
+async function requireEmptyAccount(s,external){
+  const d=s.settlementAccount;
+  check(retryableBid(s)&&d&&d.external===external&&d.chain===([s.approved.pay,s.approved.get].includes("ETH")?1:5042));
+  const history=s.xmrEvm?.history??s.transferHistory??{};
+  const returned=history.withdraw;
+  check(Object.keys(history).every(k=>k==="withdraw")&&(!returned||
+    returned.destination===external&&Number.isSafeInteger(returned.nonce)&&returned.nonce>=0&&returned.hash));
+  const nonce=returned?"0x"+(returned.nonce+1).toString(16):"0x0";
+  const {depositKey}=await import("./settlement-deposit.mjs");
+  const key=depositKey(d);
+  const {finalizedSnapshot}=await import("./evidence/finalized.mjs");
+  const readers=[reader(0,d.chain),reader(1,d.chain)];
+  await finalizedSnapshot(d.chain,readers,async(provider,{head})=>{
+    check(Number(head.timestamp)>=s.deadline);
+    const read=method=>provider.request({method,params:[d.address,head.number]});
+    check(await read("eth_getBalance")==="0x0"&&await read("eth_getTransactionCount")===nonce);
+    return true;
+  });
+  await Promise.all(readers.map(async read=>{
+    const height=await read("eth_blockNumber");
+    check(/^0x[1-9a-f][0-9a-f]*$/.test(height));
+    await Promise.all([height,"pending"].map(async tag=>{
+      check(await read("eth_getBalance",d.address,tag)==="0x0"&&await read("eth_getTransactionCount",d.address,tag)===nonce);
+    }));
+  }));
+  check(!(await chrome.storage.local.get(key))[key]&&!(await chrome.storage.session.get("depositBids")).depositBids?.[s.offer]);
 }
 export async function draftBid(raw,pending,event,replaceRevision){
   if(privateEvm&&settlementPair(pending.offer)){
@@ -165,13 +218,15 @@ async function saveDraft(raw,pending,event,replaceRevision){
     const old=await operatorSession(raw,fill.id);
     check(fundedUtxo&&(direct(fill)||privateEvm&&settlementPair(fill))&&old?.revision===replaceRevision&&
       old.approved.maker===maker&&old.approved.pay===fill.pay&&old.approved.get===fill.get);
-    if(!retryableBid(old,now))check(old.stage==="draft"&&!old.historyOnly&&!old.imported&&!old.resumeApproval&&!old.route&&
+    const retry=retryableBid(old,now);
+    if(!retry)check(old.stage==="draft"&&!old.historyOnly&&!old.imported&&!old.resumeApproval&&!old.route&&
       !old.receipt&&!old.pendingTx&&!old.funding&&old.outbox&&old.messages.length===2&&
       (old.deadline<=now||!old.verifiedOffer||old.approved.receive!==fill.receive||old.approved.send!==fill.send||
        old.settlementAccount&&isUtxoChain(old.approved.pay)&&!old.approved.gasRequest));
     if(old.settlementAccount){
       check(old.settlementAccount.external===recipient&&!old.transferPending);
-      s.settlementAccount=old.settlementAccount;
+      if(retry)await checkRetryAccount(old,recipient);
+      else s.settlementAccount=old.settlementAccount;
     }
     s.revision=old.revision;
   }
@@ -258,12 +313,13 @@ export async function resumeDrafts(raw,offer){
 }
 
 // Called under the offer lock by both single-offer review and Smart Buy.
-export async function openDirectDraft(raw,pending,event,fill){
-  check(direct(fill)&&fill.id===pending.offer.id);
+export async function openBidDraft(raw,pending,event,fill){
+  check((direct(fill)||settlementPair(fill))&&fill.id===pending.offer.id);
   const s=await operatorSession(raw,fill.id);
   if(s?.stage==="draft")check(!s.resumeApproval&&!s.transferPending);
   const edit=s?.stage==="draft"&&!s.route&&!s.historyOnly&&!s.imported&&
-    (s.deadline<=seconds()||!s.verifiedOffer||s.approved.send!==fill.send||s.approved.receive!==fill.receive);
+    (s.deadline<=seconds()||!s.verifiedOffer||s.approved.send!==fill.send||s.approved.receive!==fill.receive||
+      s.settlementAccount&&isUtxoChain(s.approved.pay)&&!s.approved.gasRequest);
   const retry=retryableBid(s);
   if(!s||edit||retry)await draftBid(raw,pending,event,s?.revision);
   if(retry){

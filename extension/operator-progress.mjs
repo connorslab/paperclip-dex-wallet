@@ -114,7 +114,9 @@ function moneroProgress(row){
   const evmDepth=chain?undefined:lockDepth(row.makerProof,first,lock);
   const lockVerified=txid(lock)&&(chain?row.lockDepth>=6:!!evmDepth||evmIds.lock===lock||!!row.settlement||stage==="evm lock confirmed");
   const xmrVerified=txid(xmrTxid)&&xmrDepth>=10;
-  const claimed=txid(row.settlement)||txid(sweep)||complete&&!closed;
+  const claim=chain&&asset==="XMR"&&!refund&&txid(row.observedClaim)?row.observedClaim:undefined;
+  const verified=!!claim&&claim===row.verifiedClaim;
+  const claimed=verified||txid(row.settlement)||txid(sweep)||complete&&!closed;
   const firstDone=lockVerified||txid(xmrTxid);
   const index=closed||stage==="draft"||stage==="awaiting maker"?0:
     complete||sweep||/^evm (payout|fee|withdraw)/.test(stage)?4:
@@ -129,6 +131,7 @@ function moneroProgress(row){
     else if(index===2&&stage==="monero lock submitted"&&xmrDepth===undefined)title="Waiting for release";
     else if(index===2&&txid(xmrTxid))title="Verifying the XMR lock";
     else if(index===2&&stage!=="monero lock prepared")title=pay==="XMR"?"Preparing the XMR lock":"Waiting for XMR lock";
+    else if(index===3&&claim)title=verified?"Collecting XMR":"Confirming "+first+" claim";
     else if(index===3&&stage==="contract notice")title=row.noticePending?"Sending release":"Waiting for the maker to claim";
     else if(index===3&&stage==="monero lock submitted")title="Waiting for release";
     else if(stage==="monero sweep submitted")title="Confirming XMR transfer";
@@ -144,6 +147,7 @@ function moneroProgress(row){
     stage==="chain lock pending"?"Check submission":"Awaiting confirmation",vout);
   if(evmDepth)locks[0].proof=row.makerProof;
   add("XMR lock",xmrTxid,Number.isSafeInteger(xmrDepth)?count(xmrDepth):"Awaiting confirmation");
+  if(claim)add(first+" claim",claim,verified?"Confirmed":"Awaiting confirmation",0);
   for(const [key,label] of Object.entries({claim:"claim",refund:"refund",refundSpend:"refund payout",swipe:"timeout payout"})){
     const id=chainIds[key];
     add(first+" "+label,id,row.payout===id?"Confirmed":stage==="chain "+key+" pending"?"Check submission":"Submitted");
@@ -158,7 +162,8 @@ function moneroProgress(row){
   const depth=index===2&&txid(xmrTxid)?xmrDepth:index===4&&txid(sweep)?confirmations:undefined;
   const meter=!complete&&Number.isSafeInteger(depth)&&depth>=0&&depth<10?
     {label:index===2?"XMR lock confirmations":"XMR transfer confirmations",depth}:undefined;
-  const target=chain&&index===1&&!firstDone&&txid(lock)?{coin:first,txid:lock,index:vout}:
+  const target=index===3&&claim&&!verified?{coin:first,txid:claim,index:0}:
+    chain&&index===1&&!firstDone&&txid(lock)?{coin:first,txid:lock,index:vout}:
     chain&&/^chain (claim|refund|refundSpend|swipe) submitted$/.test(stage)?
       {coin:first,txid:chainIds[stage.split(" ")[1]],index:0}:undefined;
   return {names,title,index,complete,warning:swiped||!!uncertain||refund&&!complete,locks,meter,target,
@@ -353,7 +358,8 @@ export function renderProgress(row,{el,button}){
   const finalized=index===1&&locks[0]?.proof;
   if(target||saved||finalized){
     const meter=el("div","","swap-depth"),line=el("div"),bar=el("progress");
-    const label=saved?.label??(finalized?network(finalized.asset):target.evm?network(target.coin):target.coin)+" confirmations";
+    const label=target&&target.txid===row.observedClaim?target.coin+" claim confirmations":
+      saved?.label??(finalized?network(finalized.asset):target.evm?network(target.coin):target.coin)+" confirmations";
     bar.max=finalized||target?.evm?1:saved?10:6;
     bar.setAttribute("aria-label",label);
     bar.hidden=!saved&&!finalized;

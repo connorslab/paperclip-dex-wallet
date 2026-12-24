@@ -157,10 +157,13 @@ function checkPlan(plan,q) {
 }
 
 // A history hit is only a reason to wait. Only readXmrChain can confirm it.
-async function seen(q,script,txid) {
+async function scriptHistory(q,script) {
   const r=await native({type:"wallet",coin:q.coin,endpoint:q.server,op:"swap-history",script});
   check(!r?.error && Array.isArray(r?.rows)&&r.rows.length<=128,"wallet history");
-  return r.rows.some(row=>row.txid===txid);
+  return r.rows;
+}
+async function seen(q,script,txid) {
+  return (await scriptHistory(q,script)).some(row=>row.txid===txid);
 }
 
 export async function advanceXmrChain(raw,session,grant,live) {
@@ -296,12 +299,22 @@ export async function advanceXmrChain(raw,session,grant,live) {
       if(proof.status==="lock"&&proof.available&&proof.remaining>0)return message("claimNotice");
     } else return navigator.locks.request("addresses-"+q.fingerprint,()=>submit("lock"));
   }
-  if(!await seen(q,t.lock.script,t.lock.txid))return s;
+  const rows=await scriptHistory(q,t.lock.script);
+  if(!rows.some(row=>row.txid===t.lock.txid))return s;
+  // Display only the exact contract spend. A history hit never authorizes
+  // collection. readXmrChain still verifies depth, inclusion and witness.
+  if(leader&&payloads.length===3){
+    const observed=rows.some(row=>row.txid===t.claim.id)&&!rows.some(row=>row.txid===t.refund.id);
+    const claim=observed?t.claim.id:null;
+    if((s.observedClaim??null)!==claim)await save({observedClaim:claim,verifiedClaim:null});
+  }
   const state=await readXmrChain(raw,s,io);
   check(state.lockTxid===t.lock.txid&&(!s.lock||s.lock===t.lock.txid),"changed script lock");
   // Record the first verified depth for display. Every settlement decision
   // still uses the fresh proof above, never the saved count.
   if(!s.lock||s.lockDepth===undefined)await save({lock:t.lock.txid,lockDepth:state.lockDepth});
+  if(leader&&state.status==="claim"&&s.verifiedClaim!==state.txid)
+    await save({verifiedClaim:state.txid});
   if(state.status==="claim"||state.status==="refundSpend") {
     const sweep=leader===(state.status==="claim");
     if(!sweep)return save({stage:leader?"recovered":coin+" received",payout:state.txid,

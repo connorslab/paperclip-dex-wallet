@@ -1,7 +1,7 @@
 import {lockReason} from "./lock-policy.mjs";
 // Private offer review. Inputs come from the pending review, never from a
 // page-supplied maker, settlement account, transport or approval.
-import {armed,fundedUtxo,privateEvm} from "./operator-peer.mjs";
+import {armed,fundedUtxo,privateEvm,retryableBid} from "./operator-peer.mjs";
 import {channel} from "./broadcast.mjs";
 import {secp256k1 as ec} from "./crypto-lib.js";
 import {openEvent} from "./envelope.mjs";
@@ -59,10 +59,21 @@ export async function openMoneroDraft(raw,pending,event,live,firstHeight) {
   const {maker,fill,external,needsAccount,reason}=await reviewMoneroEntry(request,ad);
   if (reason || needsAccount || !maker || !current()) throw Error("Unavailable Monero draft");
   const {draftMonero}=await import("./operator-xmr.mjs");
-  const {moneroRow}=await import("./operator-xmr-auto.mjs");
+  const {moneroRow,identity}=await import("./operator-xmr-auto.mjs");
   const existing=await operatorSession(raw,o.id);
   if (!current()) throw Error("Expired Monero review");
-  const s=existing??await draftMonero(raw,fill,ad,maker,external,current,firstHeight);
+  const retry=retryableBid(existing);
+  const s=existing&&!retry?existing:
+    await draftMonero(raw,fill,ad,maker,external,current,firstHeight,existing?.revision);
+  if(retry){
+    const id=await identity(existing);
+    await navigator.locks.request("paperclip-wallet-view",async()=>{
+      const {lockGrants={}}=await chrome.storage.session.get("lockGrants");
+      if(lockGrants[id]?.id!==id||lockGrants[id].mode!=="completion")return;
+      delete lockGrants[id];
+      await chrome.storage.session.set({lockGrants});
+    });
+  }
   const a=s.approved;
   if (!current() || s.xmrVersion!==1 || s.offer!==o.id || a.maker!==maker ||
       a.get!==o.get || a.pay!==o.pay || a.receive!==fill.receive || a.send!==fill.send ||

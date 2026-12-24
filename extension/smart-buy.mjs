@@ -3,7 +3,7 @@
 import {storage,sessionRaw,watch} from "./vault.mjs";
 import {addresses} from "./receive.mjs";
 import {operatorSession} from "./recovery.mjs";
-import {draftBid,resumeDrafts,openDirectDraft} from "./operator-peer.mjs";
+import {openBidDraft,retryableBid} from "./operator-peer.mjs";
 import {reviewMarket} from "./trusted-input.mjs";
 import {lockQuote,approveSwap,fundingConsent} from "./operator-auto.mjs";
 import {reviewMoneroEntry,openMoneroDraft} from "./operator-xmr-entry.mjs";
@@ -94,12 +94,11 @@ async function prepare(raw,account,state,live){
     const id=fill.id;
     const leg=await withSwapLock(id,async()=>{
       check(live());
-      const direct=!xmr&&!evm(pay)&&!evm(get);
-      const s=direct?null:await operatorSession(raw,id);
-      check(!s||s.stage==="draft"&&!s.historyOnly&&!s.route&&!s.resumeApproval&&!s.transferPending&&!s.imported,"existing");
+      const s=await operatorSession(raw,id);
+      check(!s||retryableBid(s)||s.stage==="draft"&&!s.historyOnly&&!s.route&&!s.resumeApproval&&!s.transferPending&&!s.imported,"existing");
       let row;
-      if(direct)row=await openDirectDraft(raw,request,event,fill);
-      else if(xmr){
+      if(!xmr)row=await openBidDraft(raw,request,event,fill);
+      else{
         // New legs can scan from the same verified height. Saved drafts keep
         // their original anchor. Never accept a height from the site.
         if(!s)firstHeight??=await xmrAnchor();
@@ -114,9 +113,6 @@ async function prepare(raw,account,state,live){
           if(balance.status==="rejected")throw balance.reason;
           row=opened.value;
         }else row=await draft;
-      }else{
-        if(!s)await draftBid(raw,request,event);
-        [row]=await resumeDrafts(raw,id);
       }
       check(row?.approvals&&row.stage==="draft"&&!row.route&&!row.autoId&&!row.historyOnly&&
         row.send===fill.send&&row.receive===fill.receive&&row.asset===get&&row.pay===pay&&
