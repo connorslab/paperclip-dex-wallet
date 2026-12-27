@@ -105,6 +105,8 @@ def firefox():
                 z.writestr(name,data)
             z.writestr("fixture.js", """
               window.addEventListener("load",async () => {
+                if (document.hidden)
+                  await new Promise(done => document.addEventListener("visibilitychange", done, {once:true}));
                 const wallet=location.pathname==="/wallet.html";
                 for(let i=0; i<200; i++){
                   if(("""+check+""") && (!wallet||document.body.innerText.includes("Create wallet"))){
@@ -123,26 +125,28 @@ def firefox():
             z.writestr("launch.js", """
               browser.runtime.onInstalled.addListener(async () => {
                 for(const page of ["settings","popup","wallet"])
-                  await browser.tabs.create({url:browser.runtime.getURL(page+".html")});
+                  await browser.tabs.create({active:false, url:browser.runtime.getURL(page+".html")});
               });
             """)
         wait = WebDriverWait(browser, 25)
         assert browser.install_addon(str(fixture), temporary=True)==aid
         wait.until(lambda d:len(d.window_handles)>=4)
         from urllib.parse import unquote
-        pages = {}
+        # Finish each screen before switching. Hiding the wallet cancels restore.
+        checked = set()
         for handle in browser.window_handles:
             browser.switch_to.window(handle)
             url = browser.current_url
-            if url.startswith("moz-extension:"):
-                pages[url.split("#")[0].rsplit("/", 1)[1]] = handle
-        for name in screens:
-            browser.switch_to.window(pages[name+".html"])
+            if not url.startswith("moz-extension:"):
+                continue
+            name = url.split("#")[0].rsplit("/", 1)[1].removesuffix(".html")
+            checked.add(name)
             print("Check",name,flush=True)
             url = WebDriverWait(browser, 120).until(lambda d: d.current_url if "#" in d.current_url else False)
             status = unquote(url.split("#",1)[1])
             if status != "passed":
                 return name + " " + status
+        assert checked == set(screens), checked
         return "passed"
 
 result = chromium() if target == "chromium" else firefox()
