@@ -1093,6 +1093,9 @@ header span {box-shadow:inset 0 0 0 1px #ffbd893d;border-radius:7px}
 .connections details a{color:#98410d;text-underline-offset:3px;font-weight:650}
 .connections .setup-check p{line-height:1.5}
 .connections .setup-check #route-state:empty{display:none}
+.connections #route-state:not(:empty){margin:10px 0;padding:10px 12px;border-radius:10px;background:#edf3f6;color:#224058}
+.connections #route-state[data-state="ok"]{background:#e6f5ef;color:#115a45}
+.connections #route-state[data-state="retry"]{background:#fff0df;color:#883700}
 .connections .setup-check button:disabled{opacity:.65;cursor:wait}
 
 .coin-card .send-amount-head{display:flex;align-items:center;justify-content:space-between;margin:10px 0 4px;font-size:13px;font-weight:700}

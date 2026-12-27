@@ -84,6 +84,7 @@ async function readiness({pay,get}){
       const {xmrConfig,xmrAccount}=await api.storage.local.get(['xmrConfig','xmrAccount']);
       const server=xmrConfig?.mode??(xmrAccount?'linked':'default');
       check(server==='default');
+      reason='xmr-nodes';
       const head=await monero({type:'monero-settlement',op:'tip',server});
       check(head?.verified===true&&head.height-head.firstHeight===10);
     }

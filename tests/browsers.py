@@ -8,6 +8,7 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 test = (root / "tests/browser.js").read_text(encoding="utf-8")
+setup = (root / "tests/setup.js").read_text(encoding="utf-8")
 target = sys.argv[1]
 assert target in ("chromium", "firefox")
 package = root / "dist" / f"paperclip-dex-wallet-{target}.zip"
@@ -63,6 +64,8 @@ def chromium():
                     page.wait_for_timeout(50)
                 else:
                     raise AssertionError(name)
+                if name == "settings":
+                    assert page.evaluate(setup) == "passed"
             page.wait_for_selector("text=Create wallet")
             return page.evaluate(test)
 
@@ -105,7 +108,8 @@ def firefox():
                 const wallet=location.pathname==="/wallet.html";
                 for(let i=0; i<200; i++){
                   if(("""+check+""") && (!wallet||document.body.innerText.includes("Create wallet"))){
-                    const status=wallet ? await ("""+test+""")() : "passed";
+                    const status=wallet ? await ("""+test+""")() :
+                      location.pathname==="/settings.html" ? await ("""+setup+""")() : "passed";
                     location.hash=encodeURIComponent(status);
                     return;
                   }

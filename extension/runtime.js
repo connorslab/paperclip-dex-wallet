@@ -17589,6 +17589,7 @@ zoo`.split("\n"));
         const { xmrConfig, xmrAccount } = await api.storage.local.get(["xmrConfig", "xmrAccount"]);
         const server = xmrConfig?.mode ?? (xmrAccount ? "linked" : "default");
         check7(server === "default");
+        reason = "xmr-nodes";
         const head = await monero({ type: "monero-settlement", op: "tip", server });
         check7(head?.verified === true && head.height - head.firstHeight === 10);
       }

@@ -7,7 +7,13 @@ function normalize(value){
 async function init(){
   const {wsURL}=await import("./browser-net/transport.mjs");
   let revision=0;
-  const changed=()=>{revision++;$('status').classList.remove('saved');$('status').textContent='Unsaved changes'};
+  let savedRevision=0;
+  const changed=()=>{
+    revision++;
+    $('route-state').textContent='';
+    $('status').classList.remove('saved');
+    $('status').textContent='Unsaved changes';
+  };
   function valid(value){
     try{wsURL(value);return true}catch{return false}
   }
@@ -146,6 +152,8 @@ async function init(){
       }
       await chrome.storage.local.set({servers,autoRefresh,autoXmr,xmrConfig});
       if(revision===saving){
+        savedRevision=saving;
+        $('route-state').textContent='';
         $('status').classList.add('saved');
         $('status').textContent='Connections saved on this device.';
       }
@@ -153,13 +161,14 @@ async function init(){
     finally{$('save').disabled=false}
   };
   $('reset').onclick=()=>{mode.value='default';show();$('auto').checked=true;$('auto-xmr').checked=false;for(const c of Object.keys(defaults)){const m=$(c+'-mode');m.value='default';m.onchange()}};
+  setupCheck(()=>revision===savedRevision?revision:null);
 }
 init();
 
 document.getElementById("back-wallet").onclick=()=>location.replace("popup.html");
 document.getElementById("wallet-home").onclick=()=>location.replace("wallet.html");
 
-{
+function setupCheck(savedRevision){
   const pair=document.querySelector("#check-route"),check=document.querySelector("#test-route");
   const note=document.querySelector("#route-state");
   const assets=["XBT","BTC","LTC","XMR","ETH","USDC"];
@@ -170,23 +179,54 @@ document.getElementById("wallet-home").onclick=()=>location.replace("wallet.html
       pair.add(new Option(label(a)+" ↔ "+label(b),a+"-"+b));
     }
   });
-  pair.onchange=()=>{note.textContent=""};
+  const report=(message,state="")=>{
+    note.dataset.state=state;
+    note.textContent=message;
+  };
+  pair.onchange=()=>report("");
+  check.disabled=false;
   check.onclick=async()=>{
+    const current=savedRevision();
+    if(current===null)return report("Save changes before checking this pair.","retry");
     const [pay,get]=pair.value.split("-");
     check.disabled=pair.disabled=true;
-    note.textContent="Checking backup storage and settlement networks…";
-    const result=await globalThis.paperclip.dispatch({type:"wallet-readiness",pay,get}).catch(()=>null);
-    check.disabled=pair.disabled=false;
-    if(result?.ready===true){
-      note.textContent="Local checks passed. The wallet rechecks the offer and network before signing.";
-    }else if(result?.reason==="nodes"){
-      note.textContent="Could not verify a network for this pair. Test the servers and try again.";
-    }else if(result?.reason==="xmr"){
-      note.textContent="Choose Public RPC with fallback for Monero and save. Two synced nodes must agree.";
-    }else if(result?.reason==="backup"){
-      note.textContent="Couldn’t verify an encrypted backup. Check browser storage and permissions.";
-    }else{
-      note.textContent="Could not complete the check. Reopen the extension and retry.";
+    check.setAttribute("aria-busy","true");
+    report("Checking "+label(pay)+" and "+label(get)+"…");
+    const coins=[pay,get].filter(c=>Object.hasOwn(defaults,c));
+    const run=async()=>{
+      const {servers={}}=await chrome.storage.local.get("servers");
+      const dispatch=globalThis.paperclip.dispatch;
+      const [result,...checks]=await Promise.all([
+        dispatch({type:"wallet-readiness",pay,get}),
+        ...coins.map(coin=>dispatch({type:"wallet",op:"test",coin,endpoint:servers[coin]??defaults[coin]}).catch(()=>null))
+      ]);
+      if(!result?.ready)return result;
+      const failed=coins.filter((coin,i)=>!Number.isSafeInteger(checks[i]?.height)||checks[i].height<=0||checks[i].error);
+      return failed.length?{reason:"server",failed}:result;
+    };
+    let timer;
+    try{
+      const timeout=[pay,get].includes("XMR")?90000:30000;
+      const result=await Promise.race([run(),new Promise(resolve=>{
+        timer=setTimeout(()=>resolve({reason:"timeout"}),timeout);
+      })]);
+      if(savedRevision()!==current)return;
+      if(result?.ready===true)return report("Checks passed for "+label(pay)+" ↔ "+label(get)+". The wallet checks again before signing.","ok");
+      if(result?.reason==="server")return report("Check the saved "+result.failed.join(" and ")+" connection below, then retry.","retry");
+      const messages={
+        nodes:"Couldn’t verify the settlement networks. Retry in a moment.",
+        xmr:"Choose Public RPC with fallback for Monero, then save and retry.",
+        "xmr-nodes":"Couldn’t confirm the Monero height with two synced nodes. Test Monero below and retry.",
+        backup:"Couldn’t write to backup storage. Check browser storage and permissions.",
+        timeout:"Network checks timed out. Try again."
+      };
+      report(messages[result?.reason]??"Check unavailable. Reopen Connections and retry.","retry");
+    }catch{
+      if(savedRevision()===current)report("Check unavailable. Reopen Connections and retry.","retry");
+    }finally{
+      clearTimeout(timer);
+      check.removeAttribute("aria-busy");
+      check.disabled=pair.disabled=false;
     }
   };
 }
