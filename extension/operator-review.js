@@ -102,6 +102,12 @@ function installPayMax(){
     const valid=()=>ticket===revision&&!document.hidden&&box.contains(max)&&box.isConnected&&
       pay===symbol("pay")&&get===symbol("get")&&input.value===initial&&byId("target")?.value===target;
     const retry="Couldn’t check the balance and fees. Try Max again.";
+    const keyboard=event.detail===0&&document.activeElement===max;
+    // Disabling Max can drop keyboard focus. Respect navigation during the check.
+    function restoreFocus(field){
+      if(keyboard&&document.hasFocus()&&[document.body,max].includes(document.activeElement))
+        field.focus({preventScroll:true});
+    }
     max.disabled=true;
     max.setAttribute("aria-busy","true");
     max.textContent="•••";
@@ -142,6 +148,7 @@ function installPayMax(){
           const field=wasTarget?targetField:input;
           field.value=wasTarget?target:initial;
           field.dispatchEvent(new Event("input",{bubbles:true}));
+          restoreFocus(max);
           return status("Max can’t cover this split. Try Single.",true);
         }
         input.value=format(atoms);
@@ -152,6 +159,7 @@ function installPayMax(){
         count=legs;
       }
       status("Estimated max · "+(pay==="ETH"||pay==="USDC"?"Gas reserved":"Network fees reserved"));
+      restoreFocus(input);
     }catch{if(valid())status(retry,true)}
     finally{
       clearTimeout(timer);
@@ -160,6 +168,7 @@ function installPayMax(){
         max.textContent="Max";
         max.removeAttribute("aria-busy");
         if(!valid())status();
+        else restoreFocus(max);
       }
     }
   });
