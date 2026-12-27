@@ -37,6 +37,20 @@ async () => {
     const before = calls;
     await run("Save changes");
     if (calls !== before) throw Error("unsaved server request");
+    const mode = id("xmr-mode"), probe = id("xmr-test"), replies = [];
+    globalThis.paperclip = {dispatch: () => new Promise(resolve => replies.push(resolve))};
+    probe.click();
+    for (const value of ["us.node.monero.one", "default"]) {
+      mode.value = value;
+      mode.dispatchEvent(new Event("change"));
+    }
+    probe.click();
+    if (replies.length !== 2) throw Error("Monero connection retry");
+    replies[1]({server:"new.example.test",height:200});
+    await Promise.resolve();
+    replies[0]({server:"old.example.test",height:100});
+    await Promise.resolve();
+    if (!id("xmr-result").textContent.includes("new.example.test")) throw Error("stale Monero response");
     return "passed";
   } catch (e) {
     return "setup check failed at " + e.message;

@@ -28,7 +28,10 @@ async function init(){
   const {xmrConfig,xmrAccount}=await chrome.storage.local.get(['xmrConfig','xmrAccount']);
   const mode=$('xmr-mode'),test=$('xmr-test'),result=$('xmr-result');
   mode.value=xmrConfig?.mode??(xmrAccount?'linked':'default');
+  // A user can switch back to a previous server before its first check settles.
+  let xmrCheck=0;
   const show=()=>{
+    xmrCheck++;
     $('xmr-description').textContent=mode.value==='linked'
       ? 'The previous external wallet is separate. Choose a server to switch to your built-in Monero account. Your external funds stay in the original wallet.'
       : (mode.value==='default'?'Monero.one → Seth for Privacy. Swaps check two nodes, with xmr.marritt.ca as backup. ':'Only '+mode.value+' will be contacted for sync. Choose the default for swaps. ')+
@@ -39,15 +42,21 @@ async function init(){
   show();
   mode.onchange=()=>{show();changed()};
   test.onclick=async()=>{
-    const server=mode.value;
+    const request=++xmrCheck,server=mode.value,focused=document.activeElement===test;
     test.disabled=true;
     result.textContent='Checking Monero…';
     try{
       const response=await globalThis.paperclip.dispatch({type:'monero',op:'test',server});
-      if(mode.value!==server)return;
+      if(request!==xmrCheck)return;
       result.textContent=response?.height?'Verified mainnet · '+response.server+' · Block '+response.height:'Could not verify a synced Monero daemon.';
-    }catch{if(mode.value===server)result.textContent='Could not reach a synced node. Check the selected server and retry.'}
-    finally{test.disabled=mode.value==='linked'}
+    }catch{
+      if(request===xmrCheck)result.textContent='Could not reach a synced node. Check the selected server and retry.';
+    }finally{
+      if(request===xmrCheck){
+        test.disabled=mode.value==='linked';
+        restoreCheckFocus(test,result,focused);
+      }
+    }
   };
   const {servers={},autoRefresh=true,autoXmr=false}=await chrome.storage.local.get(['servers','autoRefresh','autoXmr']);
   $('auto').checked=autoRefresh===true;
@@ -176,6 +185,13 @@ init();
 document.getElementById("back-wallet").onclick=()=>location.replace("popup.html");
 document.getElementById("wallet-home").onclick=()=>location.replace("wallet.html");
 
+function restoreCheckFocus(button,note,focused){
+  if(focused&&document.activeElement===document.body)button.focus({preventScroll:true});
+  if(document.activeElement===button&&note.textContent&&button.getBoundingClientRect().bottom>0){
+    note.scrollIntoView({block:"nearest"});
+  }
+}
+
 function setupCheck(savedRevision){
   const pair=document.querySelector("#check-route"),check=document.querySelector("#test-route");
   const note=document.querySelector("#route-state");
@@ -238,10 +254,7 @@ function setupCheck(savedRevision){
       check.removeAttribute("aria-busy");
       check.disabled=pair.disabled=false;
       check.textContent="Check setup";
-      if(focused&&document.activeElement===document.body)check.focus({preventScroll:true});
-      if(document.activeElement===check&&note.textContent&&check.getBoundingClientRect().bottom>0){
-        note.scrollIntoView({block:"nearest"});
-      }
+      restoreCheckFocus(check,note,focused);
     }
   };
 }
