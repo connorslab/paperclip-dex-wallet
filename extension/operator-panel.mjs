@@ -747,7 +747,11 @@ export function panel(slot,account,record,visible,{el,button},directView){
           if(!send.isConnected)return;
           deadline.classList.add("expired");
           deadline.textContent="Quote expired. Refresh the total to approve.";
-          send.replaceWith(act("Review total",loadQuote));
+          const focused=document.activeElement===send;
+          const refresh=act("Review total",loadQuote);
+          refresh.setAttribute("aria-describedby",deadline.id);
+          send.replaceWith(refresh);
+          if(focused)refresh.focus({preventScroll:true});
         },Math.max(0,expires-Date.now()));
       }
     }
