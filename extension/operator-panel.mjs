@@ -611,7 +611,12 @@ export function panel(slot,account,record,visible,{el,button},directView){
       // amounts in view and reserve the timeline for submitted bids.
       if(parent===body){
         card.remove();
-        header.querySelector("h3").textContent="Review swap";
+        const heading=header.querySelector("h3");
+        heading.textContent="Review swap";
+        if(overview){
+          heading.tabIndex=-1;
+          heading.focus({preventScroll:true});
+        }
         parent.append(identifiers);
       }
       let attempts=0;
