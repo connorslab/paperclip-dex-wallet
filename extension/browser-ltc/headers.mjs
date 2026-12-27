@@ -4,9 +4,12 @@ import {decode} from "../browser-net/headers.mjs";
 import {scrypt} from "./scrypt.mjs";
 import seed from "./seed.mjs";
 
-export const START=3227616, END=START+10*2016-1;
+// Keep the original pin for historical settlement evidence. The newer
+// retarget boundary is also checked by walking forward from the original.
+export const START=3227616, RECENT=3235680, END=RECENT+10*2016-1;
+const RECENT_PIN="3a076d350659bb21304215d8afcf35d19d687aae03561395a0e2e6376914fffa";
 const PIN="2faa8c391930b2d9071ca5f2066b55220f78aa5ae6fbef24738403e33f7bf6b9";
-const BASE=START-11, LIMIT=(1n<<236n)-1n, PERIOD=2016*150;
+const LIMIT=(1n<<236n)-1n, PERIOD=2016*150;
 
 function compact(target){
   let size=Math.ceil(target.toString(2).length/8);
@@ -46,7 +49,8 @@ export async function verifyHeaders(net,at,now=Math.floor(Date.now()/1000)){
   const {height,tip}=net;
   check(integer(height,START,END)&&hash(tip)&&(at===undefined||integer(at,START,height)));
   const blocks=[];
-  const from=BASE+seed.length;
+  const checkpoint=(at??height)>=RECENT?RECENT:START;
+  const base=checkpoint-11,from=START-11+seed.length;
   async function append(start,list){
     for(let i=0;i<list.length;i+=32){
       const group=list.slice(i,i+32);
@@ -62,7 +66,7 @@ export async function verifyHeaders(net,at,now=Math.floor(Date.now()/1000)){
   // Never use a cached suffix after a reorg. A reorg through the bundled
   // seed itself requires a refreshed seed, not a weaker checkpoint.
   async function download(start){
-    blocks.length=start-BASE;
+    blocks.length=start-base;
     for(let h=start;h<=height;){
       const n=Math.min(512,height-h+1), list=await net.batch(h,n);
       check(Array.isArray(list)&&integer(list.length,Math.min(n,64),n));
@@ -70,12 +74,12 @@ export async function verifyHeaders(net,at,now=Math.floor(Date.now()/1000)){
       h+=list.length;
     }
   }
-  await append(BASE,seed.slice(0,height-BASE+1));
+  await append(base,seed.slice(checkpoint-START,height-START+12));
   let cursor=from;
   while(cursor<=height&&cache.has(cursor))blocks.push(cache.get(cursor++));
   if(cursor<=height)await download(cursor);
   if(cursor>from&&(blocks.at(-1).digest!==tip||
-      (cursor<=height&&blocks[cursor-BASE].prev!==blocks[cursor-BASE-1].digest))){
+      (cursor<=height&&blocks[cursor-base].prev!==blocks[cursor-base-1].digest))){
     await download(from);
   }
 
@@ -83,12 +87,13 @@ export async function verifyHeaders(net,at,now=Math.floor(Date.now()/1000)){
   let last,epoch;
   const medians=[];
   for(const [i,b] of blocks.entries()){
-    const h=BASE+i;
+    const h=base+i;
     check((!last||b.prev===last.digest)&&b.time<=now+7200);
     if(h===START)check(b.digest===PIN);
+    if(h===RECENT)check(b.digest===RECENT_PIN);
     const parent=times.length===11?median(times):null;
     medians.push(parent);
-    if(h>START){
+    if(h>checkpoint){
       const expected=h%2016===0?retarget(last.bits,last.time-epoch):last.bits;
       check(b.bits===expected&&b.time>parent);
     }
@@ -101,7 +106,7 @@ export async function verifyHeaders(net,at,now=Math.floor(Date.now()/1000)){
   }
   const mtp=median(times);
   check(last.digest===tip&&last.time>=now-10800&&mtp>=now-21600);
-  blocks.forEach((b,i)=>cache.set(BASE+i,b));
-  const block=h=>blocks[h-BASE], parentTime=h=>medians[h-BASE];
+  blocks.forEach((b,i)=>cache.set(base+i,b));
+  const block=h=>blocks[h-base], parentTime=h=>medians[h-base];
   return {height,tip,mtp,block,parentTime,origin:block(at),parentMtp:parentTime(at)};
 }

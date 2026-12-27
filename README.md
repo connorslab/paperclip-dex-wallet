@@ -47,7 +47,7 @@ Create a disposable wallet inside the extension. Choose Create wallet to open a 
 
 Review the combined amount, fees and individual offers in the wallet. One approval covers the listed bids within the displayed limits. Each maker can accept or decline independently. A split order can fill only in part.
 
-New payments from ETH or Arc USDC to BTC or LTC are paused pending early refund support. For ETH or USDC to XBT and BTC, XBT or LTC to Monero, choose a lock of at least eight hours. For BTC or XBT to another Bitcoin-style coin, allow at least six hours.
+When paying ETH or Arc USDC for BTC, LTC or XBT, or paying BTC, XBT or LTC for Monero, choose at least eight hours. For BTC or XBT to another Bitcoin-style coin, allow at least six hours.
 
 Keep the browser open and wallet unlocked. Follow each bid in **Swaps**. If a bid is delayed, check its saved status before starting another order. Each funded swap has its own deadlines and recovery steps.
 
@@ -94,6 +94,8 @@ Custom wallet queries go directly to your endpoint. If it fails, the wallet wonâ
 | Nostr | relay.primal.net, nos.lol and relay.damus.io |
 
 BTC confirmation counts use the transaction and its inclusion proof against verified block headers. The count can appear while the wallet is still checking whether the output is spendable. Settlement requires two sources to agree. If Emzy is rate-limited or temporarily unavailable, the wallet can check the public BTC transaction ID and chain tip with BlockCypher. Conflicting results stop settlement until a fresh check succeeds.
+
+For BTC and LTC early refunds the wallet checks blocks from a pre-bid checkpoint and queries the joint output script hash on mempool.space or litecoinspace.org and its address on BlockCypher. These services can link the request to your IP. Missing data, inconsistent tips or any matching activity stop the early refund. Keep the browser open and the wallet unlocked through settlement. An outage or insufficient gas can prevent recovery before the cutoff.
 
 For XBT funding, the wallet checks the selected output against verified headers, the transaction inclusion proof, a current unspent-output list and two spend reports. It rechecks inputs before signing. Finding swap locks and checking refunds can still require scanning blocks.
 

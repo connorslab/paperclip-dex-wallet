@@ -260,7 +260,7 @@ export async function advanceEvm(raw,row,account,grant,live,backup){
     check(p.lock===s.lock&&p.eventId&&Date.now()<p.expires);
     return execute("notice",p);
   }
-  const early=locked&&s.approved.get==="XBT"&&s.xbtAnchor&&!s.ready&&!s.funding&&now>=deadline&&now<first-3600;
+  const early=locked&&s.xbtAnchor&&!s.ready&&!s.funding&&now>=deadline&&now<first-3600;
   const late=now>=first+duration&&now<first+2*duration-3600;
   if(locked&&delivery&&now<first-3600){
     // No txid hint: require the settlement service's verified joint output.
@@ -289,9 +289,9 @@ export async function advanceEvm(raw,row,account,grant,live,backup){
     const {finalized,xbtScan}=refund.plan;
     // Only the native, anchored absence witness permits an early refund.
     // planAction authenticates it and executeAction repeats the scan.
-    if(early)check(finalized>=deadline&&xbtScan?.observed>=deadline*1000&&
-      xbtScan.XBT.headerVerified===true&&xbtScan.XBT.matches.length===0&&
-      xbtScan.XBT.anchor.height===s.xbtAnchor.height&&xbtScan.XBT.anchor.hash===s.xbtAnchor.hash);
+    if(early)check(finalized>=deadline&&xbtScan?.observed>=deadline*1000&&xbtScan[a.get]?.chain===a.get&&
+      xbtScan[a.get].headerVerified===true&&xbtScan[a.get].matches.length===0&&
+      xbtScan[a.get].anchor.height===s.xbtAnchor.height&&xbtScan[a.get].anchor.hash===s.xbtAnchor.hash);
     else check(finalized>=first+duration);
     return owner("refund",refund);
   }

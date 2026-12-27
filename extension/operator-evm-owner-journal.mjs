@@ -52,9 +52,9 @@ function snapshot(v,action,coin){
   if(v.anchor)b.anchor=pick(v.anchor,"stateRoot gasLimit baseFeePerGas");
   if(v.xbtScan){
     check(action==="refund"&&!v.xbt&&v.xbtAbsent===undefined,"unexpected funding proof");
-    const n=v.xbtScan.XBT;
+    const n=v.xbtScan[coin];
     check(!v.xbtScan.error&&Array.isArray(n.matches)&&!n.matches.length,"invalid absence scan");
-    b.xbtScan={observed:v.xbtScan.observed,XBT:{...pick(n,"chain height hash headerVerified script"),
+    b.xbtScan={observed:v.xbtScan.observed,[coin]:{...pick(n,"chain height hash headerVerified script"),
       anchor:pick(n.anchor,"height hash"),matches:[]}};
   }
   if(action==="release"){

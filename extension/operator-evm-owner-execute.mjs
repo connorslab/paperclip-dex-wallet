@@ -5,7 +5,7 @@ import arcAbi,{ethAbi} from "./evidence/abi.mjs";
 import {arcPayout,escrow} from "./evidence/engine.mjs";
 import {deriveOperatorKeys} from "./engine.mjs";
 import {hex,unhex} from "./transaction.mjs";
-import {startRestriction} from "./lock-policy.mjs";
+import {startRestriction,boundAnchor} from "./lock-policy.mjs";
 import {operatorSession} from "./recovery.mjs";
 import {scriptFor} from "./joint-payment.mjs";
 import {checkUtxoDeposit} from "./trusted-input.mjs";
@@ -60,7 +60,7 @@ export async function planPayer(raw,s,action,fees,io,proof={}){
     proof=structuredClone(proof);
     check(live()===true);
     s=await session(raw,structuredClone(s));
-    if(action==="lock")check(!startRestriction(s.approved)&&s.approved.get==="XBT"&&s.xbtAnchor);
+    if(action==="lock")check(!startRestriction(s.approved)&&boundAnchor(s.approved.get,s.xbtAnchor));
     await verifyPayerTranscript(raw,s,action);
     // No caller-supplied negative evidence. The late branch needs no scan,
     // even if a legacy bid predates the native scan anchor.

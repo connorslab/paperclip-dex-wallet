@@ -48,7 +48,7 @@ export function earlyRefundCutoff(row){
     if(row.asset!=="XMR"||row.evmIds?.release||row.evmIds?.refund||!row.lock)return;
     const cutoff=row.makerProof?.refundCutoff;
     if(Number.isSafeInteger(cutoff)&&cutoff>0)return cutoff;
-  }else if(row.stage==="owner locked"&&row.anchored&&row.asset==="XBT"&&
+  }else if(row.stage==="owner locked"&&row.anchored&&utxo(row.asset)&&
     Number.isSafeInteger(row.evmStart)&&Number.isSafeInteger(row.duration)){
     return row.evmStart+row.duration-3600;
   }
@@ -300,7 +300,7 @@ export function previewLock(row,script,reply,now=Date.now()){
 // script and amount. A separate native read must agree on the outpoint.
 export function previewCandidate(row,point,reply,now=Date.now()){
   if(row.stage!=="owner locked"||!["BTC","LTC"].includes(row.asset)||!["USDC","ETH"].includes(row.pay)||
-    row.historyOnly||row.funding||row.anchored||!Number.isSafeInteger(point?.height)||point.height<=0||
+    row.historyOnly||row.funding||!Number.isSafeInteger(point?.height)||point.height<=0||
     !(reply?.count>0))return;
   return candidateView(row,point,reply,now);
 }

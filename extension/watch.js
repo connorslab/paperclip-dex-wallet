@@ -9296,15 +9296,16 @@ zoo`.split("\n"));
   // lock-policy.mjs
   function startRestriction({ pay, get, lock: lock3 }) {
     const payer = pay === "ETH" || pay === "USDC";
-    if (payer && (get === "BTC" || get === "LTC"))
-      return "Payment paused. The wallet cannot verify an early refund if the maker never locks " + get + ".";
-    if (payer && get === "XBT" && lock3 < 28800)
+    if (payer && ["BTC", "LTC", "XBT"].includes(get) && lock3 < 28800)
       return "Choose an 8-hour lock or longer to leave time for an early refund.";
     if (["BTC", "XBT", "LTC"].includes(pay) && get === "XMR" && lock3 < 28800)
       return "Choose an 8-hour lock or longer to allow time for Monero recovery.";
     if (["BTC", "XBT"].includes(pay) && ["BTC", "XBT", "LTC"].includes(get) && lock3 < 21600)
       return "Choose a 6-hour lock or longer for confirmations and recovery.";
     return "";
+  }
+  function boundAnchor(coin, a) {
+    return ["BTC", "XBT", "LTC"].includes(coin) && !!a && (a.chain === coin || coin === "XBT" && a.chain === void 0) && Number.isSafeInteger(a.height) && a.height > 0 && typeof a.hash === "string" && /^[a-f0-9]{64}$/.test(a.hash) && !/^0+$/.test(a.hash);
   }
   function minimumLock({ pay, get }) {
     const pair = [pay, get];
@@ -29420,7 +29421,7 @@ zoo`.split("\n"));
     let receive = o.variable ? minimum : full;
     const paying = evm(o.pay);
     const asset = paying ? o.pay : o.get, coin = paying ? o.get : o.pay;
-    if (!evm(asset) || !utxo(coin) || o.lock < minimumLock(o)) return false;
+    if (!evm(asset) || !utxo2(coin) || o.lock < minimumLock(o)) return false;
     const floor = asset === "ETH" ? 500000n : 100000000n;
     if (requested !== void 0) receive = BigInt(requested);
     else if (o.variable) {
@@ -29437,8 +29438,8 @@ zoo`.split("\n"));
   async function compatible(terms9, event2, maker, now5, settlement2 = false, requested) {
     try {
       const o = structuredClone(terms9), e = structuredClone(event2);
-      const direct2 = utxo(o.pay) && utxo(o.get);
-      if (!direct2 && !(settlement2 && o.kind === 7 && o.lock >= minimumLock(o) && (utxo(o.pay) && evm(o.get) || utxo(o.get) && evm(o.pay)))) return false;
+      const direct2 = utxo2(o.pay) && utxo2(o.get);
+      if (!direct2 && !(settlement2 && o.kind === 7 && o.lock >= minimumLock(o) && (utxo2(o.pay) && evm(o.get) || utxo2(o.get) && evm(o.pay)))) return false;
       if (o.pay === o.get || !hasOfferTime(o.expires, now5)) return false;
       if (e.tags.some((t2) => t2[0] === "bsx-bound")) return eligible(o, e, maker, now5, requested);
       const msg = await openEvent(e, unhex(channel, 32), now5);
@@ -29474,7 +29475,7 @@ zoo`.split("\n"));
       return false;
     }
   }
-  var domain, evm, utxo;
+  var domain, evm, utxo2;
   var init_operator_capability = __esm({
     "operator-capability.mjs"() {
       init_lock_policy();
@@ -29486,7 +29487,7 @@ zoo`.split("\n"));
       init_transaction();
       domain = new TextEncoder().encode("bsx/nostr/bound-replies/2.2\0");
       evm = (coin) => coin === "ETH" || coin === "USDC";
-      utxo = (coin) => ["BTC", "XBT", "LTC"].includes(coin);
+      utxo2 = (coin) => ["BTC", "XBT", "LTC"].includes(coin);
     }
   });
 
@@ -30871,7 +30872,7 @@ zoo`.split("\n"));
     const now5 = Math.floor(Date.now() / 1e3), d = t2.duration, value2 = BigInt(t2.atoms) * scale2;
     check10(tx.value === (locking ? value2 : 0n));
     if (locking) {
-      check10(!startRestriction(a) && a.get === "XBT" && s.xbtAnchor);
+      check10(!startRestriction(a) && boundAnchor(a.get, s.xbtAnchor));
       check10(s.stage === "escrow review" && !s.lock && !s.ready && !s.ownerHistory && !s.funding && !t2.start && !t2.deadline && d >= minimumLock(a) && s.deadline > now5 && a.expires > now5);
       if (!arc4) {
         check10(tx.data === abi2.encodeFunctionData("newSwap", [t2.claim, t2.refund, t2.claimer, d, d, d, ZeroAddress, value2, t2.nonce]));
@@ -33087,29 +33088,28 @@ zoo`.split("\n"));
     return shape(terms5(s, view2), start);
   }
   function scanRequest(s) {
-    check20(s.approved.get === "XBT", "full scan unavailable on this chain");
-    const a = s.xbtAnchor;
-    check20(integer(a?.height) && a.height > 0 && blockHash(a.hash), "missing pre-bid anchor");
-    return { type: "xbt-lock-scan", script: scriptFor(unhex(s.joint, 33)), anchor: { height: a.height, hash: a.hash } };
+    const coin = s.approved.get, a = s.xbtAnchor;
+    check20(boundAnchor(coin, a), "missing or mismatched pre-bid anchor");
+    return { type: coin.toLowerCase() + "-lock-scan", script: scriptFor(unhex(s.joint, 33)), anchor: { height: a.height, hash: a.hash } };
   }
   function scanResult(s, reply, nowMs) {
-    const { script, anchor: anchor3 } = scanRequest(s), n2 = reply?.XBT, observed = reply?.observed;
-    check20(!reply?.error && integer(observed) && observed <= nowMs && nowMs - observed < 6e4 && n2?.chain === "XBT" && n2.headerVerified === true && n2.script === script && n2.anchor?.height === anchor3.height && n2.anchor.hash === anchor3.hash && integer(n2.height) && n2.height >= anchor3.height && n2.height - anchor3.height <= 2048 && blockHash(n2.hash) && (n2.height !== anchor3.height || n2.hash === anchor3.hash) && Array.isArray(n2.matches), "invalid XBT scan");
+    const coin = s.approved.get, { script, anchor: anchor3 } = scanRequest(s), n2 = reply?.[coin], observed = reply?.observed;
+    check20(!reply?.error && integer(observed) && observed <= nowMs && nowMs - observed < 6e4 && n2?.chain === coin && n2.headerVerified === true && n2.script === script && n2.anchor?.height === anchor3.height && n2.anchor.hash === anchor3.hash && integer(n2.height) && n2.height >= anchor3.height && n2.height - anchor3.height <= 2048 && blockHash(n2.hash) && (n2.height !== anchor3.height || n2.hash === anchor3.hash) && Array.isArray(n2.matches), "invalid scan");
     return { n: n2, observed, anchor: anchor3, script };
   }
   function checkLockScan(s, reply, since, nowMs) {
     const { n: n2, observed } = scanResult(s, reply, nowMs);
-    check20(observed >= since && n2.matches.length === 0, "XBT lock scan unavailable");
+    check20(observed >= since && n2.matches.length === 0, "lock scan unavailable");
   }
   function verifiedScan(s, reply, nowMs, absence = false, prior) {
-    const { n: n2, observed, anchor: anchor3, script } = scanResult(s, reply, nowMs);
-    if (prior) check20(observed >= prior.observed && n2.height >= prior.XBT.height && (n2.height !== prior.XBT.height || n2.hash === prior.XBT.hash), "XBT scan regressed");
+    const coin = s.approved.get, { n: n2, observed, anchor: anchor3, script } = scanResult(s, reply, nowMs);
+    if (prior) check20(observed >= prior.observed && n2.height >= prior[coin].height && (n2.height !== prior[coin].height || n2.hash === prior[coin].hash), "scan regressed");
     if (absence) {
-      check20(observed >= s.arc.deadline * 1e3 && n2.matches.length === 0, "XBT absence not established");
-      return { observed, XBT: { chain: "XBT", height: n2.height, hash: n2.hash, headerVerified: true, anchor: anchor3, script, matches: [] } };
+      check20(observed >= s.arc.deadline * 1e3 && n2.matches.length === 0, "absence not established");
+      return { observed, [coin]: { chain: coin, height: n2.height, hash: n2.hash, headerVerified: true, anchor: anchor3, script, matches: [] } };
     }
     const m = n2.matches[0];
-    check20(n2.matches.length === 1 && blockHash(m?.txid) && validIndex(m.index) && integer(m.height) && m.height >= anchor3.height && n2.height - m.height >= 5, "ambiguous or unconfirmed XBT lock");
+    check20(n2.matches.length === 1 && blockHash(m?.txid) && validIndex(m.index) && integer(m.height) && m.height >= anchor3.height && n2.height - m.height >= 5, "ambiguous or unconfirmed lock");
     return { txid: m.txid, index: m.index, height: m.height };
   }
   function funding2(s, v) {
@@ -33289,6 +33289,7 @@ zoo`.split("\n"));
       init_abi();
       init_crypto_lib();
       init_transaction();
+      init_lock_policy();
       init_joint_payment();
       init_preflight();
       eth3 = new Interface(ethAbi);
@@ -33555,9 +33556,9 @@ zoo`.split("\n"));
     if (v.anchor) b2.anchor = pick(v.anchor, "stateRoot gasLimit baseFeePerGas");
     if (v.xbtScan) {
       check22(action === "refund" && !v.xbt && v.xbtAbsent === void 0, "unexpected funding proof");
-      const n2 = v.xbtScan.XBT;
+      const n2 = v.xbtScan[coin];
       check22(!v.xbtScan.error && Array.isArray(n2.matches) && !n2.matches.length, "invalid absence scan");
-      b2.xbtScan = { observed: v.xbtScan.observed, XBT: {
+      b2.xbtScan = { observed: v.xbtScan.observed, [coin]: {
         ...pick(n2, "chain height hash headerVerified script"),
         anchor: pick(n2.anchor, "height hash"),
         matches: []
@@ -34326,7 +34327,7 @@ zoo`.split("\n"));
       proof = structuredClone(proof);
       check24(live2() === true);
       s = await session3(raw, structuredClone(s));
-      if (action === "lock") check24(!startRestriction(s.approved) && s.approved.get === "XBT" && s.xbtAnchor);
+      if (action === "lock") check24(!startRestriction(s.approved) && boundAnchor(s.approved.get, s.xbtAnchor));
       await verifyPayerTranscript(raw, s, action);
       check24(proof.xbtScan === void 0 && proof.xbtAbsent === void 0);
       if (action === "refund" && now() < s.arc.start + s.arc.duration) {
@@ -34550,7 +34551,7 @@ zoo`.split("\n"));
       check25(!hint || hint === s.funding.txid);
       return { txid: s.funding.txid, index: s.funding.vout ?? 0 };
     }
-    if (s.xbtAnchor !== void 0) {
+    if (s.approved.get === "XBT" && s.xbtAnchor !== void 0) {
       const point4 = verifiedScan(s, await io2.native(scanRequest(s)), Date.now());
       live(io2);
       check25(!hint || point4.txid === hint);
@@ -36789,7 +36790,7 @@ zoo`.split("\n"));
       check30(p.lock === s.lock && p.eventId && Date.now() < p.expires);
       return execute3("notice", p);
     }
-    const early = locked3 && s.approved.get === "XBT" && s.xbtAnchor && !s.ready && !s.funding && now5 >= deadline2 && now5 < first2 - 3600;
+    const early = locked3 && s.xbtAnchor && !s.ready && !s.funding && now5 >= deadline2 && now5 < first2 - 3600;
     const late = now5 >= first2 + duration && now5 < first2 + 2 * duration - 3600;
     if (locked3 && delivery && now5 < first2 - 3600) {
       let release;
@@ -36817,7 +36818,7 @@ zoo`.split("\n"));
         return status();
       }
       const { finalized, xbtScan } = refund.plan;
-      if (early) check30(finalized >= deadline2 && xbtScan?.observed >= deadline2 * 1e3 && xbtScan.XBT.headerVerified === true && xbtScan.XBT.matches.length === 0 && xbtScan.XBT.anchor.height === s.xbtAnchor.height && xbtScan.XBT.anchor.hash === s.xbtAnchor.hash);
+      if (early) check30(finalized >= deadline2 && xbtScan?.observed >= deadline2 * 1e3 && xbtScan[a.get]?.chain === a.get && xbtScan[a.get].headerVerified === true && xbtScan[a.get].matches.length === 0 && xbtScan[a.get].anchor.height === s.xbtAnchor.height && xbtScan[a.get].anchor.hash === s.xbtAnchor.hash);
       else check30(finalized >= first2 + duration);
       return owner("refund", refund);
     }
@@ -37104,10 +37105,11 @@ zoo`.split("\n"));
     check32(current5(s, row2) && await identity(s) === quote2.id);
     check32(!startRestriction(s.approved));
     let xbtAnchor;
-    if (row2.asset === "XBT" && ["ETH", "USDC"].includes(row2.pay)) {
-      const { observed, XBT } = await globalThis.paperclip.dispatch({ type: "tips" });
-      check32(XBT.chain === "XBT" && XBT.headerVerified === true && Number.isSafeInteger(XBT.height) && XBT.height > 0 && /^[a-f0-9]{64}$/.test(XBT.hash) && Number.isSafeInteger(observed) && observed <= Date.now() && Date.now() - observed < 3e4 && valid());
-      xbtAnchor = { height: XBT.height, hash: XBT.hash };
+    if (["XBT", "BTC", "LTC"].includes(row2.asset) && ["ETH", "USDC"].includes(row2.pay)) {
+      const coin = row2.asset, type = coin === "XBT" ? "tips" : coin.toLowerCase() + "-lock-anchor";
+      const { observed, [coin]: head } = await globalThis.paperclip.dispatch({ type });
+      check32(head.headerVerified === true && head.chain === coin && boundAnchor(coin, head) && Number.isSafeInteger(observed) && observed <= Date.now() && Date.now() - observed < 3e4 && valid());
+      xbtAnchor = { chain: coin, height: head.height, hash: head.hash };
     }
     const onQueued = async (queued) => guarded(async () => {
       const { lockGrants = {}, viewUntil, swapUnlock: now5 } = await session5().get(["lockGrants", "viewUntil", "swapUnlock"]);
@@ -37222,7 +37224,7 @@ zoo`.split("\n"));
   }
   async function permitFor(s, id5, grant) {
     const now5 = Date.now(), stage = s.stage;
-    if (grant?.mode !== "completion" || !(grant.until > now5) || grant.xbtAnchor?.height !== s.xbtAnchor?.height || grant.xbtAnchor?.hash !== s.xbtAnchor?.hash) return;
+    if (grant?.mode !== "completion" || !(grant.until > now5) || grant.xbtAnchor?.chain !== s.xbtAnchor?.chain || grant.xbtAnchor?.height !== s.xbtAnchor?.height || grant.xbtAnchor?.hash !== s.xbtAnchor?.hash) return;
     const payer = !!s.settlementAccount && ["ETH", "USDC"].includes(s.approved.pay);
     if (stage === "recovered" || stage === "draft cancelled" && !payer || s.transferHistory?.withdraw || stage.endsWith(" received") && !s.settlementAccount || stage === "awaiting maker" && !payer && s.deadline * 1e3 <= now5 || stage === "refund reply" && Math.min(s.deadline + 600, s.outbox.created_at + 600) * 1e3 <= now5 || ["awaiting escrow", "awaiting claim"].includes(stage) && (s.deadline + s.approved.lock) * 1e3 <= now5 || ["lock evidence", "funding signed"].includes(stage) && sendBy(s) * 1e3 <= now5) return;
     const signing = grant.signing;
@@ -38073,7 +38075,7 @@ zoo`.split("\n"));
     }
   });
 
-  // receive.mjs
+  // browser-net/segwit.mjs
   function segwit(program, coin = "XBT") {
     if (!(program instanceof Uint8Array) || program.length !== 20) throw Error("Expected a key hash");
     if (!["XBT", "BTC", "LTC"].includes(coin)) throw Error("Unknown network");
@@ -38099,6 +38101,14 @@ zoo`.split("\n"));
     for (let i = 5; i >= 0; --i) data.push(checksum3 >>> 5 * i & 31);
     return prefix + "1" + data.map((x) => alphabet3[x]).join("");
   }
+  var alphabet3;
+  var init_segwit = __esm({
+    "browser-net/segwit.mjs"() {
+      alphabet3 = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+    }
+  });
+
+  // receive.mjs
   function destination3(coin, address7) {
     const data = address7.slice(-38, -6);
     if (data.length !== 32) throw Error("Invalid address length");
@@ -38127,13 +38137,12 @@ zoo`.split("\n"));
     }
     return all;
   }
-  var alphabet3;
   var init_receive = __esm({
     "receive.mjs"() {
       init_crypto_lib();
       init_transaction();
       init_vault();
-      alphabet3 = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+      init_segwit();
     }
   });
 
@@ -40205,9 +40214,9 @@ zoo`.split("\n"));
       s.revision = old.revision;
     }
     return usingKeys(raw, s, async (keys) => {
-      const utxo2 = direct(fill);
+      const utxo3 = direct(fill);
       const evm4 = privateEvm && settlementPair(fill);
-      if (fundedUtxo && (utxo2 || evm4)) {
+      if (fundedUtxo && (utxo3 || evm4)) {
         const { compatible: compatible2 } = await Promise.resolve().then(() => (init_operator_capability(), operator_capability_exports));
         s.verifiedOffer = await compatible2(pending2.offer, event2, maker, now5, evm4, fill.receive);
         if (replaceRevision !== void 0) check40(s.verifiedOffer);
@@ -40236,11 +40245,11 @@ zoo`.split("\n"));
         taker: hex2(pub3(keys.identity)),
         maxRate: 1e5,
         stockBid: null,
-        destination: utxo2 ? (await walletScript(raw, fill.get)).slice(4) : s.settlementAccount?.address ?? recipient
+        destination: utxo3 ? (await walletScript(raw, fill.get)).slice(4) : s.settlementAccount?.address ?? recipient
       };
       a.bidProtocol = await negotiate(a, msg);
       if (s.settlementAccount && isUtxoChain(a.pay)) a.gasRequest = claimGasRequest(a.get);
-      await outgoing(s, keys, utxo2 ? operatorBid(a, s.messages[0], keys, now5) : evmBid(a, keys));
+      await outgoing(s, keys, utxo3 ? operatorBid(a, s.messages[0], keys, now5) : evmBid(a, keys));
       if (s.verifiedOffer && !msg.bound) a.stockBid = s.messages[1].id;
       s.deadline = s.outbox.created_at + 600;
       check40(Date.now() < pending2.expires && hasOfferTime(fill.expires, s.outbox.created_at));
@@ -40373,7 +40382,7 @@ zoo`.split("\n"));
     check40(["private-peer", "nostr-peer"].includes(route2) && (!s.route || s.route === route2));
     if (route2 === "nostr-peer") check40(canApprove(s) && typeof live2 === "function" && approval.event === s.outbox.id && approval.revision === s.revision && approval.offer === id5 && approval.expires > Date.now() && approval.expires <= Date.now() + 6e4 && live2());
     if (approval?.xbtAnchor) {
-      check40(route2 === "nostr-peer" && s.stage === "draft" && !s.xbtAnchor && s.approved.get === "XBT" && settlementSession(s) && evmPayer(s.approved));
+      check40(route2 === "nostr-peer" && s.stage === "draft" && !s.xbtAnchor && boundAnchor(s.approved.get, approval.xbtAnchor) && settlementSession(s) && evmPayer(s.approved));
       s.xbtAnchor = approval.xbtAnchor;
     }
     if (route2 === "nostr-peer" && s.stage === "draft") {
@@ -41267,7 +41276,7 @@ zoo`.split("\n"));
       if (row2.asset !== "XMR" || row2.evmIds?.release || row2.evmIds?.refund || !row2.lock) return;
       const cutoff = row2.makerProof?.refundCutoff;
       if (Number.isSafeInteger(cutoff) && cutoff > 0) return cutoff;
-    } else if (row2.stage === "owner locked" && row2.anchored && row2.asset === "XBT" && Number.isSafeInteger(row2.evmStart) && Number.isSafeInteger(row2.duration)) {
+    } else if (row2.stage === "owner locked" && row2.anchored && utxo(row2.asset) && Number.isSafeInteger(row2.evmStart) && Number.isSafeInteger(row2.duration)) {
       return row2.evmStart + row2.duration - 3600;
     }
   }
@@ -41290,6 +41299,7 @@ zoo`.split("\n"));
     if (!complete) return { active: active2, attention: true, incomplete: true };
     return checking ? { active: active2, attention, checking } : { active: active2, attention };
   }
+  var utxo = (coin) => ["XBT", "BTC", "LTC"].includes(coin);
 
   // operator-watch.mjs
   init_recovery();

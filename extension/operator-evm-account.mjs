@@ -1,7 +1,7 @@
 import {returnGas} from "./delegation.mjs";
 import {assistedClaimGas} from "./operator-evm-gas.mjs";
 import {bidVersion,negotiated} from "./negotiated.mjs";
-import {minimumLock,startRestriction} from "./lock-policy.mjs";
+import {minimumLock,startRestriction,boundAnchor} from "./lock-policy.mjs";
 // Extension-local only. No RPC, storage, provider, or arbitrary digest signer.
 // The operator supplies its authenticated, pre-execution journal and retains
 // the review, live authorization, nonce reservation and chain evidence.
@@ -200,7 +200,7 @@ function escrowCall(s,action,tx,k){
   const now=Math.floor(Date.now()/1000),d=t.duration,value=BigInt(t.atoms)*scale;
   check(tx.value===(locking?value:0n));
   if(locking){
-    check(!startRestriction(a)&&a.get==="XBT"&&s.xbtAnchor);
+    check(!startRestriction(a)&&boundAnchor(a.get,s.xbtAnchor));
     check(s.stage==="escrow review"&&!s.lock&&!s.ready&&!s.ownerHistory&&!s.funding&&!t.start&&!t.deadline&&
       d>=minimumLock(a)&&s.deadline>now&&a.expires>now);
     if(!arc){

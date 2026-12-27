@@ -66,7 +66,7 @@ export async function findPayerOutput(s,io,hint){
     check(!hint||hint===s.funding.txid);
     return {txid:s.funding.txid,index:s.funding.vout??0};
   }
-  if(s.xbtAnchor!==undefined){
+  if(s.approved.get==="XBT"&&s.xbtAnchor!==undefined){
     const point=verifiedScan(s,await io.native(scanRequest(s)),Date.now());
     live(io);
     check(!hint||point.txid===hint);

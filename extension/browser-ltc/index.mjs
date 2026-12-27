@@ -4,7 +4,7 @@ import {check,hash,integer,reverse,sha} from "../browser-net/bytes.mjs";
 import {origins,wire} from "../browser-net/blocks.mjs";
 import {genesis,decode} from "../browser-net/headers.mjs";
 import {connect,defaults,read,retryAfter} from "../browser-net/transport.mjs";
-import {START,END,verifyHeaders} from "./headers.mjs";
+import {START,RECENT,END,verifyHeaders} from "./headers.mjs";
 import {verifiedOrder,inclusion,transaction} from "./proof.mjs";
 
 import {cypher,loadThrottle,shared} from "../browser-net/blockcypher.mjs";
@@ -62,6 +62,18 @@ async function open(until,display){
   const floor=sats(fees.minimumFee*1000);
   const rate=Math.max(floor,sats(fees.hourFee*1000),sats(head.medium_fee_per_kb),sats(head.low_fee_per_kb));
   return {net,floor,rate,finish};
+}
+
+// Same two independently observed tips and scrypt checks as a confirmed output.
+function verifiedChain(net,at=net.height){
+  // Concurrent reads may share a chain only when it covers both proofs.
+  const pin=at>=RECENT?RECENT:START;
+  return shared("chain:"+net.tip+":"+pin,()=>verifyHeaders(net,pin));
+}
+export async function lockChain(until,at){
+  const {net,finish}=await open(until,true);
+  const chain=await verifiedChain(net,at);
+  return {chain,finish};
 }
 
 const orders=new Map();
@@ -154,7 +166,7 @@ async function observe(m,observed,until){
   }
   check(depth>=6&&(m.type==="ltc-output"||m.height===at));
   const [chain,proof]=await Promise.all([
-    shared("chain:"+tip,()=>verifyHeaders(net)),net.proof(txid,at)
+    verifiedChain(net,at),net.proof(txid,at)
   ]);
   const origin=chain.block(at),parentMtp=chain.parentTime(at),mtp=chain.mtp;
   check(origin.digest===tx.block_hash&&proof.block_height===at&&proof.pos===tx.block_index);
@@ -189,7 +201,7 @@ export async function readiness(){
   try{
     return await bounded(24000,async(_,until)=>{
       const {net,finish}=await open(until,false);
-      await shared("chain:"+net.tip,()=>verifyHeaders(net));
+      await verifiedChain(net);
       await finish();
       return true;
     });

@@ -6,6 +6,7 @@ import {commitment,escrow} from "./evidence/engine.mjs";
 import arcAbi,{ethAbi} from "./evidence/abi.mjs";
 import {secp256k1 as ec} from "./crypto-lib.js";
 import {hex,unhex} from "./transaction.mjs";
+import {boundAnchor} from "./lock-policy.mjs";
 import {scriptFor} from "./joint-payment.mjs";
 import {verifyInclusion,isUtxoChain,confirmationAllowance} from "./preflight.mjs";
 
@@ -73,21 +74,20 @@ export function ownerShape(s,view,start){
 const blockHash=h=>typeof h==="string"&&/^[a-f0-9]{64}$/.test(h)&&BigInt("0x"+h)>0n;
 export const validIndex=i=>integer(i)&&i<65536;
 export function scanRequest(s){
-  check(s.approved.get==="XBT","full scan unavailable on this chain");
-  const a=s.xbtAnchor;
-  check(integer(a?.height)&&a.height>0&&blockHash(a.hash),"missing pre-bid anchor");
-  return {type:"xbt-lock-scan",script:scriptFor(unhex(s.joint,33)),anchor:{height:a.height,hash:a.hash}};
+  const coin=s.approved.get,a=s.xbtAnchor;
+  check(boundAnchor(coin,a),"missing or mismatched pre-bid anchor");
+  return {type:coin.toLowerCase()+"-lock-scan",script:scriptFor(unhex(s.joint,33)),anchor:{height:a.height,hash:a.hash}};
 }
 
-// Only the native full-node scan covers the active chain AND mempool. Keep
+// Only the wallet scan covers the active chain and pending transactions. Keep
 // exactly its public witness for replay at the original review time.
 function scanResult(s,reply,nowMs){
-  const {script,anchor}=scanRequest(s),n=reply?.XBT,observed=reply?.observed;
+  const coin=s.approved.get,{script,anchor}=scanRequest(s),n=reply?.[coin],observed=reply?.observed;
   check(!reply?.error&&integer(observed)&&observed<=nowMs&&nowMs-observed<60000&&
-    n?.chain==="XBT"&&n.headerVerified===true&&n.script===script&&
+    n?.chain===coin&&n.headerVerified===true&&n.script===script&&
     n.anchor?.height===anchor.height&&n.anchor.hash===anchor.hash&&
     integer(n.height)&&n.height>=anchor.height&&n.height-anchor.height<=2048&&blockHash(n.hash)&&
-    (n.height!==anchor.height||n.hash===anchor.hash)&&Array.isArray(n.matches),"invalid XBT scan");
+    (n.height!==anchor.height||n.hash===anchor.hash)&&Array.isArray(n.matches),"invalid scan");
   return {n,observed,anchor,script};
 }
 
@@ -95,20 +95,20 @@ function scanResult(s,reply,nowMs){
 // This preflight cannot authorize a refund, which needs a new timed scan.
 export function checkLockScan(s,reply,since,nowMs){
   const {n,observed}=scanResult(s,reply,nowMs);
-  check(observed>=since&&n.matches.length===0,"XBT lock scan unavailable");
+  check(observed>=since&&n.matches.length===0,"lock scan unavailable");
 }
 
 export function verifiedScan(s,reply,nowMs,absence=false,prior){
-  const {n,observed,anchor,script}=scanResult(s,reply,nowMs);
-  if(prior)check(observed>=prior.observed&&n.height>=prior.XBT.height&&
-    (n.height!==prior.XBT.height||n.hash===prior.XBT.hash),"XBT scan regressed");
+  const coin=s.approved.get,{n,observed,anchor,script}=scanResult(s,reply,nowMs);
+  if(prior)check(observed>=prior.observed&&n.height>=prior[coin].height&&
+    (n.height!==prior[coin].height||n.hash===prior[coin].hash),"scan regressed");
   if(absence){
-    check(observed>=s.arc.deadline*1000&&n.matches.length===0,"XBT absence not established");
-    return {observed,XBT:{chain:"XBT",height:n.height,hash:n.hash,headerVerified:true,anchor,script,matches:[]}};
+    check(observed>=s.arc.deadline*1000&&n.matches.length===0,"absence not established");
+    return {observed,[coin]:{chain:coin,height:n.height,hash:n.hash,headerVerified:true,anchor,script,matches:[]}};
   }
   const m=n.matches[0];
   check(n.matches.length===1&&blockHash(m?.txid)&&validIndex(m.index)&&integer(m.height)&&
-    m.height>=anchor.height&&n.height-m.height>=5,"ambiguous or unconfirmed XBT lock");
+    m.height>=anchor.height&&n.height-m.height>=5,"ambiguous or unconfirmed lock");
   return {txid:m.txid,index:m.index,height:m.height};
 }
 

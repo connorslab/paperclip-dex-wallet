@@ -18,22 +18,24 @@ async function digest(stripped) {
 
 // The scan consumes a whole raw block. Keep only the input outpoints and
 // output data for later inspection. Every txid must still enter the Merkle tree.
-export async function blockTransactions(b) {
+export async function blockTransactions(b,coin="XBT") {
   check(b instanceof Uint8Array && integer(b.length,165,4000000));
   const view=new DataView(b.buffer,b.byteOffset,b.byteLength);
-  const count=view.getUint16(108,true);
-  check(integer(count,1,32768));
-  let at=165;
-  if (count<253) check(b[164]===count);
-  else {
-    check(b[164]===253 && view.getUint16(165,true)===count);
+  check(["BTC","LTC","XBT"].includes(coin));
+  let at=coin==="XBT"?164:80;
+  let count=b[at++];
+  if(count===253){
+    count=view.getUint16(at,true);
+    check(count>=253);
     at+=2;
-  }
+  }else check(count<253);
+  check(integer(count,1,32768));
+  if(coin==="XBT")check(count===view.getUint16(108,true));
   const list=[];
   while (list.length<count) {
     const work=[];
     for (let i=0;i<64 && list.length<count;i++) {
-      const {tx,end,stripped}=parseAt(b,at,true);
+      const {tx,end,stripped}=parseAt(b,at,true,coin);
       check(tx.coinbase===(list.length===0));
       list.push(tx);
       at=end;
@@ -87,7 +89,7 @@ function parseAt(b,offset,scan,coin) {
     const amount=data.getBigUint64(at,true);
     at+=8;
     total+=amount;
-    check(total<=(scan?2100000000000000n:8400000000000000n));
+    check(total<=(scan&&coin!=="LTC"?2100000000000000n:8400000000000000n));
     outputs.push({amount,script:hex(take(count(10000)))});
   }
   const end=at;

@@ -1,7 +1,7 @@
 import {ownerLockProof} from "./evm-lock-proof.mjs";
 import {checkListing} from "./listing.mjs";
 import {negotiate,bidVersion,needsHeader,negotiated} from "./negotiated.mjs";
-import {minimumLock,startRestriction} from "./lock-policy.mjs";
+import {minimumLock,startRestriction,boundAnchor} from "./lock-policy.mjs";
 import {claimGasRequest} from "./operator-fees.mjs";
 // Private taker. The site supplies a signed advertisement only. All exchange
 // keys, recipient checks and the encrypted transcript stay in the extension.
@@ -403,7 +403,7 @@ export async function deliver(raw,id,approval,live){
   if(route==="nostr-peer")check(canApprove(s)&&typeof live==="function"&&approval.event===s.outbox.id&&approval.revision===s.revision&&
     approval.offer===id&&approval.expires>Date.now()&&approval.expires<=Date.now()+60000&&live());
   if(approval?.xbtAnchor){
-    check(route==="nostr-peer"&&s.stage==="draft"&&!s.xbtAnchor&&s.approved.get==="XBT"&&settlementSession(s)&&evmPayer(s.approved));
+    check(route==="nostr-peer"&&s.stage==="draft"&&!s.xbtAnchor&&boundAnchor(s.approved.get,approval.xbtAnchor)&&settlementSession(s)&&evmPayer(s.approved));
     s.xbtAnchor=approval.xbtAnchor;
   }
   if(route==="nostr-peer"&&s.stage==="draft"){

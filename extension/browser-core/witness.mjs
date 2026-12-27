@@ -1,11 +1,13 @@
 import {esplora,read,readBlock,mapLimit,Unavailable,btcPeerCoolingDown} from '../browser-net/transport.mjs';
 import {cypher,shared} from '../browser-net/blockcypher.mjs';
 import {origins,btcFallback} from '../browser-net/blocks.mjs';
-import {decode,verify,proof,minimum} from '../browser-net/headers.mjs';
-import {check,hash,hex,integer,reverse,txHash,sha} from '../browser-net/bytes.mjs';
+import {decode,verify,proof,minimum,lastHeight} from '../browser-net/headers.mjs';
+import {check,hash,hex,integer,reverse,sha} from '../browser-net/bytes.mjs';
 import {blockTransactions,parseTransaction} from '../browser-net/transaction.mjs';
 import {xbtPeer,snapshot,pendingTransactions} from '../browser-net/xbt-index.mjs';
-import {ltc,readiness as ltcReady} from '../browser-ltc/index.mjs';
+import {lockScan,root} from "./lock-scan.mjs";
+import {START,END} from "../browser-ltc/headers.mjs";
+import {ltc,lockChain,readiness as ltcReady} from '../browser-ltc/index.mjs';
 
 const lookup=async (coin,path,max)=>JSON.parse(await read(origins[coin]+'/'+path,undefined,max));
 const keyFor=async s=>reverse(await sha(s));
@@ -61,15 +63,6 @@ async function currentTip(row,peer,allowAdvance){
   if(row.chain==='BTC')await peer?.finish(head);
   else check(await read(xbtPeer+'blocks/tip/hash')===tip);
   return head===row?[row]:[row,head];
-}
-async function root(ids){
-  check(Array.isArray(ids)&&ids.length>0&&ids.length<=32768&&new Set(ids).size===ids.length&&ids.every(hash));
-  let layer=ids;
-  while(layer.length>1){
-    if(layer.length%2)layer.push(layer.at(-1));
-    layer=await mapLimit(layer.filter((_,i)=>i%2===0),async (v,i)=>txHash(reverse(v)+reverse(layer[i*2+1])),12);
-  }
-  return layer[0];
 }
 // Cache only complete blocks authenticated against the selected header chain.
 // Never cache mempool snapshots, availability or fee decisions.
@@ -373,9 +366,38 @@ function exact(obj,fields){
   check(obj&&typeof obj==='object'&&!Array.isArray(obj)&&Object.keys(obj).length===fields.length&&
     fields.every(k=>Object.hasOwn(obj,k)));
 }
+async function payerWitness(msg,coin){
+  const observed=Date.now(),until=performance.now()+24000;
+  const btc=coin==="BTC",anchor=msg.type.endsWith("-anchor");
+  const first=btc?minimum.BTC:START,last=btc?lastHeight("BTC"):END;
+  if(anchor)exact(msg,["type"]);
+  else{
+    exact(msg,["type","script","anchor"]);
+    exact(msg.anchor,["height","hash"]);
+    check(integer(msg.anchor.height,first,last)&&hash(msg.anchor.hash)&&
+      typeof msg.script==="string"&&/^0014[0-9a-f]{40}$/.test(msg.script));
+  }
+  const net=btc?await esplora("BTC"):null;
+  try{
+    const {chain,finish}=btc?{chain:await verify(net,"BTC"),finish:row=>currentTip(row,btcPeer(until),false)}:
+      await lockChain(until,msg.anchor?.height);
+    const {height,tip}=chain;
+    const head=btc?chain.blocks.get(height):chain.block(height);
+    check(head.digest===tip&&Math.abs(Date.now()/1000-head.time)<7200);
+    const row={chain:coin,height,hash:tip,headerVerified:true};
+    // Leave room for the longest supported contract through its last exit.
+    // Never apply the new-start guard to an already funded recovery.
+    if(anchor)check(last-height>=(btc?144:576)*14);
+    else Object.assign(row,await lockScan(coin,chain,msg,until));
+    await finish(row);
+    check(performance.now()<until&&integer(Date.now()-observed,0,25000));
+    return {observed,[coin]:row};
+  }finally{net?.close()}
+}
 export async function witness(request){
   const msg=structuredClone(request);
   check(typeof msg.type==='string');
+  if(/^(btc|ltc)-lock-(scan|anchor)$/.test(msg.type))return payerWitness(msg,msg.type.slice(0,3).toUpperCase());
   if(msg.type==='ltc-ready')return ltcReady();
   const count=msg.type==='swap-confirmations',preview=msg.type==='xbt-lock-preview';
   check(count||preview||msg.type==='xbt-funding'||msg.type==='tips'||msg.type==='xbt-lock-scan'||/^(btc|xbt|ltc)-(output|spend)$/.test(msg.type));

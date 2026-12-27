@@ -92,7 +92,7 @@ export function showSettlement(r,ui){
           return message("Waiting for the maker’s claim gas. Recheck after it arrives. Keep an eye on the claim deadline.");
         return message(({lock:"Couldn’t verify escrow. Check the finalized balance and offer deadline.",
           claim:"Claim unavailable. Check escrow release, "+utxo+" confirmations, gas and the claim window.",
-          refund:utxo==="XBT"?"Refund unavailable. Check the escrow window. An early refund also requires a complete XBT scan with no matching lock.":
+          refund:r.anchored?"Refund unavailable. Check the escrow window. An early refund also requires a complete "+utxo+" scan with no matching lock.":
             "Refund unavailable. Check the late refund window and the maker’s claim.",
           release:"Release not verified. The wallet checks the "+utxo+" output, six confirmations, escrow state and gas. No payment was released by this check.",
           withdraw:"No available balance after gas, or a payment still needs confirmation.",
@@ -100,7 +100,7 @@ export function showSettlement(r,ui){
       }
       if(!live())return;
       const p=rev.plan??rev,isNotice=action==="notice",isPayout=action==="payout";
-      if(utxo!=="XBT"&&p.xbtScan)return message("Unexpected refund evidence. Refresh the swap status.");
+      if(p.xbtScan&&(!r.anchored||p.xbtScan[utxo]?.chain!==utxo))return message("Unexpected refund evidence. Refresh the swap status.");
       const signOnly=isPayout&&p.action==="sign";
       reviewPage(title[action],isPayout?utxo:isNotice?"Nostr · "+chain+" lock":network);
       if(backup)note("Encrypted backup verified and saved on this device.");
@@ -124,7 +124,7 @@ export function showSettlement(r,ui){
         detail("From",getAddress(d.address));
         detail(transfer?"Destination":"BasicSwap escrow",getAddress(p.destination??p.contract));
         if(p.xbt)field("Verified "+utxo+" lock",p.xbt,menu("Transaction details",step));
-        if(utxo==="XBT"&&p.xbtScan)line("XBT scan","No lock found through block "+p.xbtScan.XBT.height);
+        if(p.xbtScan)line(utxo+" scan","No lock found through block "+p.xbtScan[utxo].height);
         if(transfer)note((action==="fee"?"This pays the 2% coordination fee.":"Check the destination against your selected wallet.")+" Broadcast cannot be undone.",true);
         if(action==="lock")note("This locks the payment on-chain. After confirmation, notify the maker from this wallet.",true);
         if(action==="claim"||action==="refund")note("Broadcast reveals your swap share. Once sent, the other party may spend the "+utxo+".",true);
@@ -451,8 +451,8 @@ export function showSettlement(r,ui){
     confirm("Verify transaction");return;
   }
   if(stage==="owner locked"||stage==="owner released"){
-    if(stage==="owner locked"&&utxo!=="XBT")note("No early refund on this swap. Monitor the maker’s lock. The maker can claim after the first deadline.",true);
-    if(stage==="owner locked"&&utxo==="XBT"&&r.anchored&&until&&Date.now()<(until-3600)*1000){
+    if(stage==="owner locked"&&!r.anchored)note("No early refund on this swap. Monitor the maker’s lock. The maker can claim after the first deadline.",true);
+    if(stage==="owner locked"&&r.anchored&&until&&Date.now()<(until-3600)*1000){
       line("Early refund cutoff",when(until-3600));
       note("Stay online and unlocked. Missing the refund window can put your payment at risk.");
     }
@@ -470,10 +470,10 @@ export function showSettlement(r,ui){
     }else if(stage==="owner locked"&&Date.now()>=(until-3600)*1000){
       note("The release window has closed. Check the maker’s claim before reviewing a late refund.",true);
     }
-    if(utxo==="XBT"&&stage==="owner locked"&&r.anchored&&!r.funding&&!r.releaseHash&&
+    if(stage==="owner locked"&&r.anchored&&!r.funding&&!r.releaseHash&&
         Date.now()>=r.lockDeadline*1000&&Date.now()<(until-3600)*1000){
-      note("The wallet checks XBT blocks and pending transactions. Any matching output or incomplete scan prevents an early refund.");
-      review("refund","Check XBT and review early refund");
+      note("The wallet checks "+utxo+" blocks and pending transactions. Any matching output or incomplete scan prevents an early refund.");
+      review("refund","Check "+utxo+" and review early refund");
     }
     confirm("Check maker claim");
     if(until&&Date.now()<(until+r.duration)*1000)line("Late refund starts",when(until+r.duration));

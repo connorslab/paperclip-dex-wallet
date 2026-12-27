@@ -1,4 +1,4 @@
-import {startRestriction} from "./lock-policy.mjs";
+import {startRestriction,boundAnchor} from "./lock-policy.mjs";
 import {transferReserve} from "./delegation.mjs";
 // A wallet button can authorize one verified swap through payout or recovery.
 // A new browser session can resume only the exact saved local approval.
@@ -176,12 +176,12 @@ export async function approveSwap(raw,row,account,quote,live,expires,excluded,ba
   check(current(s,row)&&await identity(s)===quote.id);
   check(!startRestriction(s.approved));
   let xbtAnchor;
-  if(row.asset==="XBT"&&["ETH","USDC"].includes(row.pay)){
-    const {observed,XBT}=await globalThis.paperclip.dispatch({type:"tips"});
-    check(XBT.chain==="XBT"&&XBT.headerVerified===true&&Number.isSafeInteger(XBT.height)&&XBT.height>0&&
-      /^[a-f0-9]{64}$/.test(XBT.hash)&&Number.isSafeInteger(observed)&&observed<=Date.now()&&
-      Date.now()-observed<30000&&valid());
-    xbtAnchor={height:XBT.height,hash:XBT.hash};
+  if(["XBT","BTC","LTC"].includes(row.asset)&&["ETH","USDC"].includes(row.pay)){
+    const coin=row.asset,type=coin==="XBT"?"tips":coin.toLowerCase()+"-lock-anchor";
+    const {observed,[coin]:head}=await globalThis.paperclip.dispatch({type});
+    check(head.headerVerified===true&&head.chain===coin&&boundAnchor(coin,head)&&
+      Number.isSafeInteger(observed)&&observed<=Date.now()&&Date.now()-observed<30000&&valid());
+    xbtAnchor={chain:coin,height:head.height,hash:head.hash};
   }
   // Install the exact approval after journaling but before the first relay
   // handoff. Until a relay or the maker answers, only that event may retry.
@@ -291,7 +291,7 @@ export async function automatic(s){
 async function permitFor(s,id,grant){
   const now=Date.now(),stage=s.stage;
   if(grant?.mode!=="completion"||!(grant.until>now)||
-      grant.xbtAnchor?.height!==s.xbtAnchor?.height||grant.xbtAnchor?.hash!==s.xbtAnchor?.hash)return;
+      grant.xbtAnchor?.chain!==s.xbtAnchor?.chain||grant.xbtAnchor?.height!==s.xbtAnchor?.height||grant.xbtAnchor?.hash!==s.xbtAnchor?.hash)return;
   const payer=!!s.settlementAccount&&["ETH","USDC"].includes(s.approved.pay);
   if(stage==="recovered"||stage==="draft cancelled"&&!payer||s.transferHistory?.withdraw||
       stage.endsWith(" received")&&!s.settlementAccount||

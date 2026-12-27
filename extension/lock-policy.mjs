@@ -1,15 +1,19 @@
 // New starts only. Never invalidate the terms of a funded swap or its exits.
 export function startRestriction({pay,get,lock}){
   const payer=pay==="ETH"||pay==="USDC";
-  if(payer&&(get==="BTC"||get==="LTC"))
-    return "Payment paused. The wallet cannot verify an early refund if the maker never locks "+get+".";
-  if(payer&&get==="XBT"&&lock<28800)
+  if(payer&&["BTC","LTC","XBT"].includes(get)&&lock<28800)
     return "Choose an 8-hour lock or longer to leave time for an early refund.";
   if(["BTC","XBT","LTC"].includes(pay)&&get==="XMR"&&lock<28800)
     return "Choose an 8-hour lock or longer to allow time for Monero recovery.";
   if(["BTC","XBT"].includes(pay)&&["BTC","XBT","LTC"].includes(get)&&lock<21600)
     return "Choose a 6-hour lock or longer for confirmations and recovery.";
   return "";
+}
+// Existing encrypted journals used an untagged anchor exclusively for XBT.
+export function boundAnchor(coin,a){
+  return ["BTC","XBT","LTC"].includes(coin)&&!!a&&(a.chain===coin||coin==="XBT"&&a.chain===undefined)&&
+    Number.isSafeInteger(a.height)&&a.height>0&&typeof a.hash==="string"&&
+    /^[a-f0-9]{64}$/.test(a.hash)&&!/^0+$/.test(a.hash);
 }
 // Minimum advertised duration. Live funding also checks the time remaining.
 export const minimumTimedLock=4*3600;

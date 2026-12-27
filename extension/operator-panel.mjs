@@ -317,7 +317,7 @@ export function panel(slot,account,record,visible,{el,button},directView){
     // Display a matching candidate before release is possible. Never
     // write this candidate into the journal or pass it to the signing path.
     const preview=privateEvm&&row.stage==="owner locked"&&["ETH","USDC"].includes(row.pay)&&
-      (row.asset==="XBT"?row.anchored:["BTC","LTC"].includes(row.asset)&&!row.anchored)&&
+      (row.asset==="XBT"?row.anchored:["BTC","LTC"].includes(row.asset))&&
       !row.funding&&row.approvals&&row.noticeStatus;
     async function refreshCount(){
       if(looking||!live())return;
@@ -342,7 +342,6 @@ export function panel(slot,account,record,visible,{el,button},directView){
           observed=await native({...request,type:"xbt-lock-preview"});
           view=previewLock(row,request.script,observed);
         }else{
-          if(s.xbtAnchor!==undefined)return;
           const {findPayerOutput}=await import("./operator-evm-flow.mjs");
           const point=await findPayerOutput(s,{native,live});
           if(!live())return;

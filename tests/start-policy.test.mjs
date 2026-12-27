@@ -15,8 +15,9 @@ test("new offers preserve all directions with a recovery path at eight hours",()
     if(startRestriction({pay,get,lock:28800}))paused.push(pay+"-"+get);
   }
   assert.equal(total,28);
-  assert.deepEqual(paused,["ETH-BTC","ETH-LTC","USDC-BTC","USDC-LTC"]);
-  for(const [pay,get,min] of [["ETH","XBT",8],["USDC","XBT",8],["BTC","XBT",6],
+  assert.deepEqual(paused,[]);
+  for(const [pay,get,min] of [["ETH","BTC",8],["ETH","LTC",8],["USDC","BTC",8],["USDC","LTC",8],
+    ["ETH","XBT",8],["USDC","XBT",8],["BTC","XBT",6],
     ["XBT","BTC",6],["LTC","XMR",8],["XBT","XMR",8],["BTC","XMR",8]]){
     assert.ok(startRestriction({pay,get,lock:min*3600-1}));
     assert.equal(startRestriction({pay,get,lock:min*3600}),"");

@@ -11,6 +11,7 @@ export const genesis = {
 genesis.XBT = genesis.BTC;
 export const fork = "0000000000000050c1e5f69672f459293be14f46e5a494e7a8c8541396f18eeb";
 export const minimum = {BTC:979776, XBT:985824, LTC:1};
+export const lastHeight=coin=>minimum[coin]+(coin==="XBT"?32:10)*2016-1;
 const pins = {
   BTC:"00000000000000000000c067ef208d790c0c7412a13491415298d39117cb8324",
   XBT:"000000000000000061feabaca0b1e92811bad9274de134deef0fa2a54a06b224"
@@ -89,7 +90,7 @@ export async function verify(net,coin,at) {
   check(integer(height,1,0x7fffffff) && hash(tip));
   if (coin==="LTC") return {height,tip,blocks:new Map()};
   const start = minimum[coin], x = coin==="XBT";
-  check(integer(height,start,start+(x?32:10)*2016-1));
+  check(integer(height,start,lastHeight(coin)));
   const base = start-(x?11:10);
   if (at!==undefined) check(integer(at,rewardFloor(coin),height));
   const first = at < start ? (x ? Math.max(rewardFloor(coin),at-11) : Math.min(at,base)) : base;
