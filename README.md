@@ -1,4 +1,4 @@
-# Paperclip DEX Wallet · Browser beta 0.8.67
+# Paperclip DEX Wallet · Browser beta 0.8.68
 
 **For testing in a fresh, empty browser profile only. This build can sign and broadcast on mainnet. Do not import an existing wallet, deposit funds or use it to manage an active swap.** The invite-only [Paperclip DEX](https://dex.paperclip-xbt.xyz/) uses BasicSwap-compatible orders advertised over Nostr.
 
@@ -30,7 +30,7 @@ For swaps between Monero and ETH or USDC on Arc, the unlocked wallet checks the 
 
 ## Setup
 
-Download the browser ZIP and SHA256SUMS from the [0.8.67 release](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.67). Compare the SHA-256 digest for your file before loading it.
+Download the browser ZIP and SHA256SUMS from the [0.8.68 release](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.68). Compare the SHA-256 digest for your file before loading it.
 
 - **Chromium-based desktop browsers** · Extract paperclip-dex-wallet-chromium.zip to a permanent folder. Open the browser's Extensions manager, enable developer mode, select Load unpacked and choose the folder containing manifest.json. Use a new profile. The Chromium extension ID matches the older desktop build.
 - **Firefox desktop** · In a new test profile, open about:debugging, choose This Firefox, then Load Temporary Add-on and select paperclip-dex-wallet-firefox.zip. This build is unsigned. [Mozilla signing](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/) is required for normal installation. Temporary installations can disappear on restart.
@@ -41,11 +41,13 @@ The dashboard reuses confirmed balances and prices for up to one minute within a
 
 **Sync XMR** checks Monero directly. With **Auto-sync Monero** enabled, the wallet checks every two minutes while unlocked. If the node, block height, block hash and saved wallet are unchanged, it can reuse a scan less than five minutes old while checking pending transactions again. A manual sync, a send or a swap still runs its own checks.
 
-Create a disposable wallet inside the extension. Choose a unique wallet password of at least 12 characters. Leading and trailing spaces do not count toward the minimum. Keep the recovery words private. Never type them on the website. Open Connections → Check swap setup for a read-only check. Offer review and a successful setup check do not establish that a funded swap will settle.
+Create a disposable wallet inside the extension. Choose Create wallet to open a separate window. Once the words appear, setup is encrypted on this device. Reopen the wallet and choose Resume setup to continue with the same words and password. Verify all 24 words to activate the wallet. Choose a unique wallet password of at least 12 characters. Leading and trailing spaces do not count toward the minimum. Keep the recovery words private. Never type them on the website. Open Connections → Check swap setup for a read-only check. Offer review and a successful setup check do not establish that a funded swap will settle.
 
 ## Smart Buy
 
 Review the combined amount, fees and individual offers in the wallet. One approval covers the listed bids within the displayed limits. Each maker can accept or decline independently. A split order can fill only in part.
+
+New payments from ETH or Arc USDC to BTC or LTC are paused pending early refund support. For ETH or USDC to XBT and BTC, XBT or LTC to Monero, choose a lock of at least eight hours. For BTC or XBT to another Bitcoin-style coin, allow at least six hours.
 
 Keep the browser open and wallet unlocked. Follow each bid in **Swaps**. If a bid is delayed, check its saved status before starting another order. Each funded swap has its own deadlines and recovery steps.
 
@@ -101,7 +103,7 @@ Public services can associate requests with IP addresses, script hashes, transac
 
 The managed wallet uses the same 24-word Paperclip derivation and locally bundled WebAssembly. It scans from block 3,827,800 and uses a rolling subaddress lookahead of 100. The encrypted scan cache stays in the browser profile. Monero swap settlement uses locally generated BasicSwap proofs, two agreeing daemon observations and an encrypted transaction draft for recovery.
 
-Keep the browser open and the wallet unlocked during monitoring. Browser shutdown and operating system sleep can interrupt background work. The latest ten verified encrypted recovery copies per backup group are stored in this profile. Export recovery data independently before clearing browser data or uninstalling. The seed alone does not reproduce an active swap journal. Old operating-system-protected drafts cannot be resumed by this build.
+Keep the browser open and the wallet unlocked during monitoring. Browser shutdown and operating system sleep can interrupt background work. The latest ten verified encrypted recovery copies per backup group are stored in this profile. Export recovery data independently before clearing browser data or uninstalling. Imported swap backups are view-only. Losing this browser profile during a swap can prevent claims and refunds even with the seed and an exported backup. Missing a recovery deadline can result in loss of funds. Old operating-system-protected drafts cannot be resumed by this build.
 
 ## Markets
 

@@ -7236,7 +7236,14 @@ zoo`.split("\n"));
         const db = request.result;
         const tx = db.transaction("wallet", record ? "readwrite" : "readonly");
         const store = tx.objectStore("wallet");
-        const op = record && !expected ? store.add(record, "root") : store.get("root");
+        const op = store.get("root");
+        if (record && !expected) op.onsuccess = () => {
+          const draft = store.get("setup");
+          draft.onsuccess = () => {
+            if (draft.result || op.result) return tx.abort();
+            store.add(record, "root");
+          };
+        };
         if (expected) op.onsuccess = () => {
           if (!op.result || binding(op.result) !== expected) return tx.abort();
           store.put(record, "root");
@@ -7292,6 +7299,9 @@ zoo`.split("\n"));
       return;
     }
     return v;
+  }
+  function recentLogin(v, now5 = Date.now()) {
+    return Number.isSafeInteger(v?.manualUntil) && v.manualUntil > now5 && v.manualUntil <= now5 + lifetime;
   }
   async function watchTargets(targets2) {
     if (targets2) {
@@ -7349,9 +7359,9 @@ zoo`.split("\n"));
       binding = (r) => [r.version, ...r.salt, ...r.iv, ...new Uint8Array(r.data)].join(".");
       sessionFields = ["viewUntil", "walletView", "swapUnlock", "lockGrants", "swapHold", "xmrSync", "walletPortfolio", "depositBids", "returnChecks", "swapIndicator"];
       unlocked = (record) => locked(async () => !!await current(record));
-      sessionRaw = (record, extend = false) => locked(async () => {
+      sessionRaw = (record, extend = false, manual = false) => locked(async () => {
         const v = await current(record);
-        if (!v) throw Error("Wallet locked");
+        if (!v || manual && !recentLogin(v)) throw Error("Wallet locked");
         const key2 = await wrappingKey();
         const raw = new Uint8Array(await crypto.subtle.decrypt({
           name: "AES-GCM",
@@ -7359,7 +7369,8 @@ zoo`.split("\n"));
           additionalData: encode(v.id)
         }, key2, Uint8Array.from(v.data)));
         try {
-          if (!await current(record) || raw.length !== 32) throw Error("Wallet locked");
+          const latest = await current(record);
+          if (!latest || String(v.iv) !== String(latest.iv) || raw.length !== 32 || manual && !recentLogin(latest)) throw Error("Wallet locked");
           if (extend) await chrome.storage.session.set({ viewUntil: Date.now() + lifetime });
           if (record.version === 1) legacy.add(raw);
           return raw;
@@ -9283,6 +9294,18 @@ zoo`.split("\n"));
   });
 
   // lock-policy.mjs
+  function startRestriction({ pay, get, lock: lock3 }) {
+    const payer = pay === "ETH" || pay === "USDC";
+    if (payer && (get === "BTC" || get === "LTC"))
+      return "Payment paused. The wallet cannot verify an early refund if the maker never locks " + get + ".";
+    if (payer && get === "XBT" && lock3 < 28800)
+      return "Choose an 8-hour lock or longer to leave time for an early refund.";
+    if (["BTC", "XBT", "LTC"].includes(pay) && get === "XMR" && lock3 < 28800)
+      return "Choose an 8-hour lock or longer to allow time for Monero recovery.";
+    if (["BTC", "XBT"].includes(pay) && ["BTC", "XBT", "LTC"].includes(get) && lock3 < 21600)
+      return "Choose a 6-hour lock or longer for confirmations and recovery.";
+    return "";
+  }
   function minimumLock({ pay, get }) {
     const pair = [pay, get];
     if (pair.includes("ETH")) return 21600;
@@ -29376,7 +29399,7 @@ zoo`.split("\n"));
     evmOfferFill: () => evmOfferFill
   });
   function supported(o, fields2, direct2, requested) {
-    if (o.unit !== 2 || o.lock > 345600 || o.flexible !== false || typeof o.variable !== "boolean") return false;
+    if (startRestriction(o) || o.unit !== 2 || o.lock > 345600 || o.flexible !== false || typeof o.variable !== "boolean") return false;
     const full = BigInt(o.receive), payment = BigInt(o.send), minimum = BigInt(o.minimum);
     if (minimum < 1n || minimum > full || payment < 1n) return false;
     let receive = o.variable ? minimum : full;
@@ -30848,6 +30871,7 @@ zoo`.split("\n"));
     const now5 = Math.floor(Date.now() / 1e3), d = t2.duration, value2 = BigInt(t2.atoms) * scale2;
     check10(tx.value === (locking ? value2 : 0n));
     if (locking) {
+      check10(!startRestriction(a) && a.get === "XBT" && s.xbtAnchor);
       check10(s.stage === "escrow review" && !s.lock && !s.ready && !s.ownerHistory && !s.funding && !t2.start && !t2.deadline && d >= minimumLock(a) && s.deadline > now5 && a.expires > now5);
       if (!arc4) {
         check10(tx.data === abi2.encodeFunctionData("newSwap", [t2.claim, t2.refund, t2.claimer, d, d, d, ZeroAddress, value2, t2.nonce]));
@@ -33068,9 +33092,17 @@ zoo`.split("\n"));
     check20(integer(a?.height) && a.height > 0 && blockHash(a.hash), "missing pre-bid anchor");
     return { type: "xbt-lock-scan", script: scriptFor(unhex(s.joint, 33)), anchor: { height: a.height, hash: a.hash } };
   }
-  function verifiedScan(s, reply, nowMs, absence = false, prior) {
+  function scanResult(s, reply, nowMs) {
     const { script, anchor: anchor3 } = scanRequest(s), n2 = reply?.XBT, observed = reply?.observed;
     check20(!reply?.error && integer(observed) && observed <= nowMs && nowMs - observed < 6e4 && n2?.chain === "XBT" && n2.headerVerified === true && n2.script === script && n2.anchor?.height === anchor3.height && n2.anchor.hash === anchor3.hash && integer(n2.height) && n2.height >= anchor3.height && n2.height - anchor3.height <= 2048 && blockHash(n2.hash) && (n2.height !== anchor3.height || n2.hash === anchor3.hash) && Array.isArray(n2.matches), "invalid XBT scan");
+    return { n: n2, observed, anchor: anchor3, script };
+  }
+  function checkLockScan(s, reply, since, nowMs) {
+    const { n: n2, observed } = scanResult(s, reply, nowMs);
+    check20(observed >= since && n2.matches.length === 0, "XBT lock scan unavailable");
+  }
+  function verifiedScan(s, reply, nowMs, absence = false, prior) {
+    const { n: n2, observed, anchor: anchor3, script } = scanResult(s, reply, nowMs);
     if (prior) check20(observed >= prior.observed && n2.height >= prior.XBT.height && (n2.height !== prior.XBT.height || n2.hash === prior.XBT.hash), "XBT scan regressed");
     if (absence) {
       check20(observed >= s.arc.deadline * 1e3 && n2.matches.length === 0, "XBT absence not established");
@@ -34294,6 +34326,7 @@ zoo`.split("\n"));
       proof = structuredClone(proof);
       check24(live2() === true);
       s = await session3(raw, structuredClone(s));
+      if (action === "lock") check24(!startRestriction(s.approved) && s.approved.get === "XBT" && s.xbtAnchor);
       await verifyPayerTranscript(raw, s, action);
       check24(proof.xbtScan === void 0 && proof.xbtAbsent === void 0);
       if (action === "refund" && now() < s.arc.start + s.arc.duration) {
@@ -34400,6 +34433,11 @@ zoo`.split("\n"));
       valid();
       s = await session3(raw, s);
       await verifyPayerTranscript(raw, s, p.action);
+      if (p.action === "lock") {
+        const since = Date.now();
+        checkLockScan(s, await native7(scanRequest(s)), since, Date.now());
+        valid();
+      }
       funding3(s, p.action, proof);
       valid();
       const current7 = selected2(s, p.accountNonce);
@@ -34456,6 +34494,7 @@ zoo`.split("\n"));
       init_engine2();
       init_engine();
       init_transaction();
+      init_lock_policy();
       init_recovery();
       init_joint_payment();
       init_trusted_input();
@@ -36135,7 +36174,7 @@ zoo`.split("\n"));
     share.fill(0);
     return tx.id;
   }
-  async function makePlan(raw, s, account7, kind, input, hash8) {
+  async function makePlan(raw, s, account7, kind, input, hash8, replay = false) {
     if (btcTimeoutKind(kind)) {
       check29(s.stage === kind + " ready" || s.stage === kind + " signed");
       const { planBtcTimeout: planBtcTimeout2 } = await Promise.resolve().then(() => (init_operator_btc_refund(), operator_btc_refund_exports));
@@ -36177,11 +36216,12 @@ zoo`.split("\n"));
       };
     }
     check29(s.funding && ["claim", "recovery"].includes(kind));
-    const n2 = await jointOutput(s, t2);
+    const n2 = replay && kind === "claim" ? null : await jointOutput(s, t2);
     if (kind === "claim") {
       check29(["released", "claim signed"].includes(s.stage) && t2.release);
       const lock3 = await checkMakerLock(raw, s.offer);
-      windowOpen(lock3, kind);
+      if (replay) check29(isUtxoChain(lock3.asset) && lock3.depth >= 6 && lock3.remaining > 0);
+      else windowOpen(lock3, kind);
       const value2 = t2.claim.outputs[0].amount, networkFee = t2.claim.prevAmount - value2;
       check29(networkFee >= fee(lock3.floor, 150) && networkFee <= maxFee && hex2(t2.claim.outputs[0].script) === await walletScript(raw, coin));
       return { ...base2, amount: String(value2), destination: hex2(t2.claim.outputs[0].script), fee: String(networkFee) };
@@ -36355,7 +36395,8 @@ zoo`.split("\n"));
     const s = await operatorSession(raw, id5), context2 = retryContext(s);
     const plan2 = await selectedPlan(s), { txid } = s.pendingTx;
     await checkDropped(s, plan2);
-    check29(same7(plan2, await makePlan(raw, context2, account7, plan2.kind, plan2.input, s.refundHash)));
+    if (plan2.kind === "claim") check29(await verifyPayout(raw, s, plan2, s.pendingTx) === txid);
+    check29(same7(plan2, await makePlan(raw, context2, account7, plan2.kind, plan2.input, s.refundHash, true)));
     return { plan: plan2, txid, retry: true, revision: s.revision, expires: Date.now() + 6e4 };
   }
   async function checkpointGrant(s, autoId) {
@@ -36383,7 +36424,7 @@ zoo`.split("\n"));
         check29(context2.stage === kind + " signed" && s.pendingTx.txid === txid && same7(plan2, await selectedPlan(s)));
         if (retry) await checkDropped(s, plan2);
       }
-      const fresh6 = await makePlan(raw, context2, account7, kind, input, s.refundHash);
+      const fresh6 = await makePlan(raw, context2, account7, kind, input, s.refundHash, retry);
       check29(valid() && same7(fresh6, plan2) && await endpoint2(coin) === server);
       if (retry && kind === "funding") s.makerProof = context2.makerProof;
       const t2 = await terms6(s);
@@ -37003,6 +37044,7 @@ zoo`.split("\n"));
     return ["BTC", "LTC", "XBT"].includes(row2.asset) ? String(amount6 / 20n < 100000n ? amount6 / 20n : 100000n) : null;
   }
   async function fundingConsent(s, row2, q) {
+    check32(!startRestriction(s.approved));
     check32(current5(s, row2) && s.stage === "draft" && !s.route && row2.event === s.outbox.id && !q.unsettled && q.shortfall > 0n && q.required === q.shortfall + q.available && row2.expires === Math.min(s.deadline, s.approved.expires) && Date.now() < row2.expires * 1e3);
     const { payerCost: payerCost2 } = await Promise.resolve().then(() => (init_operator_auto_evm(), operator_auto_evm_exports));
     const cost = payerCost2(s, q);
@@ -37022,7 +37064,7 @@ zoo`.split("\n"));
   }
   async function lockQuote(raw, row2, account7, deposit2, progress, excluded, batch) {
     const s = await operatorSession(raw, row2.offer);
-    check32(current5(s, row2) && row2.stage === "draft" && !s.route && row2.event === s.outbox.id);
+    check32(current5(s, row2) && row2.stage === "draft" && !s.route && row2.event === s.outbox.id && !startRestriction(s.approved));
     const id5 = await identity(s);
     const payoutLimit = payoutCap(row2);
     let gasLimit;
@@ -37060,6 +37102,7 @@ zoo`.split("\n"));
     check32(swapUnlock && (!quote2.login || quote2.login === String(swapUnlock.iv)) && valid());
     const s = await operatorSession(raw, row2.offer);
     check32(current5(s, row2) && await identity(s) === quote2.id);
+    check32(!startRestriction(s.approved));
     let xbtAnchor;
     if (row2.asset === "XBT" && ["ETH", "USDC"].includes(row2.pay)) {
       const { observed, XBT } = await globalThis.paperclip.dispatch({ type: "tips" });
@@ -37356,6 +37399,7 @@ zoo`.split("\n"));
   var check32, digest7, pin, identity, fields, inputPin, selected3, session5, guarded, current5, horizon, previews, directPlanPin;
   var init_operator_auto = __esm({
     "operator-auto.mjs"() {
+      init_lock_policy();
       init_delegation();
       init_recovery();
       init_operator_peer();
@@ -39540,7 +39584,10 @@ zoo`.split("\n"));
       check38(await current7(), "stale confirmation");
       Object.assign(s, row2);
       history2[action] = evidence3;
-      if (action === "lock") s.makerProof = lockProof(state2.lock, { ...state2, asset: b2.asset });
+      if (action === "lock") {
+        s.makerProof = lockProof(state2.lock, { ...state2, asset: b2.asset });
+        s.makerProof.refundCutoff = state2.deadlines[0] - 3600;
+      }
       if (action === "release") {
         s.readySigned = true;
         s.xmrTxid = d.xmrTxid;
@@ -39828,6 +39875,7 @@ zoo`.split("\n"));
   async function quoteMonero(raw, row2, account7, reviewedFees, excluded) {
     const s = await operatorSession(raw, row2.offer);
     matches2(raw, s, row2);
+    if (s.stage === "draft" && !returnOnly(s)) check39(!startRestriction(s.approved));
     check39(!(await moneroRow(s)).autoId);
     const xmrFee = feeLimit(row2);
     const chain2 = await (s.approved.kind === 5 ? quoteXmrChain : quoteXmrEvm)(raw, s, account7, s.approved.kind === 5 ? excluded : reviewedFees);
@@ -39949,6 +39997,7 @@ zoo`.split("\n"));
   var check39, same13, session6, finished, returnOnly;
   var init_operator_xmr_auto = __esm({
     "operator-xmr-auto.mjs"() {
+      init_lock_policy();
       init_recovery();
       init_listing();
       init_settlement_deposit();
@@ -40132,7 +40181,7 @@ zoo`.split("\n"));
     event2 = structuredClone(event2);
     const { fill, maker, recipient, depth } = await reviewMarket(pending2, event2);
     const now5 = seconds();
-    check40(hasOfferTime(fill.expires, now5));
+    check40(!startRestriction(fill) && hasOfferTime(fill.expires, now5));
     const msg = await openEvent(event2, unhex(channel, 32), now5);
     check40(msg.signer === maker && msg.id === fill.id);
     const s = {
@@ -40328,6 +40377,7 @@ zoo`.split("\n"));
       s.xbtAnchor = approval.xbtAnchor;
     }
     if (route2 === "nostr-peer" && s.stage === "draft") {
+      check40(!startRestriction(s.approved));
       await checkListing(s, native5);
       check40(live2() && seconds() < deadline2 && approval.expires > Date.now());
     }
@@ -40539,6 +40589,7 @@ zoo`.split("\n"));
         releaseHash: s.ownerHistory?.release?.hash,
         claimHash: s.ownerSettlement?.settlement,
         anchored: !!s.xbtAnchor,
+        lockDuration: s.approved.lock,
         pendingAction: s.ownerPending?.review.plan.action,
         makerLock: direct(s.approved) ? s.btcLock?.txid : s.lock,
         makerVout: s.btcLock?.vout,
@@ -40734,7 +40785,7 @@ zoo`.split("\n"));
       return { reason: "Choose a newer offer. A bid needs at least two minutes left." };
     if (invalidBudget || o.offerReceive !== void 0 || o.offerSend !== void 0 || o.offerMinimum !== void 0)
       return { adjustable: true, reason: "Choose an amount within the maker\u2019s limits." };
-    const lockError = lockReason(o);
+    const lockError = startRestriction(o) || lockReason(o);
     if (lockError) return { reason: lockError };
     let fill;
     try {
@@ -41210,6 +41261,16 @@ zoo`.split("\n"));
     if (["awaiting maker", "refund reply", "needs contract"].includes(row2.stage) && Number.isSafeInteger(row2.expires) && row2.expires > 0 && row2.expires * 1e3 <= now5) return "Bid expired";
     return "";
   }
+  function earlyRefundCutoff(row2) {
+    if (!["ETH", "USDC"].includes(row2.pay) || row2.historyOnly || row2.outcome || row2.settlement) return;
+    if (row2.monero) {
+      if (row2.asset !== "XMR" || row2.evmIds?.release || row2.evmIds?.refund || !row2.lock) return;
+      const cutoff = row2.makerProof?.refundCutoff;
+      if (Number.isSafeInteger(cutoff) && cutoff > 0) return cutoff;
+    } else if (row2.stage === "owner locked" && row2.anchored && row2.asset === "XBT" && Number.isSafeInteger(row2.evmStart) && Number.isSafeInteger(row2.duration)) {
+      return row2.evmStart + row2.duration - 3600;
+    }
+  }
   function swapIndicator(rows, complete, now5 = Date.now()) {
     let active2 = 0, attention = false, checking = false;
     for (const row2 of rows) {
@@ -41219,7 +41280,8 @@ zoo`.split("\n"));
       const finished2 = ["draft cancelled", "owner refunded", "recovered", row2.asset + " received"].includes(stage);
       if (!row2.transfer && (!row2.returnOnly || row2.evmComplete) && !running && (finished2 || stage === "draft")) continue;
       const waiting = ["awaiting maker", "awaiting claim", "awaiting escrow"].includes(stage) && !row2.returnOnly && !row2.transfer && row2.receipt !== "Submission uncertain" && row2.receipt !== "Delivery uncertain" && !(row2.monitorUntil <= now5) && !(stage === "awaiting maker" && row2.expires * 1e3 <= now5);
-      if (row2.historyOnly || row2.autoPaused || stage === "counterparty swipe") attention = true;
+      const cutoff = earlyRefundCutoff(row2);
+      if (row2.historyOnly || row2.autoPaused || stage === "counterparty swipe" || cutoff && cutoff * 1e3 - now5 <= 36e5) attention = true;
       else if (running || waiting) active2++;
       else if (row2.returnOnly && row2.returnKey && !row2.evmPending && !row2.pendingAction && !row2.lock && !row2.transfer && !row2.xmrTxid && !row2.settlement && (!row2.returnChecked || row2.emptyReturnUntil)) checking = true;
       else attention = true;

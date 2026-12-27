@@ -1,4 +1,4 @@
-import {renderProgress,stageTitle} from "./operator-progress.mjs";
+import {refundNotice,renderProgress,stageTitle} from "./operator-progress.mjs";
 import {depositKey,depositPending} from "./settlement-deposit.mjs";
 import {getAddress} from "./evidence/ethers.js";
 import {feePreview} from "./operator-fees.mjs";
@@ -93,6 +93,9 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
         "Keep the browser open and the wallet unlocked for settlement or recovery."),
       el("small","Approved until "+new Date(row.autoUntil).toLocaleString()));
     const scope=el("section","","swap-active");
+    const cutoff=refundNotice(row);
+    if(cutoff)live.append(note(cutoff,true));
+    else if(asset==="XMR"&&!returning)live.append(note("Keep this device awake. A missed refund deadline can cost you funds."));
     scope.append(live);
     body.append(scope);
   }else if(!finished&&!expired&&!enabled)body.append(note("Review only. Swap approvals are off.",true));
@@ -351,9 +354,9 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
             const short=a=>getAddress(a).slice(0,8)+"…"+getAddress(a).slice(-6);
             const focused=depositFocused();
             review.replaceChildren(title,total,line("From",short(chain.external)),
-              line("To settlement",short(chain.address)),
               line("Swap amount",amount(row.send,units(pay))+" "+names[pay]),
               line("Receive before fees",amount(row.receive,units(asset))+" "+names[asset]),details);
+            field("To settlement - check in your wallet",getAddress(chain.address),review);
             fundingButton(quote,expires);
             // A refreshed quote can change the deposit. Keep focus off the new funding button.
             if(focused)details.querySelector("summary").focus();
@@ -393,7 +396,7 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
           "Approve returning the unused balance after network fees. This will not place a new bid."),deadline);
       }else review.replaceChildren(costs,el("p",(draft?"Approve this bid and automatic settlement. ":"Resume automatic settlement. ")+
         "Paperclip can sign and send locks, payouts and refunds for this swap only."),
-        el("p","Paperclip saves an encrypted backup before sending funds. Settlement resumes after unlock within the approved limits. Keep the browser open.","swap-session"),deadline);
+        el("p","Keep this browser open and unlocked. Missing a refund deadline can cost you funds. Imported backups are view only.","swap-session"),deadline);
       status.textContent="";
       checkFees.hidden=true;
       const label=returning?(inFlight?"Resume return":"Approve return"):draft?"Approve swap":"Resume automatic settlement";

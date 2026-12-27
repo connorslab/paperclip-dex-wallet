@@ -1,3 +1,4 @@
+import {startRestriction} from "./lock-policy.mjs";
 import {depositKey,depositPending,requestDeposit} from "./settlement-deposit.mjs";
 import {formatEther,getAddress} from "./evidence/ethers.js";
 import {operatorSession} from "./recovery.mjs";
@@ -13,6 +14,7 @@ export function showSettlement(r,ui){
   const paying=["ETH","USDC"].includes(r.pay),utxo=paying?r.asset:r.pay;
   const title={lock:"Lock payment",release:"Release escrow",claim:"Claim payment",refund:"Refund payment",
     notice:"Notify maker",fee:"Pay coordination fee",withdraw:"Transfer to wallet",payout:"Collect "+utxo};
+  const paused=startRestriction({pay:r.pay,get:r.asset,lock:r.lockDuration});
   const assisted=!paying&&r.gasRequested;
   const asset=eth?"ETH":"USDC",chain=eth?"Ethereum":"Arc",network=chain+" · "+d.chain;
   if(!["XBT","BTC","LTC"].includes(utxo)||(paying?r.pay:r.asset)!==asset||d.chain!==(eth?1:5042))return;
@@ -33,7 +35,7 @@ export function showSettlement(r,ui){
   body.append(step);
   const info=menu("Settlement account · "+chain);
   info.classList.add("settle-info");
-  info.append(el("p","Your DEX recovery words restore this address. Keep an encrypted swap backup. Any remaining balance goes to your verified external wallet after settlement.","settle-note"));
+  info.append(el("p","Your DEX recovery words restore this address. Keep an encrypted swap backup. Any remaining balance goes to your selected external wallet after settlement.","settle-note"));
   if(stage==="escrow review"||stage==="awaiting escrow release"||stage==="owner locked"){
     info.append(el("p",networkWarning,"approval-warning"));
     deposit(info);
@@ -123,7 +125,7 @@ export function showSettlement(r,ui){
         detail(transfer?"Destination":"BasicSwap escrow",getAddress(p.destination??p.contract));
         if(p.xbt)field("Verified "+utxo+" lock",p.xbt,menu("Transaction details",step));
         if(utxo==="XBT"&&p.xbtScan)line("XBT scan","No lock found through block "+p.xbtScan.XBT.height);
-        if(transfer)note((action==="fee"?"This pays the 2% coordination fee.":"Check the destination against your verified wallet.")+" Broadcast cannot be undone.",true);
+        if(transfer)note((action==="fee"?"This pays the 2% coordination fee.":"Check the destination against your selected wallet.")+" Broadcast cannot be undone.",true);
         if(action==="lock")note("This locks the payment on-chain. After confirmation, notify the maker from this wallet.",true);
         if(action==="claim"||action==="refund")note("Broadcast reveals your swap share. Once sent, the other party may spend the "+utxo+".",true);
         if(action==="release")note("The maker can claim immediately after release.",true);
@@ -197,7 +199,8 @@ export function showSettlement(r,ui){
     header.scrollIntoView({block:"start"});
     const short=a=>getAddress(a).slice(0,8)+"…"+getAddress(a).slice(-6);
     line("From",short(d.external));
-    line("To settlement",short(d.address));
+    field("To settlement",getAddress(d.address),step);
+    step.append(el("p","Match this address, network and amount in your wallet before sending.","settle-note"));
     line("Receive before fees",amount(r.receive).replace(/\.?0+$/,"")+" "+r.asset);
     const detailBox=menu("Amount and addresses",step);
     if(expanded)detailBox.open=true;
@@ -209,9 +212,9 @@ export function showSettlement(r,ui){
     split("Gas reserve",q.gas);
     split("Total required",q.required);
     split("Confirmed balance",q.available);
-    field("Verified wallet",getAddress(d.external),detailBox);
+    field("Funding account",getAddress(d.external),detailBox);
     field("Settlement address",getAddress(d.address),detailBox);
-    detailBox.append(el("p","Unused funds return to your verified wallet after settlement. If the bid expires, close the draft to recover them.","settle-note"));
+    detailBox.append(el("p","Unused funds return to your selected wallet after settlement. If the bid expires, close the draft to recover them.","settle-note"));
     const hint=el("p","","settle-note");hint.role="status";
     step.append(hint);
     const key=depositKey(d);
@@ -382,7 +385,7 @@ export function showSettlement(r,ui){
         line("You pay",amount(r.send)+" "+r.pay);
         line("Receive before fees",amount(r.receive)+" "+r.asset);
         if(!paying)line("Coordination fee · 2%",amount(feePreview(r.pay,r.send).amount)+" "+r.pay);
-        detail(paying?"Verified funding wallet":"Verified payout wallet",getAddress(d.external));
+        detail(paying?"Funding address · check in your wallet":"Payout address · check in your wallet",getAddress(d.external));
         reviewSwap(step);
       }else if(stage==="draft"&&q.shortfall&&Date.now()<r.expires*1000){
         note("Checking the deposit automatically.");
@@ -401,12 +404,13 @@ export function showSettlement(r,ui){
      stage==="lock evidence"&&r.lockDeadline*1000<=Date.now()||
      stage==="awaiting escrow"&&Date.now()>=(r.expires+r.duration+1)*1000){
     const expired=r.expires*1000<=Date.now();
-    if(!expired){
+    if(!expired&&paused)note(paused+" Close this draft to return unused funds.",true);
+    else if(!expired){
       if(!assisted&&quote&&stage==="draft")return showQuote(quote);
       line("Coordination fee · 2%",amount(feePreview(r.pay,r.send).amount)+" "+r.pay);
       line("Bid deadline",when(r.expires));
       if(assisted){
-        detail("Verified payout wallet",getAddress(d.external));
+        detail("Payout address · check in your wallet",getAddress(d.external));
         note("You pay "+utxo+". The bid asks the maker for "+chain+" claim gas after your "+utxo+" lock confirms. If it falls short, you may need to top up. The transfer fee comes from your payout.");
         reviewSwap(step);
       }else{
@@ -434,6 +438,10 @@ export function showSettlement(r,ui){
   }
   if(stage==="escrow review"){
     line("Bid deadline",when(r.expires));
+    if(paused||!r.anchored){
+      note((paused||"Early refund checks are unavailable.")+" Wait for the bid to expire to return unused funds.",true);
+      return;
+    }
     note("An encrypted backup is saved and verified on this device before you confirm.");
     review("lock","Review escrow lock");budget();return;
   }
@@ -443,7 +451,11 @@ export function showSettlement(r,ui){
     confirm("Verify transaction");return;
   }
   if(stage==="owner locked"||stage==="owner released"){
-    if(utxo!=="XBT")note("Your server locates the "+utxo+" lock. The wallet checks it before release. Only a late refund is available.");
+    if(stage==="owner locked"&&utxo!=="XBT")note("No early refund on this swap. Monitor the maker’s lock. The maker can claim after the first deadline.",true);
+    if(stage==="owner locked"&&utxo==="XBT"&&r.anchored&&until&&Date.now()<(until-3600)*1000){
+      line("Early refund cutoff",when(until-3600));
+      note("Stay online and unlocked. Missing the refund window can put your payment at risk.");
+    }
     const lookup=menu("Transaction lookup");
     const a=optional(utxo+" lock ID · optional"),b=optional("EVM claim hash · optional");
     txt=a.input;hash=b.input;lookup.append(a.box,b.box);
@@ -460,7 +472,6 @@ export function showSettlement(r,ui){
     }
     if(utxo==="XBT"&&stage==="owner locked"&&r.anchored&&!r.funding&&!r.releaseHash&&
         Date.now()>=r.lockDeadline*1000&&Date.now()<(until-3600)*1000){
-      line("Early refund cutoff",when(until-3600));
       note("The wallet checks XBT blocks and pending transactions. Any matching output or incomplete scan prevents an early refund.");
       review("refund","Check XBT and review early refund");
     }
@@ -497,10 +508,10 @@ export function showSettlement(r,ui){
       review("fee","Review 2% fee");
     }else{
       if(paying&&stage==="draft cancelled")
-        note(r.withdrawal?"Return to your verified wallet on "+chain+" confirmed. Check for any remaining balance.":
+        note(r.withdrawal?"Return to your selected wallet on "+chain+" confirmed. Check for any remaining balance.":
           "No return confirmed yet. Check the settlement balance before sending another deposit.");
-      else note("Check the remaining "+asset+" balance after gas. Transfers go to your verified wallet on "+chain+".");
-      detail("Verified external wallet",getAddress(d.external));
+      else note("Check the remaining "+asset+" balance after gas. Transfers go to your selected wallet on "+chain+".");
+      detail("External account",getAddress(d.external));
       review("withdraw",r.withdrawal?"Check remaining balance":"Review transfer to wallet");
     }
   }

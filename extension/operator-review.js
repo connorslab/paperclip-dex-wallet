@@ -20,7 +20,7 @@ if (window === top && location.origin === "https://dex.paperclip-xbt.xyz") {
         if (!["ping","offer","smart-buy","challenge","recipient"].includes(request?.type))return;
         const result=await chrome.runtime.sendMessage({type:"dex-review",documentKey,request});
         port.postMessage({ok:result?.ok===true,feeBasisPoints:result?.feeBasisPoints,nonce:result?.nonce,expires:result?.expires,
-          role:result?.role,reason:result?.reason==="pending"?"pending":undefined});
+          version:request.type==="ping"?result?.version:undefined,role:result?.role,reason:result?.reason==="pending"?"pending":undefined});
       } catch {
         // A reload invalidates the document. Let the page time out.
       } finally {
@@ -97,6 +97,11 @@ function installPayMax(){
   for(const id of ["pay","get"])observe.observe(byId(id),{childList:true});
   max.addEventListener("click",async event=>{
     if(!event.isTrusted||document.hidden||max.disabled||!box.contains(max)||!max.getClientRects().length)return;
+    const rect=max.getBoundingClientRect();
+    if(rect.width>120||rect.height>64||rect.width<24||rect.height<20||
+       !max.checkVisibility({opacityProperty:true,visibilityProperty:true})||
+       !max.matches(":focus-visible")&&event.detail===0&&document.activeElement!==max||
+       event.detail!==0&&document.elementFromPoint(event.clientX,event.clientY)!==max)return;
     const pay=symbol("pay"),get=symbol("get"),ticket=++revision;
     const initial=input.value,target=byId("target")?.value;
     const valid=()=>ticket===revision&&!document.hidden&&box.contains(max)&&box.isConnected&&

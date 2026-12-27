@@ -1,7 +1,7 @@
 import {ownerLockProof} from "./evm-lock-proof.mjs";
 import {checkListing} from "./listing.mjs";
 import {negotiate,bidVersion,needsHeader,negotiated} from "./negotiated.mjs";
-import {minimumLock} from "./lock-policy.mjs";
+import {minimumLock,startRestriction} from "./lock-policy.mjs";
 import {claimGasRequest} from "./operator-fees.mjs";
 // Private taker. The site supplies a signed advertisement only. All exchange
 // keys, recipient checks and the encrypted transcript stay in the extension.
@@ -103,7 +103,7 @@ const summary=s=>({offer:s.offer,pay:s.approved.pay,asset:s.approved.get,stage:s
   withdrawal:s.transferHistory?.withdraw?.hash,noticeStatus:s.ownerNotice?.delivery?.status,
   payout:s.ownerPayout?.status,payoutHash:s.ownerPayout?.txid,lockDeadline:s.arc?.deadline,sendBy:sendBy(s),
   releaseHash:s.ownerHistory?.release?.hash,claimHash:s.ownerSettlement?.settlement,
-  anchored:!!s.xbtAnchor,
+  anchored:!!s.xbtAnchor,lockDuration:s.approved.lock,
   pendingAction:s.ownerPending?.review.plan.action,
   makerLock:direct(s.approved)?s.btcLock?.txid:s.lock,makerVout:s.btcLock?.vout,
   funding:s.funding?.txid||(s.pendingTx?.plan?.kind==="funding"?s.pendingTx.txid:undefined),
@@ -209,7 +209,7 @@ async function saveDraft(raw,pending,event,replaceRevision){
   event=structuredClone(event);
   const {fill,maker,recipient,depth}=await reviewMarket(pending,event);
   const now=seconds();
-  check(hasOfferTime(fill.expires,now));
+  check(!startRestriction(fill)&&hasOfferTime(fill.expires,now));
   const msg=await openEvent(event,unhex(channel,32),now);
   check(msg.signer===maker&&msg.id===fill.id);
   const s={network:"main-v1-"+layout(raw),revision:0,offer:fill.id,stage:"draft",
@@ -407,6 +407,7 @@ export async function deliver(raw,id,approval,live){
     s.xbtAnchor=approval.xbtAnchor;
   }
   if(route==="nostr-peer"&&s.stage==="draft"){
+    check(!startRestriction(s.approved));
     await checkListing(s,native);
     check(live()&&seconds()<deadline&&approval.expires>Date.now());
   }

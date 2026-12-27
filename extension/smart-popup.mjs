@@ -93,10 +93,11 @@ export async function smartReview(pending,reviewKey,discard){
     }
     summary.replaceChildren(banner,line("Coordination · 2%",show(t.charge,pay,evm(pay))),
       line(evm(pay)?"Gas reserve":"Network fee limit",show(t.fees,pay,evm(pay))));
+    summary.append(el("p","Stay online and unlocked through settlement. Imported backups are view only.","swap-session"));
     if(BigInt(t.claim))summary.append(line("Payout fee limit",show(t.claim,get)));
     if(evm(get)&&BigInt(t.gas))summary.append(line(external?"Gas deposit":"Maker gas request",show(t.gas,get,true)));
     if(pending.recipient){
-      summary.append(el("span",(evm(pay)?"Paying":"Receiving")+" wallet · "+asset(pending.recipient.asset)),el("code",pending.recipient.address));
+      summary.append(el("span",(evm(pay)?"Paying":"Receiving")+" wallet · "+asset(pending.recipient.asset)+" · Check this address"),el("code",pending.recipient.address));
     }
     summary.append(detail);
     status.textContent="";
@@ -146,7 +147,7 @@ export async function smartReview(pending,reviewKey,discard){
     if(result==="processed"&&response.count===n)status.textContent=n+" bids sent. Keep the browser open for automatic settlement.";
     else if(result==="funding")status.textContent="Waiting for confirmed deposits. The wallet will start each bid automatically.";
     else if(result==="unsupported")status.textContent="Your wallet doesn’t support atomic batch payments. No transfer requested. Choose a single offer.";
-    else if(result==="connect")status.textContent="Reconnect the verified account on the DEX. No deposit requested.";
+    else if(result==="connect")status.textContent="Reconnect the same account on the DEX. No deposit requested.";
     else if(result==="processed"&&response.count>0)status.textContent=response.count+" of "+n+" bids confirmed sent. Check Swap activity before retrying.";
     else if(result==="declined")status.textContent="Funding declined. No bids sent.";
     else status.textContent="Check each swap in Swap activity before retrying. Some requests may have gone through.";

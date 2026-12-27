@@ -1,7 +1,7 @@
 import {sessionRaw,unlocked} from "./vault.mjs";
 import {canPoll,pollSwap,withSwapLock,peerStages,settlementStages} from "./operator-poll.mjs";
 import {feePreview} from "./operator-fees.mjs";
-import {renderProgress,progress,automation,inactiveBid,missedFunding,confirmationTarget,confirmationReader,previewLock,previewCandidate} from "./operator-progress.mjs";
+import {refundNotice,renderProgress,progress,automation,inactiveBid,missedFunding,confirmationTarget,confirmationReader,previewLock,previewCandidate} from "./operator-progress.mjs";
 import {armed,fundedUtxo,privateEvm,resumeDrafts,deliver,refreshPeer,checkPayerBalance} from "./operator-peer.mjs";
 import {prepare,monitor,authorize,signedReview,reviewRetry,arcRelease,discardUnsignedAttempt} from "./operator-settle.mjs";
 const amount=x=>(BigInt(x)/100000000n)+"."+String(BigInt(x)%100000000n).padStart(8,"0");
@@ -510,14 +510,14 @@ export function panel(slot,account,record,visible,{el,button},directView){
       if(row.settlementAccount){
         const escrow=el("details","","swap-menu");
         escrow.append(el("summary","How escrow settles"),el("p",payingEvm?
-          "The wallet locks and releases escrow, collects "+row.asset+" in your DEX wallet, pays the 2% fee and returns unused "+row.pay+" to the verified external address.":
-          "The wallet claims the escrow and sends your "+row.asset+" payout after gas to the verified external address."));
+          "The wallet locks and releases escrow, collects "+row.asset+" in your DEX wallet, pays the 2% fee and returns unused "+row.pay+" to the selected external address.":
+          "The wallet claims the escrow and sends your "+row.asset+" payout after gas to the selected external address."));
         escrow.querySelector("summary").append(el("small",short(row.settlementAccount.external)));
         scope.append(escrow);
-        field("Verified external address · "+(evmAsset==="ETH"?"Ethereum":"Arc"),row.settlementAccount.external,escrow);
+        field("External address · "+(evmAsset==="ETH"?"Ethereum":"Arc"),row.settlementAccount.external,escrow);
       }
       scope.append(el("small","Public relays see the timing of encrypted bids and replies."));
-      scope.append(el("p","Keep the browser open and wallet unlocked. Unlock to resume within these limits.","swap-session"));
+      scope.append(el("p","Keep the browser open and unlocked. Losing this profile or missing a recovery deadline can cost you funds. Imported backups are view only.","swap-session"));
     }
     if(stage==="awaiting maker"&&inactiveBid(row)==="Bid expired")return;
     if(row.resumePending&&!diagnostics){
@@ -553,6 +553,10 @@ export function panel(slot,account,record,visible,{el,button},directView){
       notice.append(el("strong","Automatic settlement on"),
         el("p",next||"The wallet checks both networks before each step."),
         el("small","You can close this popup. Leave the browser open and wallet unlocked."));
+      const cutoff=refundNotice(row);
+      if(cutoff)notice.append(el("p",cutoff,"approval-warning"));
+      else if(stage==="owner locked"&&["BTC","LTC"].includes(row.asset))
+        notice.append(el("p","Early refund unavailable. Monitor the maker's lock through settlement.","approval-warning"));
       scope.append(notice,explain);
       identifiers.before(scope);
       return;

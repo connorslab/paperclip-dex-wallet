@@ -1123,7 +1123,7 @@ header span {box-shadow:inset 0 0 0 1px #ffbd893d;border-radius:7px}
 #setup .password-change .notice:not(:empty) {margin:8px 0;color:#98400d}
 
 /* Keep the next setup action visible in the toolbar. */
-.popup #setup:is([data-screen=home],[data-screen=backup],[data-screen=restore],[data-screen=verify],[data-screen=password]) {
+.popup #setup:is([data-screen=home],[data-screen=backup],[data-screen=restore],[data-screen=verify],[data-screen=password],[data-screen=resume]) {
   & >.actions {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:14px 0}
   & >.actions button,& >button[aria-pressed] {margin:0;border-radius:12px;padding:10px 12px;background:#eaf0f5;color:#133450;font-weight:700;min-height:42px}
   & >.actions button:first-child:enabled {background:linear-gradient(106deg,#ff9c59,#ff7736);color:#102840}
@@ -1134,6 +1134,8 @@ header span {box-shadow:inset 0 0 0 1px #ffbd893d;border-radius:7px}
   & input[type=checkbox] {flex:none;width:17px;height:17px;margin:2px 0}
   & >button[aria-pressed=true] {background:#fff0dc;color:#933607}
 }
+.popup #setup[data-screen=resume]>.actions{grid-template-columns:minmax(0,1fr)}
+.popup #setup[data-screen=resume] details button{background:#ffebdf;color:#882c08;border-radius:10px;min-height:42px;margin:0 12px 12px}
 .popup #setup[data-screen=locked] .portfolio .assets {
   display:grid;grid-template-columns:1fr 1fr;padding:4px 12px;column-gap:12px;
   & .asset {min-width:0;padding:9px 0;gap:7px}

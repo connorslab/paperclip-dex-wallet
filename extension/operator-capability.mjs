@@ -1,4 +1,4 @@
-import {minimumLock} from "./lock-policy.mjs";
+import {minimumLock,startRestriction} from "./lock-policy.mjs";
 // Read-only transport eligibility. Pass the original offer, before partial-fill
 // sizing, and the maker recovered during independent review. Never authorizes funds.
 import { channel } from "./broadcast.mjs";
@@ -15,7 +15,7 @@ const utxo = coin => ["BTC", "XBT", "LTC"].includes(coin);
 // Mirror the operator's fixed-price fill, CSV and fee checks. Recipient
 // ownership, node evidence, approval and operational gates remain separate.
 function supported(o, fields, direct, requested) {
-  if (o.unit !== 2 || o.lock > 345600 || o.flexible !== false ||
+  if (startRestriction(o) || o.unit !== 2 || o.lock > 345600 || o.flexible !== false ||
       typeof o.variable !== "boolean") return false;
   const full = BigInt(o.receive), payment = BigInt(o.send), minimum = BigInt(o.minimum);
   if (minimum < 1n || minimum > full || payment < 1n) return false;

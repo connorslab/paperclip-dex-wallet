@@ -6436,6 +6436,68 @@ zoo`.split("\n"));
     }
   });
 
+  // browser-core/backup.mjs
+  function check5(ok) {
+    if (!ok) throw Error("Could not verify local backup");
+  }
+  function open2() {
+    return new Promise((resolve, reject) => {
+      const r = indexedDB.open("paperclip-recovery-copies", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("files");
+      r.onerror = () => reject(r.error);
+      r.onsuccess = () => resolve(r.result);
+    });
+  }
+  function run(db, mode, op) {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction("files", mode, { durability: "strict" });
+      const r = op(tx.objectStore("files"));
+      tx.oncomplete = () => resolve(r.result);
+      tx.onabort = () => reject(tx.error);
+    });
+  }
+  async function checkStorage() {
+    const db = await open2(), name = "check-" + crypto.randomUUID();
+    try {
+      await run(db, "readwrite", (s) => s.add(name, name));
+      check5(await run(db, "readonly", (s) => s.get(name)) === name);
+    } finally {
+      try {
+        await run(db, "readwrite", (s) => s.delete(name));
+      } finally {
+        db.close();
+      }
+    }
+  }
+  async function saveSnapshot(bytes5, group, digest2) {
+    check5(bytes5 instanceof Uint8Array && bytes5.length > 60 && bytes5.length <= 16777216 && typeof group === "string" && /^[a-f0-9]{32}$/.test(group) && digest2 === await hash4(bytes5));
+    return navigator.locks.request("recovery-copy-" + group, async () => {
+      const db = await open2();
+      const prefix = group + "-", id = prefix + Date.now() + "-" + digest2;
+      try {
+        await run(db, "readwrite", (s) => s.put(bytes5, id));
+        const stored = await run(db, "readonly", (s) => s.get(id));
+        check5(stored instanceof Uint8Array && stored.length === bytes5.length && await hash4(stored) === digest2);
+        const keys = await run(db, "readonly", (s) => s.getAllKeys(IDBKeyRange.bound(prefix, id, true, true)));
+        let valid = 1;
+        for (const key of keys.reverse()) {
+          const data = await run(db, "readonly", (s) => s.get(key));
+          if (data instanceof Uint8Array && await hash4(data) === key.slice(-64) && ++valid > 10)
+            await run(db, "readwrite", (s) => s.delete(key));
+        }
+        return { ok: true, sha256: digest2 };
+      } finally {
+        db.close();
+      }
+    });
+  }
+  var hash4;
+  var init_backup = __esm({
+    "browser-core/backup.mjs"() {
+      hash4 = async (data) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", data)), (b) => b.toString(16).padStart(2, "0")).join("");
+    }
+  });
+
   // monero-lib.mjs
   function ge(t2, n, r, e) {
     let o = cn(r), s = fn(r);
@@ -11980,7 +12042,14 @@ zoo`.split("\n"));
         const db = request2.result;
         const tx = db.transaction("wallet", record ? "readwrite" : "readonly");
         const store = tx.objectStore("wallet");
-        const op = record && !expected ? store.add(record, "root") : store.get("root");
+        const op = store.get("root");
+        if (record && !expected) op.onsuccess = () => {
+          const draft = store.get("setup");
+          draft.onsuccess = () => {
+            if (draft.result || op.result) return tx.abort();
+            store.add(record, "root");
+          };
+        };
         if (expected) op.onsuccess = () => {
           if (!op.result || binding(op.result) !== expected) return tx.abort();
           store.put(record, "root");
@@ -12042,9 +12111,12 @@ zoo`.split("\n"));
     }
     return v;
   }
-  var sessionRaw = (record, extend = false) => locked(async () => {
+  function recentLogin(v, now = Date.now()) {
+    return Number.isSafeInteger(v?.manualUntil) && v.manualUntil > now && v.manualUntil <= now + lifetime;
+  }
+  var sessionRaw = (record, extend = false, manual = false) => locked(async () => {
     const v = await current(record);
-    if (!v) throw Error("Wallet locked");
+    if (!v || manual && !recentLogin(v)) throw Error("Wallet locked");
     const key = await wrappingKey();
     const raw = new Uint8Array(await crypto.subtle.decrypt({
       name: "AES-GCM",
@@ -12052,7 +12124,8 @@ zoo`.split("\n"));
       additionalData: encode(v.id)
     }, key, Uint8Array.from(v.data)));
     try {
-      if (!await current(record) || raw.length !== 32) throw Error("Wallet locked");
+      const latest = await current(record);
+      if (!latest || String(v.iv) !== String(latest.iv) || raw.length !== 32 || manual && !recentLogin(latest)) throw Error("Wallet locked");
       if (extend) await chrome.storage.session.set({ viewUntil: Date.now() + lifetime });
       if (record.version === 1) legacy.add(raw);
       return raw;
@@ -17286,62 +17359,8 @@ zoo`.split("\n"));
     return { observed, XBT: rows[0], BTC: rows[1] };
   }
 
-  // browser-core/backup.mjs
-  function check5(ok) {
-    if (!ok) throw Error("Could not verify local backup");
-  }
-  var hash4 = async (data) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", data)), (b) => b.toString(16).padStart(2, "0")).join("");
-  function open2() {
-    return new Promise((resolve, reject) => {
-      const r = indexedDB.open("paperclip-recovery-copies", 1);
-      r.onupgradeneeded = () => r.result.createObjectStore("files");
-      r.onerror = () => reject(r.error);
-      r.onsuccess = () => resolve(r.result);
-    });
-  }
-  function run(db, mode, op) {
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction("files", mode, { durability: "strict" });
-      const r = op(tx.objectStore("files"));
-      tx.oncomplete = () => resolve(r.result);
-      tx.onabort = () => reject(tx.error);
-    });
-  }
-  async function checkStorage() {
-    const db = await open2(), name = "check-" + crypto.randomUUID();
-    try {
-      await run(db, "readwrite", (s) => s.add(name, name));
-      check5(await run(db, "readonly", (s) => s.get(name)) === name);
-    } finally {
-      try {
-        await run(db, "readwrite", (s) => s.delete(name));
-      } finally {
-        db.close();
-      }
-    }
-  }
-  async function saveSnapshot(bytes5, group, digest2) {
-    check5(bytes5 instanceof Uint8Array && bytes5.length > 60 && bytes5.length <= 16777216 && typeof group === "string" && /^[a-f0-9]{32}$/.test(group) && digest2 === await hash4(bytes5));
-    return navigator.locks.request("recovery-copy-" + group, async () => {
-      const db = await open2();
-      const prefix = group + "-", id = prefix + Date.now() + "-" + digest2;
-      try {
-        await run(db, "readwrite", (s) => s.put(bytes5, id));
-        const stored = await run(db, "readonly", (s) => s.get(id));
-        check5(stored instanceof Uint8Array && stored.length === bytes5.length && await hash4(stored) === digest2);
-        const keys = await run(db, "readonly", (s) => s.getAllKeys(IDBKeyRange.bound(prefix, id, true, true)));
-        let valid = 1;
-        for (const key of keys.reverse()) {
-          const data = await run(db, "readonly", (s) => s.get(key));
-          if (data instanceof Uint8Array && await hash4(data) === key.slice(-64) && ++valid > 10)
-            await run(db, "readwrite", (s) => s.delete(key));
-        }
-        return { ok: true, sha256: digest2 };
-      } finally {
-        db.close();
-      }
-    });
-  }
+  // browser-core/runtime.mjs
+  init_backup();
 
   // xmr-dleag.mjs
   /*! BasicSwap secp256k1 e3b48368345594ab0417cac614ec2e8ef4c12a9f. See xmr-dleag-LICENSE.txt. */

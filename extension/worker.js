@@ -133,7 +133,7 @@ function smartRequest(msg){
   return {items,events};
 }
 function handleDex(msg,sender,reply){
-  if(msg?.type==="ping"){reply({ok:true,feeBasisPoints:200});return}
+  if(msg?.type==="ping"){reply({ok:true,feeBasisPoints:200,version:chrome.runtime.getManifest().version});return}
   if(msg?.type==="arc-claim"&&!busy&&!claim){
     busy=true;
     (async()=>{

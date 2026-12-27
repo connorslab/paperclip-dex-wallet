@@ -41,6 +41,26 @@ export function inactiveBid(row,now=Date.now()){
   return "";
 }
 
+// Display only. Contract actions always re-read finalized evidence.
+export function earlyRefundCutoff(row){
+  if(!["ETH","USDC"].includes(row.pay)||row.historyOnly||row.outcome||row.settlement)return;
+  if(row.monero){
+    if(row.asset!=="XMR"||row.evmIds?.release||row.evmIds?.refund||!row.lock)return;
+    const cutoff=row.makerProof?.refundCutoff;
+    if(Number.isSafeInteger(cutoff)&&cutoff>0)return cutoff;
+  }else if(row.stage==="owner locked"&&row.anchored&&row.asset==="XBT"&&
+    Number.isSafeInteger(row.evmStart)&&Number.isSafeInteger(row.duration)){
+    return row.evmStart+row.duration-3600;
+  }
+}
+export function refundNotice(row,now=Date.now()){
+  const cutoff=earlyRefundCutoff(row);
+  if(!cutoff)return "";
+  const minutes=Math.ceil((cutoff*1000-now)/60000);
+  if(minutes<=0)return "Early refund window closed. Keep monitoring settlement and recovery.";
+  return "Early refund cutoff "+new Date(cutoff*1000).toLocaleString()+" ("+minutes+" min left). Stay online and unlocked.";
+}
+
 export function swapIndicator(rows,complete,now=Date.now()){
   let active=0,attention=false,checking=false;
   for(const row of rows){
@@ -52,7 +72,9 @@ export function swapIndicator(rows,complete,now=Date.now()){
     const waiting=["awaiting maker","awaiting claim","awaiting escrow"].includes(stage)&&
       !row.returnOnly&&!row.transfer&&row.receipt!=="Submission uncertain"&&row.receipt!=="Delivery uncertain"&&
       !(row.monitorUntil<=now)&&!(stage==="awaiting maker"&&row.expires*1000<=now);
-    if(row.historyOnly||row.autoPaused||stage==="counterparty swipe")attention=true;
+    const cutoff=earlyRefundCutoff(row);
+    if(row.historyOnly||row.autoPaused||stage==="counterparty swipe"||
+      cutoff&&cutoff*1000-now<=3600000)attention=true;
     else if(running||waiting)active++;
     // Only eligible expired bids have a return key. A first check or a
     // recheck of a previous zero is pending, not a known return or failure.

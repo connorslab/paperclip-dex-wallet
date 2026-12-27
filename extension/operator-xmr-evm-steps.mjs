@@ -296,7 +296,10 @@ async function run(raw,input,grant,live){
     check(await current(),"stale confirmation");
     Object.assign(s,row);
     history[action]=evidence;
-    if(action==="lock")s.makerProof=lockProof(state.lock,{...state,asset:b.asset});
+    if(action==="lock"){
+      s.makerProof=lockProof(state.lock,{...state,asset:b.asset});
+      s.makerProof.refundCutoff=state.deadlines[0]-3600;
+    }
     if(action==="release"){s.readySigned=true;s.xmrTxid=d.xmrTxid}
     delete e.attempt;
     s.pending=false;

@@ -408,6 +408,15 @@ async function readArchive(entropy,file,network) {
   }
 }
 
+export async function savedJournal(entropy){
+  const {backupGroup}=await chrome.storage.local.get("backupGroup");
+  const {latestSnapshot}=await import("./browser-core/backup.mjs");
+  return latestSnapshot(backupGroup,async file=>{
+    try{return (await readArchive(entropy,file,"main-v1-"+layout(entropy))).length>0}
+    catch{return false}
+  });
+}
+
 export async function importJournal(entropy, file, operator=false) {
   const network=operator===true?"main-v1-"+layout(entropy):"regtest";
   const rows=await readArchive(entropy,file,network);

@@ -1,7 +1,7 @@
 import {sendMax} from "./send-max.mjs";
 // The browser worker opens the managed wallet. Public daemons
 // receive chain requests from Monero, never a wallet RPC call or a secret.
-import {open,storage,sessionRaw,unlocked} from "./vault.mjs";
+import {open,storage,sessionRaw,canSend} from "./vault.mjs";
 import {hex} from "./transaction.mjs";
 import {withMonero,subaddressCount,maxSubaddress} from "./monero-keys.mjs";
 import {receiveCard} from "./receive-card.mjs";
@@ -128,7 +128,7 @@ export async function moneroCard({mode,body,note,live,button,el,close,back,walle
     input.type=type;input.autocomplete="off";input.spellcheck=false;
     row.append(input);body.append(row);return input;
   };
-  const vault=await storage(),useSession=await unlocked(vault);
+  const vault=await storage();let useSession=await canSend(vault);
   if(!live())return;
   const to=field("Monero address"),qty=field("Amount in XMR"),pass=field("Extension password","password");
   pass.parentElement.hidden=useSession;
@@ -144,11 +144,18 @@ export async function moneroCard({mode,body,note,live,button,el,close,back,walle
     const [whole,part=""]=value.split(".");
     let sum=sweep?null:BigInt(whole+part.padEnd(12,"0"));
     if(!sweep&&(sum<1n||sum>=2n**64n))return say("Amount out of range.");
+    if(useSession&&!await canSend(vault)){
+      useSession=false;
+      pass.parentElement.hidden=false;
+      pass.focus();
+    }
+    if(b.disabled||!live())return;
+    if(!useSession&&!pass.value)return say("Enter your wallet password to sign.");
     b.disabled=max.disabled=to.disabled=qty.disabled=pass.disabled=true;
     let port;
     try{
       if(!await chrome.permissions.request(access)||!live())throw Error();
-      const raw=useSession?await sessionRaw(vault,true):await open(vault,pass.value);
+      const raw=useSession?await sessionRaw(vault,true,true):await open(vault,pass.value);
       let options;
       try{options=await managed(raw,server,account)}
       finally{raw.fill(0);pass.value=""}

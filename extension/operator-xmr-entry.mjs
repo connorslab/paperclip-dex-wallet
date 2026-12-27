@@ -1,4 +1,4 @@
-import {lockReason} from "./lock-policy.mjs";
+import {lockReason,startRestriction} from "./lock-policy.mjs";
 // Private offer review. Inputs come from the pending review, never from a
 // page-supplied maker, settlement account, transport or approval.
 import {armed,fundedUtxo,privateEvm,retryableBid} from "./operator-peer.mjs";
@@ -26,7 +26,7 @@ export async function reviewMoneroEntry(pending,event,now=Date.now()) {
     return {reason:"Choose a newer offer. A bid needs at least two minutes left."};
   if(invalidBudget||o.offerReceive!==undefined||o.offerSend!==undefined||o.offerMinimum!==undefined)
     return {adjustable:true,reason:"Choose an amount within the maker’s limits."};
-  const lockError=lockReason(o);
+  const lockError=startRestriction(o)||lockReason(o);
   if(lockError)return {reason:lockError};
   let fill;
   try{fill=moneroFill(o,requested)}catch{

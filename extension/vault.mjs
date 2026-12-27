@@ -182,7 +182,14 @@ function walletRecord(record, expected) {
       const db = request.result;
       const tx = db.transaction("wallet", record ? "readwrite" : "readonly");
       const store = tx.objectStore("wallet");
-      const op = record && !expected ? store.add(record, "root") : store.get("root");
+      const op = store.get("root");
+      if(record&&!expected)op.onsuccess=()=>{
+        const draft=store.get("setup");
+        draft.onsuccess=()=>{
+          if(draft.result||op.result)return tx.abort();
+          store.add(record,"root");
+        };
+      };
       if(expected)op.onsuccess=()=>{
         // Compare and replace in one transaction, including session revocation.
         if(!op.result||binding(op.result)!==expected)return tx.abort();
@@ -203,6 +210,36 @@ function walletRecord(record, expected) {
 
 
 export const storage=record=>walletRecord(record);
+
+// Only encrypted vault records enter setup storage. Never expose an
+// unfinished wallet through storage(), even after a browser restart.
+export function setupRecord(action="read",record){
+  return new Promise((resolve,reject)=>{
+    const request=indexedDB.open("paperclip-vault",1);
+    request.onupgradeneeded=()=>request.result.createObjectStore("wallet");
+    request.onerror=()=>reject(request.error);
+    request.onsuccess=()=>{
+      const db=request.result;
+      const tx=db.transaction("wallet",action==="read"?"readonly":"readwrite",{durability:"strict"});
+      const store=tx.objectStore("wallet"),root=store.get("root"),draft=store.get("setup");
+      tx.onabort=()=>{db.close();reject(Error("Setup changed"))};
+      tx.oncomplete=()=>{db.close();resolve(draft.result)};
+      draft.onsuccess=()=>{
+        if(root.result)return tx.abort();
+        if(action==="read")return;
+        if(record?.version!==2||record.data?.byteLength!==48)return tx.abort();
+        if(action==="begin"){
+          store.add(record,"setup");
+          return;
+        }
+        if(!draft.result||binding(draft.result)!==binding(record))return tx.abort();
+        if(action==="finish")store.add(draft.result,"root");
+        else if(action!=="discard")return tx.abort();
+        store.delete("setup");
+      };
+    };
+  });
+}
 
 export async function changePassword(record,oldPass,newPass,live){
   if(oldPass===newPass||newPass.trim().length<minPasswordLength||newPass.length>256)
@@ -292,20 +329,27 @@ export async function remember(record,raw,live,view){
     if(!live())throw Error("Unlock cancelled");
     const viewUntil=Date.now()+lifetime;
     await chrome.storage.session.remove(["lockGrants","swapHold","xmrSync","walletPortfolio","depositBids","returnChecks","swapIndicator"]);
-    await chrome.storage.session.set({swapUnlock:{id,iv:[...iv],data:[...new Uint8Array(bytes)]},
+    await chrome.storage.session.set({swapUnlock:{id,manualUntil:viewUntil,iv:[...iv],data:[...new Uint8Array(bytes)]},
       viewUntil,...(view?{walletView:view}:{})});
     return viewUntil;
   });
 }
+// Background settlement may extend viewUntil but never this unlock's
+// authority to send a new payment. Check again when retrieving the key.
+export function recentLogin(v,now=Date.now()){
+  return Number.isSafeInteger(v?.manualUntil)&&v.manualUntil>now&&v.manualUntil<=now+lifetime;
+}
+export const canSend=record=>locked(async()=>recentLogin(await current(record)));
 // Each operation gets a disposable copy. Polls must never extend the session.
-export const sessionRaw=(record,extend=false)=>locked(async()=>{
+export const sessionRaw=(record,extend=false,manual=false)=>locked(async()=>{
   const v=await current(record);
-  if(!v)throw Error("Wallet locked");
+  if(!v||manual&&!recentLogin(v))throw Error("Wallet locked");
   const key=await wrappingKey();
   const raw=new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM",iv:Uint8Array.from(v.iv),
     additionalData:encode(v.id)},key,Uint8Array.from(v.data)));
   try{
-    if(!await current(record)||raw.length!==32)throw Error("Wallet locked");
+    const latest=await current(record);
+    if(!latest||String(v.iv)!==String(latest.iv)||raw.length!==32||manual&&!recentLogin(latest))throw Error("Wallet locked");
     if(extend)await chrome.storage.session.set({viewUntil:Date.now()+lifetime});
     if(record.version===1)legacy.add(raw);
     return raw;

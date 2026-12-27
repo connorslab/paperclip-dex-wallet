@@ -1,3 +1,4 @@
+import {startRestriction} from "./lock-policy.mjs";
 // Private operator lane. Consent is bound to the original bid, not mutable
 // peer replies. The worker checks the encrypted journal under the offer lock.
 import {operatorSession} from "./recovery.mjs";
@@ -146,6 +147,7 @@ export async function resumeMonero(raw,row,login,live){
 export async function quoteMonero(raw,row,account,reviewedFees,excluded){
   const s=await operatorSession(raw,row.offer);
   matches(raw,s,row);
+  if(s.stage==="draft"&&!returnOnly(s))check(!startRestriction(s.approved));
   check(!(await moneroRow(s)).autoId);
   // Bound the wallet fee to 5% of the XMR leg and at most 0.01 XMR.
   const xmrFee=feeLimit(row);

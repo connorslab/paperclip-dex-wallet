@@ -1,3 +1,4 @@
+import {startRestriction} from "./lock-policy.mjs";
 import {transferReserve} from "./delegation.mjs";
 // A wallet button can authorize one verified swap through payout or recovery.
 // A new browser session can resume only the exact saved local approval.
@@ -122,6 +123,7 @@ export function payoutCap(row){
 // The deposit itself confers no signing rights. Bind consent to this exact
 // draft, fee ceilings and login. A replacement bid requires a new approval.
 export async function fundingConsent(s,row,q){
+  check(!startRestriction(s.approved));
   check(current(s,row)&&s.stage==="draft"&&!s.route&&row.event===s.outbox.id&&
     !q.unsettled&&q.shortfall>0n&&q.required===q.shortfall+q.available&&
     row.expires===Math.min(s.deadline,s.approved.expires)&&Date.now()<row.expires*1000);
@@ -136,7 +138,7 @@ export async function fundingConsent(s,row,q){
 
 export async function lockQuote(raw,row,account,deposit,progress,excluded,batch){
   const s=await operatorSession(raw,row.offer);
-  check(current(s,row)&&row.stage==="draft"&&!s.route&&row.event===s.outbox.id);
+  check(current(s,row)&&row.stage==="draft"&&!s.route&&row.event===s.outbox.id&&!startRestriction(s.approved));
   const id=await identity(s);
   // Limit deductions from a UTXO payout (including both timeout spends).
   const payoutLimit=payoutCap(row);
@@ -172,6 +174,7 @@ export async function approveSwap(raw,row,account,quote,live,expires,excluded,ba
   check(swapUnlock&&(!quote.login||quote.login===String(swapUnlock.iv))&&valid());
   const s=await operatorSession(raw,row.offer);
   check(current(s,row)&&await identity(s)===quote.id);
+  check(!startRestriction(s.approved));
   let xbtAnchor;
   if(row.asset==="XBT"&&["ETH","USDC"].includes(row.pay)){
     const {observed,XBT}=await globalThis.paperclip.dispatch({type:"tips"});

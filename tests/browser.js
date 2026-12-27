@@ -134,7 +134,21 @@ async () => {
     }
     const words = vault.words(raw);
     check(words.length === 24 && vault.recover(words).every((v,i) => v === raw[i]));
-    await vault.storage(await vault.seal(raw,pass));
+    const draft=await vault.seal(raw,pass);
+    const attempt=await Promise.allSettled([vault.setupRecord("begin",draft),vault.setupRecord("begin",draft)]);
+    check(attempt.filter(r=>r.status==="fulfilled").length===1&&!await vault.storage());
+    check((await vault.open(await vault.setupRecord(),pass)).every((v,i)=>v===raw[i]));
+    const other=await vault.seal(vault.generate(),pass);
+    for(const conflict of [()=>vault.storage(other),()=>vault.setupRecord("finish",other),
+                           ()=>vault.setupRecord("discard",other)]){
+      let refused=false;
+      try{await conflict()}catch{refused=true}
+      check(refused&&!await vault.storage());
+    }
+    await vault.setupRecord("discard",draft);
+    check(!await vault.setupRecord());
+    await vault.setupRecord("begin",draft);
+    await vault.setupRecord("finish",draft);
     const reopened = await vault.open(await vault.storage(),pass);
     check(raw.every((v,i) => v === reopened[i]));
     const {addresses}=await import("./receive.mjs");
@@ -383,7 +397,19 @@ async () => {
     const {digest} = await paperclip.dispatch({type:"verify-dleag",proof});
     check(/^[0-9a-f]{64}$/.test(digest));
     stage = "local recovery storage";
-    await (await import("./browser-core/backup.mjs")).checkStorage();
+    const copies=await import("./browser-core/backup.mjs");
+    await copies.checkStorage();
+    const group="ab".repeat(16),copy=new Uint8Array(70);
+    const sum=async b=>hex(new Uint8Array(await crypto.subtle.digest("SHA-256",b)));
+    await copies.saveSnapshot(copy,group,await sum(copy));
+    copy[0]=1;
+    await new Promise(resolve=>setTimeout(resolve,10));
+    await copies.saveSnapshot(copy,group,await sum(copy));
+    const verified=await copies.latestSnapshot(group,async f=>new Uint8Array(await f.arrayBuffer())[0]===0);
+    check(new Uint8Array(await verified.arrayBuffer())[0]===0);
+    let failed=false;
+    try{await copies.latestSnapshot(group,async()=>false)}catch{failed=true}
+    check(failed);
     return "passed";
   } catch (error) {
     return stage + " (" + error.name + ")";

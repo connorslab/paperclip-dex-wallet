@@ -348,7 +348,7 @@ export async function verifyPayout(raw,s,plan,signed){
   share.fill(0);
   return tx.id;
 }
-async function makePlan(raw,s,account,kind,input,hash){
+async function makePlan(raw,s,account,kind,input,hash,replay=false){
   if(btcTimeoutKind(kind)){
     check(s.stage===kind+" ready"||s.stage===kind+" signed");
     const {planBtcTimeout}=await import("./operator-btc-refund.mjs");
@@ -382,11 +382,15 @@ async function makePlan(raw,s,account,kind,input,hash){
       fee:String(q.networkFee),change:String(change),changeScript};
   }
   check(s.funding&&["claim","recovery"].includes(kind));
-  const n=await jointOutput(s,t);
+  // A submitted claim has already disclosed the share. The maker spending
+  // the opposite output must not suppress replay of our exact signed payout.
+  // First broadcasts and every recovery still require the joint output.
+  const n=replay&&kind==="claim"?null:await jointOutput(s,t);
   if(kind==="claim"){
     check(["released","claim signed"].includes(s.stage)&&t.release);
     const lock=await checkMakerLock(raw,s.offer);
-    windowOpen(lock,kind);
+    if(replay)check(isUtxoChain(lock.asset)&&lock.depth>=6&&lock.remaining>0);
+    else windowOpen(lock,kind);
     const value=t.claim.outputs[0].amount,networkFee=t.claim.prevAmount-value;
     check(networkFee>=fee(lock.floor,150)&&networkFee<=maxFee&&
       hex(t.claim.outputs[0].script)===await walletScript(raw,coin));
@@ -594,7 +598,8 @@ export async function reviewRetry(raw,id,account){
   const s=await operatorSession(raw,id),context=retryContext(s);
   const plan=await selectedPlan(s),{txid}=s.pendingTx;
   await checkDropped(s,plan);
-  check(same(plan,await makePlan(raw,context,account,plan.kind,plan.input,s.refundHash)));
+  if(plan.kind==="claim")check(await verifyPayout(raw,s,plan,s.pendingTx)===txid);
+  check(same(plan,await makePlan(raw,context,account,plan.kind,plan.input,s.refundHash,true)));
   return {plan,txid,retry:true,revision:s.revision,expires:Date.now()+60000};
 }
 // Save the exact approved plan and retry pin in the same commit as the
@@ -625,7 +630,7 @@ export async function authorize(raw,account,review,live,backup,autoId){
       check(context.stage===kind+" signed"&&s.pendingTx.txid===txid&&same(plan,await selectedPlan(s)));
       if(retry)await checkDropped(s,plan);
     }
-    const fresh=await makePlan(raw,context,account,kind,input,s.refundHash);
+    const fresh=await makePlan(raw,context,account,kind,input,s.refundHash,retry);
     check(valid()&&same(fresh,plan)&&await endpoint(coin)===server);
     if(retry&&kind==="funding")s.makerProof=context.makerProof;
     const t=await terms(s);

@@ -27,6 +27,21 @@ export async function checkStorage(){
     try{await run(db,'readwrite',s=>s.delete(name))}finally{db.close()}
   }
 }
+// Only return a copy that passes both its stored digest and wallet authentication.
+export async function latestSnapshot(group,authenticate){
+  check(typeof group==="string"&&/^[a-f0-9]{32}$/.test(group));
+  const db=await open(),prefix=group+"-";
+  try{
+    const keys=await run(db,"readonly",s=>s.getAllKeys(IDBKeyRange.bound(prefix,prefix+"~")));
+    for(const key of keys.reverse().slice(0,10)){
+      const data=await run(db,"readonly",s=>s.get(key));
+      if(!(data instanceof Uint8Array)||data.length>16777216||await hash(data)!==key.slice(-64))continue;
+      const file=new Blob([data]);
+      if(await authenticate(file))return file;
+    }
+    throw Error("No verified recovery copy");
+  }finally{db.close()}
+}
 export async function saveSnapshot(bytes,group,digest){
   check(bytes instanceof Uint8Array&&bytes.length>60&&bytes.length<=16777216&&
     typeof group==='string'&&/^[a-f0-9]{32}$/.test(group)&&digest===await hash(bytes));

@@ -81,13 +81,25 @@ export function scanRequest(s){
 
 // Only the native full-node scan covers the active chain AND mempool. Keep
 // exactly its public witness for replay at the original review time.
-export function verifiedScan(s,reply,nowMs,absence=false,prior){
+function scanResult(s,reply,nowMs){
   const {script,anchor}=scanRequest(s),n=reply?.XBT,observed=reply?.observed;
   check(!reply?.error&&integer(observed)&&observed<=nowMs&&nowMs-observed<60000&&
     n?.chain==="XBT"&&n.headerVerified===true&&n.script===script&&
     n.anchor?.height===anchor.height&&n.anchor.hash===anchor.hash&&
     integer(n.height)&&n.height>=anchor.height&&n.height-anchor.height<=2048&&blockHash(n.hash)&&
     (n.height!==anchor.height||n.hash===anchor.hash)&&Array.isArray(n.matches),"invalid XBT scan");
+  return {n,observed,anchor,script};
+}
+
+// Check the pre-bid anchor on the current chain before committing funds.
+// This preflight cannot authorize a refund, which needs a new timed scan.
+export function checkLockScan(s,reply,since,nowMs){
+  const {n,observed}=scanResult(s,reply,nowMs);
+  check(observed>=since&&n.matches.length===0,"XBT lock scan unavailable");
+}
+
+export function verifiedScan(s,reply,nowMs,absence=false,prior){
+  const {n,observed,anchor,script}=scanResult(s,reply,nowMs);
   if(prior)check(observed>=prior.observed&&n.height>=prior.XBT.height&&
     (n.height!==prior.XBT.height||n.hash===prior.XBT.hash),"XBT scan regressed");
   if(absence){

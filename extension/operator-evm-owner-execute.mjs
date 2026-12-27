@@ -5,11 +5,12 @@ import arcAbi,{ethAbi} from "./evidence/abi.mjs";
 import {arcPayout,escrow} from "./evidence/engine.mjs";
 import {deriveOperatorKeys} from "./engine.mjs";
 import {hex,unhex} from "./transaction.mjs";
+import {startRestriction} from "./lock-policy.mjs";
 import {operatorSession} from "./recovery.mjs";
 import {scriptFor} from "./joint-payment.mjs";
 import {checkUtxoDeposit} from "./trusted-input.mjs";
 import {verifyPayerTranscript} from "./operator-evm-notice.mjs";
-import {ownerShape,verifyOwnerCall,scanRequest,verifiedScan} from "./operator-evm-owner.mjs";
+import {ownerShape,verifyOwnerCall,scanRequest,verifiedScan,checkLockScan} from "./operator-evm-owner.mjs";
 import {reviewOwner,noteOwnerHash} from "./operator-evm-owner-journal.mjs";
 import {finalizedOwnerView,recheckFinalizedOwner,beginFinalizedOwner} from "./operator-evm-owner-rpc.mjs";
 
@@ -59,6 +60,7 @@ export async function planPayer(raw,s,action,fees,io,proof={}){
     proof=structuredClone(proof);
     check(live()===true);
     s=await session(raw,structuredClone(s));
+    if(action==="lock")check(!startRestriction(s.approved)&&s.approved.get==="XBT"&&s.xbtAnchor);
     await verifyPayerTranscript(raw,s,action);
     // No caller-supplied negative evidence. The late branch needs no scan,
     // even if a legacy bid predates the native scan anchor.
@@ -165,6 +167,11 @@ async function execute(raw,s,review,proof,auth,{live,sign,deliverSigned,readers,
     valid();
     s=await session(raw,s);
     await verifyPayerTranscript(raw,s,p.action);
+    if(p.action==="lock"){
+      const since=Date.now();
+      checkLockScan(s,await native(scanRequest(s)),since,Date.now());
+      valid();
+    }
     funding(s,p.action,proof);
     valid();
     const current=selected(s,p.accountNonce);

@@ -1,5 +1,5 @@
 import {sendMax} from "./send-max.mjs";
-import {open,storage,sessionRaw,unlocked} from "./vault.mjs";
+import {open,storage,sessionRaw,canSend} from "./vault.mjs";
 import {moneroCard} from "./monero.mjs";
 import {receiveCard} from "./receive-card.mjs";
 import {manageCoin,point,frozen,rememberUsed,scriptWindow,changeIndex} from "./coin-manager.mjs";
@@ -289,7 +289,7 @@ export function coinActions(account,active,balance=()=>null){
         });
       }
       async function review(p,endpoint,proofs){
-        const vault=await storage(),useSession=await unlocked(vault);
+        const vault=await storage();let useSession=await canSend(vault);
         if(!live())return;
         const step=el("strong","1 of 2 · Review before signing","approval-step");
         body.replaceChildren(step,el("span","Recipient address · "+coin,"approval-caption"),el("code",p.address,"receive-address"));
@@ -314,11 +314,17 @@ export function coinActions(account,active,balance=()=>null){
         pass.parentElement.hidden=useSession;
         const sign=button("Sign transfer",async b=>{
           if(Date.now()>=expires)return fail("Refresh the expired quote.");
+          if(useSession&&!await canSend(vault)){
+            useSession=false;
+            pass.parentElement.hidden=false;
+            pass.focus();
+          }
+          if(b.disabled||!live())return;
           if(!useSession&&!pass.value)return fail("Enter your wallet password.");
           b.disabled=edit.disabled=true;
           let raw;
           try{
-            raw=useSession?await sessionRaw(vault,true):await open(vault,pass.value);
+            raw=useSession?await sessionRaw(vault,true,true):await open(vault,pass.value);
             pass.value="";
             if(!live())return;
             // Revalidate the reviewed proofs locally. Broadcast still checks every live output.
