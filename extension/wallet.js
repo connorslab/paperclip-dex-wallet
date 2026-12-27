@@ -305,10 +305,9 @@ async function home(resume = false) {
         ),
         el("p", "Write down all 24 recovery words. You’ll retype them before setting a password.", "backup-note"),
       );
-      actions(
-        button("Create wallet", create, "primary"),
-        button("Restore wallet", () => phraseForm(false)),
-      );
+      const restore = button("Restore wallet", () => phraseForm(false));
+      restore.id = "restore-wallet";
+      actions(button("Create wallet", create, "primary"), restore);
       const entropyInfo=el("details","","wallet-help");
       entropyInfo.append(el("summary","How recovery words are generated"),el("p",entropyNote,"info"));
       main.append(entropyInfo);
@@ -1109,7 +1108,10 @@ function phraseForm(creating) {
       }
     };
   });
-  actions(verify, button("Cancel", home));
+  actions(verify, button("Cancel", async () => {
+    await home();
+    if (!creating) main.querySelector("#restore-wallet")?.focus();
+  }));
   fields[0].focus();
 }
 

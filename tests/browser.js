@@ -14,6 +14,17 @@ async () => {
       check(help.innerText.includes("256 bits"));
       help.open=false;
     }
+    stage = "cancel wallet restore";
+    {
+      document.getElementById("restore-wallet").click();
+      const first = document.getElementById("word-1");
+      check(first && document.activeElement === first);
+      document.querySelector("#setup .actions .primary").click();
+      check(first.getAttribute("aria-invalid") === "true");
+      await document.querySelector("#setup .actions button:last-child").onclick();
+      check(!first.isConnected && !document.getElementById("status").textContent);
+      check(document.activeElement.id === "restore-wallet");
+    }
     stage = "wallet send amounts";
     {
       const {sendMax}=await import("./send-max.mjs");
