@@ -51,6 +51,29 @@ async () => {
     replies[0]({server:"old.example.test",height:100});
     await Promise.resolve();
     if (!id("xmr-result").textContent.includes("new.example.test")) throw Error("stale Monero response");
+    // Returning to a previous endpoint must not revive a pending check.
+    const request = chrome.permissions.request;
+    try {
+      chrome.permissions.request = async () => true;
+      const test = id("XBT").nextElementSibling;
+      const pending = test.onclick();
+      await Promise.resolve();
+      for (const value of ["custom", "default"]) {
+        id("XBT-mode").value = value;
+        id("XBT-mode").dispatchEvent(new Event("change"));
+      }
+      if (test.disabled || replies.length !== 3) throw Error("Electrum retry");
+      const retry = test.onclick();
+      await Promise.resolve();
+      replies[2]({height:100});
+      await pending;
+      if (!test.disabled || !id("XBT-result").textContent.includes("Checking")) throw Error("stale Electrum response");
+      replies[3]({height:200});
+      await retry;
+      if (test.disabled || !id("XBT-result").textContent.includes("200")) throw Error("latest Electrum response");
+    } finally {
+      chrome.permissions.request = request;
+    }
     return "passed";
   } catch (e) {
     return "setup check failed at " + e.message;

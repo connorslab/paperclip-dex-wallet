@@ -92,11 +92,18 @@ async function init(){
     let custom=mode.value==='custom'?servers[coin]:'';
     input.spellcheck=false;
     input.placeholder='wss://your-server/path';
-    let timer;
+    let timer,probe=0;
     result.setAttribute('role','status');
-    const apply=()=>{
+    const resetTest=()=>{
+      probe++;
       clearTimeout(timer);
+      button.disabled=false;
       result.classList.remove("connected");
+      result.textContent='';
+      input.removeAttribute('aria-invalid');
+    };
+    const apply=()=>{
+      resetTest();
       if(!input.readOnly&&input.value)custom=input.value;
       input.readOnly=mode.value!=='custom';
       input.value=mode.value==='rpc'?'rpc':mode.value==='default'?origin:custom;
@@ -104,19 +111,22 @@ async function init(){
       result.textContent=input.hidden?'Choose a server to replace this unsupported connection.':'';
     };
     apply();
-    mode.onchange=()=>{apply();input.removeAttribute('aria-invalid');changed()};
-    input.oninput=()=>{clearTimeout(timer);result.classList.remove('connected');result.textContent='';input.removeAttribute('aria-invalid');changed()};
+    mode.onchange=()=>{apply();changed()};
+    input.oninput=()=>{resetTest();changed()};
     const selected=()=>mode.value==='default'?def:normalize(input.value);
     button.onclick=async()=>{
       clearTimeout(timer);
       result.classList.remove("connected");
       const endpoint=selected();
       if(!valid(endpoint)||mode.value==='custom'&&endpoint===def){input.setAttribute('aria-invalid','true');result.textContent='Enter a private wss:// URL or host:port:s.';input.focus();return}
+      const request=++probe,focused=document.activeElement===button;
+      const current=()=>request===probe&&selected()===endpoint;
       button.disabled=true;result.textContent='Checking…';
       try{
         if(!await chrome.permissions.request({permissions:['unlimitedStorage']}))throw Error();
+        if(!current())return;
         const r=await globalThis.paperclip.dispatch({type:'wallet',op:'test',coin,endpoint});
-        if(selected()!==endpoint)return;
+        if(!current())return;
         if(Number.isInteger(r.retryAfter)&&r.retryAfter>0&&r.retryAfter<=45){
           const until=Date.now()+1000*r.retryAfter;
           const tick=()=>{
@@ -137,8 +147,13 @@ async function init(){
           result.textContent=r.height?(r.protocol?"Electrum "+r.protocol:"Connected")+" · Block "+r.height:
             reason[r.stage]??"Could not verify this connection.";
         }
-      }catch{if(selected()===endpoint)result.textContent='Could not verify this server. Check the address and try again.'}
-      finally{button.disabled=false}
+      }catch{if(current())result.textContent='Could not verify this server. Check the address and try again.'}
+      finally{
+        if(request===probe){
+          button.disabled=false;
+          restoreCheckFocus(button,result,focused);
+        }
+      }
     };
     line.append(input,button);card.append(label,mode,line,result);$('servers').append(card);
   }
