@@ -146,15 +146,22 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
     if(xmrDraft&&info)info.hidden=true;
     status.textContent=network&&monitor&&detail?"Checking the saved bid…":"Bid expired. Reopen the saved swap to refresh.";
   }
+  const depositFocused=()=>review.contains(document.activeElement)||document.activeElement===status;
   function checkingDeposit(approved){
+    const focused=depositFocused();
     depositView(false);
     clearTimeout(expiryTimer);
     waiting=watching;
     checkFees.hidden=true;
     review.hidden=false;
-    card.querySelector("strong").textContent=approved?"Swap approved":"Checking deposit";
+    const heading=card.querySelector("strong");
+    heading.textContent=approved?"Swap approved":"Checking deposit";
     review.replaceChildren(note(approved?"Your bid will start automatically once the deposit is final and the approved limits still fit.":
         "Check your external wallet for the transfer. Don’t send another deposit."));
+    if(focused){
+      heading.tabIndex=-1;
+      heading.focus();
+    }
     status.textContent="";
   }
   function fundingButton(quote,expires){
@@ -342,11 +349,14 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
               item.append(el("b",value));return item;
             };
             const short=a=>getAddress(a).slice(0,8)+"…"+getAddress(a).slice(-6);
+            const focused=depositFocused();
             review.replaceChildren(title,total,line("From",short(chain.external)),
               line("To settlement",short(chain.address)),
               line("Swap amount",amount(row.send,units(pay))+" "+names[pay]),
               line("Receive before fees",amount(row.receive,units(asset))+" "+names[asset]),details);
             fundingButton(quote,expires);
+            // A refreshed quote can change the deposit. Keep focus off the new funding button.
+            if(focused)details.querySelector("summary").focus();
             status.textContent="";
             expire();
             return;
@@ -400,12 +410,17 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
       if(!live())return;
       if(pastDeadline())return retireBid();
       clearTimeout(expiryTimer);
+      const focused=fundable&&review.contains(document.activeElement);
       depositView(false);
       checkFees.hidden=false;
       if(xmrDraft&&info)info.hidden=true;
       review.replaceChildren();
       status.textContent="Could not verify balances and fees. "+(waiting?"Retrying automatically.":
         "Check the local wallet connection and try again.");
+      if(focused){
+        status.tabIndex=-1;
+        status.focus();
+      }
     }finally{
       if(xmrDraft&&request===reading){
         // Focus events can wake the parent watcher between its regular ticks.
