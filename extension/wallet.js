@@ -29,11 +29,15 @@ let entropy,
   session = 0,
   stage = "init";
 import {el,button,input} from "./controls.mjs";
+const setupConnections = location.pathname === "/wallet.html" && document.getElementById("settings");
+if (setupConnections) setupConnections.onclick = () => location.replace("settings.html");
 function show(name, title, ...content) {
   stage = name;
+  if (setupConnections) setupConnections.hidden = name !== "home";
   main.dataset.screen = name;
   main.replaceChildren(el("h1", title), ...content);
   status.textContent = "";
+  if (["backup", "restore", "verify"].includes(name)) window.scrollTo(0, 0);
   timeout();
 }
 function actions(...buttons) {

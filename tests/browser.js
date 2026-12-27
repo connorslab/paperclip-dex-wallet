@@ -16,7 +16,10 @@ async () => {
     }
     stage = "cancel wallet restore";
     {
+      const connections = document.getElementById("settings");
+      check(connections && !connections.hidden);
       document.getElementById("restore-wallet").click();
+      check(connections.hidden);
       const first = document.getElementById("word-1");
       check(first && document.activeElement === first);
       document.querySelector("#setup .actions .primary").click();
@@ -24,6 +27,7 @@ async () => {
       await document.querySelector("#setup .actions button:last-child").onclick();
       check(!first.isConnected && !document.getElementById("status").textContent);
       check(document.activeElement.id === "restore-wallet");
+      check(!connections.hidden);
     }
     stage = "wallet send amounts";
     {
