@@ -17,7 +17,10 @@ async () => {
   };
   try {
     pair.value = "XBT-BTC";
+    document.querySelector(".setup-check").open = true;
+    button.focus();
     await run("Checks passed");
+    if (document.activeElement !== button) throw Error("lost keyboard focus");
     if (calls !== 3) throw Error("check both servers");
     offline = true;
     await run("saved BTC");

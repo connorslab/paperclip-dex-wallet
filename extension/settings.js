@@ -6,6 +6,14 @@ function normalize(value){
 }
 async function init(){
   const {wsURL}=await import("./browser-net/transport.mjs");
+  const actions=document.querySelector('.connection-actions');
+  // A sticky footer can hide a tab stop that the browser considers visible.
+  document.addEventListener("focusin",({target})=>{
+    if(!actions.contains(target)&&target.matches(":focus-visible")&&
+       target.getBoundingClientRect().bottom>actions.getBoundingClientRect().top-6){
+      target.scrollIntoView({block:"nearest"});
+    }
+  });
   let revision=0;
   let savedRevision=0;
   const changed=()=>{
@@ -189,8 +197,10 @@ function setupCheck(savedRevision){
     const current=savedRevision();
     if(current===null)return report("Save changes before checking this pair.","retry");
     const [pay,get]=pair.value.split("-");
+    const focused=document.activeElement===check;
     check.disabled=pair.disabled=true;
     check.setAttribute("aria-busy","true");
+    check.textContent="Checking…";
     report("Checking "+label(pay)+" and "+label(get)+"…");
     const coins=[pay,get].filter(c=>Object.hasOwn(defaults,c));
     const run=async()=>{
@@ -227,6 +237,11 @@ function setupCheck(savedRevision){
       clearTimeout(timer);
       check.removeAttribute("aria-busy");
       check.disabled=pair.disabled=false;
+      check.textContent="Check setup";
+      if(focused&&document.activeElement===document.body)check.focus({preventScroll:true});
+      if(document.activeElement===check&&note.textContent&&check.getBoundingClientRect().bottom>0){
+        note.scrollIntoView({block:"nearest"});
+      }
     }
   };
 }
