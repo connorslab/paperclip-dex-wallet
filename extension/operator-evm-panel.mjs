@@ -179,6 +179,8 @@ export function showSettlement(r,ui){
     },delay);
   }
   function fundingCard(q,changed){
+    const focused=step.contains(document.activeElement)?document.activeElement:null;
+    const onDetails=focused&&focused===step.querySelector("summary");
     const expanded=step.querySelector("details")?.open;
     const manualOpen=step.querySelector(".settle-deposit")?.closest("details")?.open;
     clear();
@@ -214,7 +216,21 @@ export function showSettlement(r,ui){
     step.append(hint);
     const key=depositKey(d);
     const pending="Waiting for confirmation. Do not send another payment.";
-    const footer=()=>step.append(button("Back to swap",back,"settle-back"));
+    function checkingDeposit(){
+      title.textContent="Checking deposit";
+      // A remaining shortfall is not the amount of the pending transfer.
+      amountBox.querySelector("span").textContent="Total incl. gas reserve";
+      amountBox.querySelector("b").textContent=coin(q.required);
+    }
+    function footer(){
+      const backButton=button("Back to swap",back,"settle-back");
+      step.append(backButton);
+      // A refresh may remove the manual deposit controls. Never focus Fund.
+      if(!focused||document.activeElement!==document.body)return;
+      title.tabIndex=-1;
+      const next=onDetails?detailBox.querySelector("summary"):focused.matches(".settle-back")?backButton:title;
+      next.focus();
+    }
     if(!q.shortfall&&!q.unsettled){
       hint.textContent="Funding confirmed. Review the swap before sending your bid.";
       let initial=true;
@@ -238,8 +254,7 @@ export function showSettlement(r,ui){
       if((!q.shortfall&&!q.unsettled)||!hint.isConnected)return;
       const expiry=r.expires*1000;
       if(waiting||q.unsettled){
-        title.textContent="Checking deposit";
-        amountBox.querySelector("span").textContent="Awaiting confirmation";
+        checkingDeposit();
         hint.textContent=pending;
       }else if(gasOnly){
         hint.textContent="Your deposit covers the trade. Waiting for gas to fit the remaining balance. Do not send another payment.";
@@ -287,8 +302,7 @@ export function showSettlement(r,ui){
             else if(answer==="approved")return showQuote(fresh);
             else{
               hint.textContent=answer==="sent"?"Transfer submitted. Reopen the swap to review after confirmation.":pending;
-              title.textContent="Checking deposit";
-              amountBox.querySelector("span").textContent="Awaiting confirmation";
+              checkingDeposit();
               send.remove();manual.remove();
             }
           }catch{
@@ -298,6 +312,7 @@ export function showSettlement(r,ui){
               return;
             }
             hint.textContent=pending;
+            checkingDeposit();
             send.remove();manual.remove();
           }
         },step);
@@ -318,7 +333,13 @@ export function showSettlement(r,ui){
       step.append(time);footer();
       setTimeout(()=>{if(hint.isConnected)back()},Math.max(0,expiry-Date.now()));
     };
-    draw().catch(()=>{if(hint.isConnected){hint.textContent=pending;if(q.shortfall)footer()}});
+    if(q.unsettled)checkingDeposit();
+    draw().catch(()=>{
+      if(!hint.isConnected||(!q.shortfall&&!q.unsettled))return;
+      hint.textContent=pending;
+      checkingDeposit();
+      footer();
+    });
   }
   async function showQuote(q,changed=false){
       if(stage==="draft"&&paying){
