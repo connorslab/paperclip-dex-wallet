@@ -42,6 +42,7 @@ export async function smartReview(pending,reviewKey,discard){
     timer=setTimeout(()=>unavailable("expired"),deadline-Date.now());
   }
   function unavailable(reason){
+    const readingDetails=summary.contains(document.activeElement);
     clearTimeout(timer);token=null;summary.replaceChildren();$("draft-result").textContent="";
     if(Date.now()>=deadline)reason=Date.now()<pending.expires?"cutoff":"expired";
     const messages={
@@ -60,11 +61,17 @@ export async function smartReview(pending,reviewKey,discard){
     status.textContent=(messages[reason]??"Couldn’t verify every offer, balance and fee.")+" No bids sent.";
     if(reason==="expired"||reason==="cutoff"){
       pass.value="";
+      const focused=readingDetails||$("private-bid").contains(document.activeElement);
       $("private-bid").hidden=true;
+      if(focused){
+        status.tabIndex=-1;
+        status.focus();
+      }
       return;
     }
     if(reason==="quote")button("Refresh quote",prepare);
     else button(pass.parentElement.hidden?"Check again":"Unlock & review",prepare);
+    if(readingDetails)action.focus();
     watchDeadline();
   }
   function display({total:t,rows,external}){
