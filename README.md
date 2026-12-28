@@ -1,4 +1,4 @@
-# Paperclip DEX Wallet · Browser beta 0.8.68
+# Paperclip DEX Wallet · Browser beta 0.8.69
 
 **For testing in a fresh, empty browser profile only. This build can sign and broadcast on mainnet. Do not import an existing wallet, deposit funds or use it to manage an active swap.** The invite-only [Paperclip DEX](https://dex.paperclip-xbt.xyz/) uses BasicSwap-compatible orders advertised over Nostr.
 
@@ -30,7 +30,7 @@ For swaps between Monero and ETH or USDC on Arc, the unlocked wallet checks the 
 
 ## Setup
 
-Download the browser ZIP and SHA256SUMS from the [0.8.68 release](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.68). Compare the SHA-256 digest for your file before loading it.
+Download the browser ZIP and SHA256SUMS from the [0.8.69 release](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.69). Compare the SHA-256 digest for your file before loading it.
 
 - **Chromium-based desktop browsers** · Extract paperclip-dex-wallet-chromium.zip to a permanent folder. Open the browser's Extensions manager, enable developer mode, select Load unpacked and choose the folder containing manifest.json. Use a new profile. The Chromium extension ID matches the older desktop build.
 - **Firefox desktop** · In a new test profile, open about:debugging, choose This Firefox, then Load Temporary Add-on and select paperclip-dex-wallet-firefox.zip. This build is unsigned. [Mozilla signing](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/) is required for normal installation. Temporary installations can disappear on restart.
@@ -95,7 +95,7 @@ Custom wallet queries go directly to your endpoint. If it fails, the wallet won�
 
 BTC confirmation counts use the transaction and its inclusion proof against verified block headers. The count can appear while the wallet is still checking whether the output is spendable. Settlement requires two sources to agree. If Emzy is rate-limited or temporarily unavailable, the wallet can check the public BTC transaction ID and chain tip with BlockCypher. Conflicting results stop settlement until a fresh check succeeds.
 
-For BTC and LTC early refunds the wallet checks blocks from a pre-bid checkpoint and queries the joint output script hash on mempool.space or litecoinspace.org and its address on BlockCypher. These services can link the request to your IP. Missing data, inconsistent tips or any matching activity stop the early refund. Keep the browser open and the wallet unlocked through settlement. An outage or insufficient gas can prevent recovery before the cutoff.
+For BTC and LTC early refunds the wallet checks blocks from a pre-bid checkpoint and queries the joint output script hash on mempool.space or litecoinspace.org and its address on BlockCypher. These services can link the request to your IP. Missing data, inconsistent tips or any matching activity stop the early refund. Keep the browser open and the wallet unlocked through settlement. An outage or insufficient gas can prevent recovery before the cutoff. After the first deadline the maker can claim even without funding their side. Missing the early refund can cost you the payment.
 
 For XBT funding, the wallet checks the selected output against verified headers, the transaction inclusion proof, a current unspent-output list and two spend reports. It rechecks inputs before signing. Finding swap locks and checking refunds can still require scanning blocks.
 

@@ -1,3 +1,4 @@
+import {refundWarning,refundPrivacy} from "./refund-warning.mjs";
 import {startRestriction} from "./lock-policy.mjs";
 import {depositKey,depositPending,requestDeposit} from "./settlement-deposit.mjs";
 import {formatEther,getAddress} from "./evidence/ethers.js";
@@ -272,9 +273,10 @@ export function showSettlement(r,ui){
         if(changed)hint.prepend(el("strong","Funding changed. Review the new total. "));
         detailBox.append(el("p","Your external wallet adds its own transfer fee.","settle-note"));
         ui.terms(detailBox);
-        if(r.asset==="BTC"||r.asset==="LTC")step.append(el("p",
-          "Your selected server sees the "+r.asset+" lock script hash. Escrow refunds are available only in the late refund window."+
-          (r.asset==="LTC"?" Two public servers also check the Litecoin transaction ID and script hash.":""),"approval-warning"));
+        if(r.asset==="BTC"||r.asset==="LTC"){
+          detailBox.append(el("p",refundPrivacy(r.asset),"settle-note"));
+          step.append(el("p",refundWarning(r.asset),"approval-warning"));
+        }
         const send=act("Fund & approve swap",async(raw,live)=>{
           let requested=false;
           try{

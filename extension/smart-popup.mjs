@@ -1,3 +1,4 @@
+import {refundWarning,refundPrivacy} from "./refund-warning.mjs";
 import {storage,unlocked} from "./vault.mjs";
 
 const $=id=>document.getElementById(id);
@@ -98,6 +99,10 @@ export async function smartReview(pending,reviewKey,discard){
     if(evm(get)&&BigInt(t.gas))summary.append(line(external?"Gas deposit":"Maker gas request",show(t.gas,get,true)));
     if(pending.recipient){
       summary.append(el("span",(evm(pay)?"Paying":"Receiving")+" wallet · "+asset(pending.recipient.asset)+" · Check this address"),el("code",pending.recipient.address));
+    }
+    if(evm(pay)&&["BTC","LTC"].includes(get)){
+      summary.append(el("p",refundWarning(get),"approval-warning"));
+      detail.append(el("p",refundPrivacy(get),"settle-note"));
     }
     summary.append(detail);
     status.textContent="";

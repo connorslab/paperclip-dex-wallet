@@ -1,3 +1,4 @@
+import {refundWarning,refundPrivacy} from "./refund-warning.mjs";
 import {sessionRaw,unlocked} from "./vault.mjs";
 import {canPoll,pollSwap,withSwapLock,peerStages,settlementStages} from "./operator-poll.mjs";
 import {feePreview} from "./operator-fees.mjs";
@@ -606,10 +607,10 @@ export function panel(slot,account,record,visible,{el,button},directView){
       },60000);
     }
     function reviewSwap(parent,checkFunding){
-      if(row.settlementAccount&&[row.pay,row.asset].includes("LTC"))
+      if(row.settlementAccount&&payingEvm&&["BTC","LTC"].includes(row.asset)){
+        parent.append(el("p",refundWarning(row.asset),"approval-warning"),el("p",refundPrivacy(row.asset),"settle-note"));
+      }else if(row.settlementAccount&&[row.pay,row.asset].includes("LTC"))
         parent.append(el("p","Litecoin checks share the transaction ID and script hash with two public services. Both must agree.","approval-warning"));
-      if(row.settlementAccount&&payingEvm&&["BTC","LTC"].includes(row.asset))
-        parent.append(el("p","Your selected server sees the "+row.asset+" lock script hash. Escrow refunds are available only in the late refund window.","settle-note"));
       // The bid has no lock transactions yet. Keep the pair and actual
       // amounts in view and reserve the timeline for submitted bids.
       if(parent===body){
