@@ -54,6 +54,22 @@ async function savedCopy(raw,s,live){
   check(await alive(raw,s,live));
 }
 
+// A reverse script-chain bid starts as one local, unsent intent. Rebuild it
+// only when the user reviews a new fill (or the local bid timer ran out).
+// An EVM draft may already have received a deposit even before publication.
+const intentFields=new Set(["offer","offerEvent","nonce","firstHeight","revision","pending","readySigned",
+  "local","approved","messages","outbox","fragments","deadline","stage","offerRow","network","xmrVersion"]);
+export function canResizeMoneroDraft(s,fill,now=seconds()){
+  const a=s?.approved;
+  return !!a&&s.xmrVersion===1&&s.stage==="draft"&&s.pending===false&&s.readySigned===false&&
+    Object.keys(s).every(key=>intentFields.has(key))&&s.fragments?.length===0&&
+    s.offer===fill.id&&a.offer===s.offer&&a.kind===5&&fill.kind===5&&a.get==="XMR"&&
+    fill.get===a.get&&["BTC","LTC","XBT"].includes(a.pay)&&fill.pay===a.pay&&
+    !a.contract&&!a.follower&&s.local===a.taker&&s.messages?.length===1&&s.messages[0].id===a.bid&&
+    s.outbox?.length===1&&s.deadline===s.messages[0].sent+600&&
+    (a.receive!==fill.receive||a.send!==fill.send||s.deadline<=now);
+}
+
 export async function draftMonero(raw,terms,event,maker,external,live,firstHeight,replaceRevision){
   return navigator.locks.request("paperclip-evm-index",async()=>{
     const id=terms.id;
@@ -61,11 +77,22 @@ export async function draftMonero(raw,terms,event,maker,external,live,firstHeigh
     check(live()&&old?.revision===replaceRevision);
     if(old){
       const {retryableBid,checkRetryAccount}=await import("./operator-peer.mjs");
-      check(old.xmrVersion===1&&retryableBid(old)&&old.approved.maker===maker&&
+      const resize=canResizeMoneroDraft(old,terms);
+      check(old.xmrVersion===1&&(retryableBid(old)||resize)&&old.approved.maker===maker&&
         old.approved.pay===terms.pay&&old.approved.get===terms.get&&old.approved.kind===terms.kind);
+      if(resize){
+        const {identity}=await import("./operator-xmr-auto.mjs");
+        const {lockGrants}=await chrome.storage.session.get("lockGrants");
+        if(lockGrants?.[await identity(old)])
+          throw Object.assign(Error("Monero draft already approved"),{code:"SAVED_MONERO_SWAP"});
+      }
       if(old.settlementAccount)await checkRetryAccount(old,external);
     }
-    const input={terms,event,maker,nonce:hex(crypto.getRandomValues(new Uint8Array(32))),firstHeight:firstHeight??await xmrAnchor()};
+    if(firstHeight==null){
+      try{firstHeight=await xmrAnchor()}
+      catch{throw Object.assign(Error("Monero height unavailable"),{code:"XMR_TIP"})}
+    }
+    const input={terms,event,maker,nonce:hex(crypto.getRandomValues(new Uint8Array(32))),firstHeight};
     let settlementAccount;
     if(terms.kind===7){
       check(/^0x[0-9a-f]{40}$/.test(external)&&BigInt(external)>0n);

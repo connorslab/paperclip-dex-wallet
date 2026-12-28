@@ -36,10 +36,10 @@ export async function reviewMoneroEntry(pending,event,now=Date.now()) {
   if (msg.bound && !ad.tags.some(t=>t[0]==="bsx-bound" && t[1]==="2.2"))
     return {reason:"This offer is missing proof that the maker can reply to your bid. Choose another offer."};
   const maker=msg.signer;
-  await reviewMoneroOffer(fill,ad,maker,previewKey,time);
+  const {feeRate}=await reviewMoneroOffer(fill,ad,maker,previewKey,time);
   if (o.kind===5) {
     if (recipient) throw Error("Unexpected account for Monero offer");
-    return {maker,fill};
+    return {maker,fill,feeRate};
   }
   const paying=o.get==="XMR";
   if (!recipient) return {maker,fill,needsAccount:paying?"pay":"receive"};
@@ -58,12 +58,13 @@ export async function openMoneroDraft(raw,pending,event,live,firstHeight) {
   if (!current()) throw Error("Expired Monero review");
   const {maker,fill,external,needsAccount,reason}=await reviewMoneroEntry(request,ad);
   if (reason || needsAccount || !maker || !current()) throw Error("Unavailable Monero draft");
-  const {draftMonero}=await import("./operator-xmr.mjs");
+  const {draftMonero,canResizeMoneroDraft}=await import("./operator-xmr.mjs");
   const {moneroRow,identity}=await import("./operator-xmr-auto.mjs");
   const existing=await operatorSession(raw,o.id);
   if (!current()) throw Error("Expired Monero review");
   const retry=retryableBid(existing);
-  const s=existing&&!retry?existing:
+  const resize=canResizeMoneroDraft(existing,fill);
+  const s=existing&&!retry&&!resize?existing:
     await draftMonero(raw,fill,ad,maker,external,current,firstHeight,existing?.revision);
   if(retry){
     const id=await identity(existing);
@@ -75,9 +76,10 @@ export async function openMoneroDraft(raw,pending,event,live,firstHeight) {
     });
   }
   const a=s.approved;
-  if (!current() || s.xmrVersion!==1 || s.offer!==o.id || a.maker!==maker ||
+  if(!current())throw Error("Expired Monero review");
+  if (s.xmrVersion!==1 || s.offer!==o.id || a.maker!==maker ||
       a.get!==o.get || a.pay!==o.pay || a.receive!==fill.receive || a.send!==fill.send ||
       s.settlementAccount?.external!==external)
-    throw Error("Different saved Monero swap");
+    throw Object.assign(Error("Different saved Monero swap"),{code:"SAVED_MONERO_SWAP"});
   return await moneroRow(s);
 }

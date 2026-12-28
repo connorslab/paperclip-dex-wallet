@@ -482,7 +482,9 @@ async function localDraft(pending,event,monero) {
     }catch(error){
       if(!hasOfferTime(pending.offer.expires))return cutoff();
       result.textContent=error?.message==="deposit"?"Couldn’t verify an empty settlement account. Check the previous bid in Swap activity.":
-        monero?"Could not open this Monero swap. Check your Monero connection and refresh the offer.":
+        monero&&error?.code==="SAVED_MONERO_SWAP"?"A different swap is saved for this offer. Open it in Swap activity.":
+        monero&&error?.code==="XMR_TIP"?"Couldn’t verify the Monero height. Test Monero in Connections and retry.":
+        monero?"Couldn’t open the Monero draft. Check your password and refresh the offer.":
         "Could not open this swap. Check your password and refresh the offer.";
       save.disabled=evm&&!check.checked;
     }finally{

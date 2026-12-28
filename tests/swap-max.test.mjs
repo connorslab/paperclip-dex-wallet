@@ -1,12 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {maxEstimate,utxoBudgets,moneroBudgets,evmBudgets,connectedBalance} from "../extension/swap-max.mjs";
+import {maxEstimate,utxoBudgets,moneroBudgets,evmBudgets,connectedBalance,moneroAds} from "../extension/swap-max.mjs";
 import {feePreview} from "../extension/operator-fees.mjs";
 import {payerFunding} from "../extension/operator-evm-gas.mjs";
+import {canResizeMoneroDraft} from "../extension/operator-xmr.mjs";
+import ads from "./xmr-lock-ads.json" with {type:"json"};
 const coins=["BTC","XBT","LTC","XMR","ETH","USDC"];
 const script="0014"+"01".repeat(20);
 const tx=(vout,amount="100000000",height=95)=>({height,amount,txid:"a".repeat(64),vout,script});
-function setup(){
+function setup(snapshot){
   const walletView={scanId:"view",account:{keys:Object.fromEntries(coins.map(c=>[c,[[{script}]]]))}};
   const data={walletView,xmrSync:{id:"view",checked:Date.now(),result:{amount:"1000000000000",locked:"900000000000"}},
     viewUntil:Date.now()+60000,lockGrants:{}};
@@ -16,6 +18,10 @@ function setup(){
     scripting:{executeScript:async({func,args,target,world})=>{
       assert.equal(target.tabId,7);
       assert.equal(world,"MAIN");
+      if(func===moneroAds){
+        assert.ok(["BTC","XBT","LTC"].includes(args[0]));
+        return [{result:snapshot??{asof:Math.floor(Date.now()/1000),rows:[]}}];
+      }
       assert.equal(func,connectedBalance);
       assert.ok(["ETH","USDC"].includes(args[0]));
       return [{result:"2000000000000000000"}];
@@ -122,4 +128,57 @@ test("external read checks the selected account and chain twice and uses the low
   assert.equal(await connectedBalance("ETH"),undefined);
   changed=true;checks=0;
   assert.equal(await connectedBalance("USDC"),undefined);
+});
+// Synthetic signed Nostr advertisements, with no live maker or wallet data.
+// Each quotes 3000 atoms/kVB on the paying chain and 6000 on the other side.
+test("Max reserves signed Monero funding fees across all script chains, even on a split",async t=>{
+  const asof=ads[0][1].created_at;
+  t.mock.method(Date,"now",()=>asof*1000);
+  for(const [offer,event] of ads){
+    const {pay}=offer;
+    const snapshot={asof,rows:[[offer,event]]};
+    const {inventory}=setup(snapshot);
+    inventory.rows=[tx(0,"11636019"),tx(1,"15498120")];
+    inventory.rate=1559;
+    const max=()=>maxEstimate(pay,"XMR",7);
+    const result=await max();
+    assert.equal(result.amounts[0],"27132837",pay);
+    const net=BigInt(result.amounts[0])*98n/100n;
+    assert.equal(net,26590180n);
+    assert.equal(27134139n-net-feePreview(pay,String(net)).amount-756n,546n);
+    assert.ok(BigInt(result.amounts[1])<=27134139n-2n*(552n+546n));
+    assert.equal(result.amounts[2],"0");
+    inventory.rate=4000;
+    assert.equal((await max()).amounts[0],String(27134139-1008-546));
+    inventory.rate=1559;
+    snapshot.asof-=46;
+    assert.equal((await max()).error,"offers");
+    snapshot.asof=asof;
+    snapshot.rows=[[{...offer,send:"34000000"},event]];
+    assert.equal((await max()).error,"offers");
+    snapshot.rows=[[offer,{...event,sig:"00".repeat(64)}]];
+    assert.equal((await max()).error,"offers");
+    snapshot.rows.push([offer,event]);
+    assert.deepEqual(await max(),result);
+  }
+});
+
+test("only a pristine, unsent script-chain Monero intent can be resized or refreshed",()=>{
+  for(const pay of ["BTC","LTC","XBT","ETH","USDC","XMR"]){
+    const approved={pay,get:pay==="XMR"?"XBT":"XMR",kind:["ETH","USDC"].includes(pay)?7:5,
+      send:"26590536",receive:"110697743398",offer:"offer",bid:"bid",taker:"local"};
+    const s={xmrVersion:1,approved,local:"local",stage:"draft",pending:false,readySigned:false,
+      fragments:[],messages:[{id:"bid",sent:1000}],outbox:[{}],offer:"offer",deadline:1600};
+    const same={...approved,id:"offer"},fill={...same,send:"26460000",receive:"110154315442"};
+    const allowed=["BTC","XBT","LTC"].includes(pay);
+    assert.equal(canResizeMoneroDraft(s,fill,1200),allowed);
+    assert.equal(canResizeMoneroDraft(s,same,1200),false);
+    assert.equal(canResizeMoneroDraft(s,same,1600),allowed);
+    assert.equal(canResizeMoneroDraft(s,{...fill,id:"other"},1200),false);
+    for(const patch of [{stage:"awaiting maker"},{pending:true},{readySigned:true},{receipt:"Delivery uncertain"},
+      {fragments:[{}]},{outbox:[]},{route:"nostr-peer"},{resumeApproval:{}},{initialEvent:"id"},
+      {settlementAccount:{}},{funding:{}},{chainTx:{}},{transferPending:true},{historyOnly:true},
+      {imported:true},{approved:{...approved,contract:{}}},{futureState:true}])
+      assert.equal(canResizeMoneroDraft({...s,...patch},fill,1200),false);
+  }
 });

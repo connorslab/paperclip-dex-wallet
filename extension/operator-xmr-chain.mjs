@@ -208,7 +208,8 @@ export async function selectXmrFunding(raw,session,io) {
     inputs.push(input);
     total=next;
   }
-  throw Error("No suitable confirmed wallet input");
+  const code=total>=amount+(service?.amount??0n)?"XMR_LOCK_BUDGET":"XMR_LOCK_INPUTS";
+  throw Object.assign(Error("No suitable confirmed wallet input"),{code});
 }
 
 async function history(io,coin,script) {

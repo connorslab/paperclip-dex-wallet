@@ -409,7 +409,7 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
       });
       approval.classList.add("approve-swap");
       expire();
-    }catch{
+    }catch(error){
       if(!live())return;
       if(pastDeadline())return retireBid();
       clearTimeout(expiryTimer);
@@ -418,8 +418,12 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
       checkFees.hidden=false;
       if(xmrDraft&&info)info.hidden=true;
       review.replaceChildren();
-      status.textContent="Could not verify balances and fees. "+(waiting?"Retrying automatically.":
-        "Check the local wallet connection and try again.");
+      if(draft&&!payer&&!network&&error?.code==="XMR_LOCK_BUDGET")
+        status.textContent="No bid sent. Leave room for the "+pay+" lock fee and change. Use Max again or lower the amount on the DEX.";
+      else if(draft&&!payer&&!network&&error?.code==="XMR_LOCK_INPUTS")
+        status.textContent="No bid sent. Not enough available "+pay+" with six confirmations. Check your balance or lower the amount.";
+      else status.textContent="Could not verify balances and fees. "+(waiting?"Retrying automatically.":
+        "Check "+(payer?"Monero and ":"")+names[other]+" in Connections and try again.");
       if(focused){
         status.tabIndex=-1;
         status.focus();

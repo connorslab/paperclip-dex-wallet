@@ -5,6 +5,7 @@ import {reservedInputs} from "./smart-buy.mjs";
 import {gasMarket,payerFunding} from "./operator-evm-gas.mjs";
 import {claimGasRequest} from "./operator-fees.mjs";
 import {reader} from "./operator-peer.mjs";
+import {reviewMoneroEntry} from "./operator-xmr-entry.mjs";
 import {xmrFundingSize} from "./operator-xmr-utxo.mjs";
 
 const evm=c=>c==="ETH"||c==="USDC";
@@ -56,6 +57,44 @@ export function evmBudgets(balance,market,get){
   return budgets(n=>(balance-n*(gas+assistance)-(n===1n?21000n:100000n+n*40000n)*rate)/10000000000n);
 }
 
+// Read the same public advertisements as the DEX planner without another
+// network request. No wallet data is passed to the page. Its results are
+// untrusted until verified in the extension.
+export function moneroAds(pay){
+  if(window!==top||document.hidden||location.origin!=="https://dex.paperclip-xbt.xyz"||
+     !["/","/dex/","/dex/index.html"].includes(location.pathname)||typeof book==="undefined"||
+     !Number.isSafeInteger(book?.asof)||!Array.isArray(book.offers))return;
+  const rows=[];
+  for(const offer of book.offers){
+    if(offer?.pay!==pay||offer.get!=="XMR"||offer.kind!==5)continue;
+    const event=book.events?.[offer.id];
+    if(!event)return;
+    if(rows.length>=64)return;
+    rows.push([offer,event]);
+  }
+  return {asof:book.asof,rows};
+}
+
+async function moneroLockRate(pay,tab){
+  const [frame]=await chrome.scripting.executeScript({target:{tabId:tab,frameIds:[0]},world:"MAIN",
+    func:moneroAds,args:[pay]});
+  const {asof,rows}=frame?.result??{};
+  const now=Date.now(),age=now/1000-asof;
+  if(!Number.isSafeInteger(asof)||age< -5||age>=45||!Array.isArray(rows)||rows.length>64)return;
+  let rate=0;
+  for(const row of rows){
+    if(!Array.isArray(row))continue;
+    const [offer,event]=row;
+    if(offer?.pay!==pay||offer.get!=="XMR"||offer.kind!==5)continue;
+    try{
+      const {feeRate}=await reviewMoneroEntry({offer,expires:now+45000},event,now);
+      if(feeRate)rate=Math.max(rate,Number(feeRate));
+    }catch{/* Invalid advertisements cannot set the budget. */}
+  }
+  // No listed offer means Max can still show an inventory estimate.
+  if(!rows.length||rate)return rate;
+}
+
 // Executed in the DEX tab. Read only the already connected wallet. No RPC
 // method, account, URL or script is supplied by a page message.
 export async function connectedBalance(asset){
@@ -105,6 +144,13 @@ export async function maxEstimate(pay,get,tab){
     if(!amounts)return {error:"sync"};
   }else{
     const inventory=await fundingInventory(pay,view.account,reservedInputs(lockGrants));
+    if(get==="XMR"&&inventory.values.length){
+      // Each potential fill uses its own signed lock rate. Reserve the higher
+      // rate up front. Review still selects and proves the actual inputs.
+      const rate=await moneroLockRate(pay,tab);
+      if(rate===undefined)return {error:"offers"};
+      inventory.rate=Math.max(inventory.rate,rate);
+    }
     amounts=utxoBudgets(inventory,get);
   }
   const after=await session.get(["walletView","viewUntil","lockGrants"]);
