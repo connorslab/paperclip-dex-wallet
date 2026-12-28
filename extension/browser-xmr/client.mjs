@@ -52,7 +52,7 @@ export async function request(message,onProgress=()=>{},onReview,signal){
   if(!/^(chrome|moz)-extension:$/.test(location.protocol))throw Error("Extension context required");
   signal?.throwIfAborted();
   return navigator.locks.request("browser-xmr",signal?{signal}:{},()=>new Promise((resolve,reject)=>{
-    const worker=new Worker((globalThis.browser??chrome).runtime.getURL("browser-xmr/worker.mjs"),{type:"module"});
+    const worker=new Worker((globalThis.browser??chrome).runtime.getURL("browser-xmr/worker.js"));
     let done=false,reviewing=false;
     const timer=setTimeout(fail,20*60*1000);
     function finish(){

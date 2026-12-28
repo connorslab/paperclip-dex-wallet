@@ -11883,7 +11883,7 @@ zoo`.split("\n"));
         signal: controller.signal,
         ...body === void 0 ? {} : { method: "POST", body, headers: { "Content-Type": "text/plain" } }
       }).catch((error) => {
-        if (body === void 0 && url.startsWith(btcFallback + "/") && error instanceof TypeError) throw new Unavailable();
+        if (body === void 0 && error instanceof TypeError && (url.startsWith(btcFallback + "/") || url === origins.BTC + "/fee-estimates" || url.startsWith(origins.XBT + "/scripthash/") || url.startsWith("https://mempool.kilombino.com/api/scripthash/"))) throw new Unavailable();
         throw error;
       });
       if (response.status === 429) {
@@ -13111,10 +13111,18 @@ zoo`.split("\n"));
   }
   async function list(base, key, script) {
     const path = base + "scripthash/" + key;
-    const [stats, rows] = await Promise.all([json(path), json(path + "/txs")]);
+    const stats = await json(path);
     check(stats.scripthash === reverse(key));
     const count = stats.mempool_stats.tx_count;
-    check(integer(count, 0, 50) && Array.isArray(rows) && rows.length <= 75);
+    check(integer(count, 0, 50));
+    let rows;
+    try {
+      rows = await json(path + "/txs");
+    } catch (error) {
+      check(count === 0);
+      throw error;
+    }
+    check(Array.isArray(rows) && rows.length <= 75);
     const seen = /* @__PURE__ */ new Set(), pending = [];
     for (const row of rows) {
       check(hash(row.txid) && !seen.has(row.txid) && typeof row.status.confirmed === "boolean");
@@ -13124,12 +13132,35 @@ zoo`.split("\n"));
     check(pending.length === count);
     return pending.sort((a, b) => a.txid.localeCompare(b.txid));
   }
-  async function snapshot(script) {
+  async function confirmQuietLock(net, key, { tip, height, txid, index, amount }) {
+    check(hash(tip) && net.tip === tip && integer(height, 1, net.height) && hash(txid) && integer(index, 0, 65535) && typeof amount === "bigint" && amount > 0n);
+    const [history3, unspent] = await Promise.all([net.history(key), net.unspent(key)]);
+    check(Array.isArray(history3) && history3.length > 0 && history3.length <= 128 && history3.every((r) => hash(r.tx_hash) && integer(r.height, 1, net.height)) && new Set(history3.map((r) => r.tx_hash)).size === history3.length && history3.some((r) => r.tx_hash === txid && r.height === height));
+    check(Array.isArray(unspent) && unspent.length <= 128 && unspent.every((r) => hash(r.tx_hash) && integer(r.tx_pos, 0, 65535) && integer(r.height, 1, net.height) && integer(r.value, 1, 21e14)));
+    const matches = unspent.filter((r) => r.tx_hash === txid && r.tx_pos === index);
+    check(matches.length === 1 && matches[0].height === height && BigInt(matches[0].value) === amount);
+  }
+  async function snapshot(script, lock2) {
     check(typeof script === "string" && script.length > 0 && script.length <= 2e4);
     const key = await sha(script);
-    const [a, b] = await Promise.all([list(primary, key, script), list(xbtPeer, key, script)]);
-    check(JSON.stringify(a) === JSON.stringify(b));
-    return a;
+    async function observe3(base) {
+      try {
+        return await list(base, key, script);
+      } catch (error) {
+        if (!lock2 || !(error instanceof Unavailable || error.name === "AbortError")) throw error;
+        return null;
+      }
+    }
+    const [a, b] = await Promise.all([observe3(primary), observe3(xbtPeer)]);
+    if (a && b) {
+      check(JSON.stringify(a) === JSON.stringify(b));
+      return a;
+    }
+    check((a ?? b)?.length === 0);
+    const { servers = {} } = await (globalThis.browser ?? chrome).storage.local.get("servers");
+    check(!servers.XBT || servers.XBT === defaults.XBT);
+    await walletServer("XBT", defaults.XBT, (net) => confirmQuietLock(net, reverse(key), lock2));
+    return [];
   }
   async function pendingTransactions(net, script, rows, confirmed, budget) {
     const used = /* @__PURE__ */ new Set();
@@ -24056,6 +24087,18 @@ zoo`.split("\n"));
       fallback = true;
     }
     return {
+      async estimates(chain) {
+        let data;
+        try {
+          data = await read(origins.BTC + "/fee-estimates", void 0, 9e5, 6e3);
+        } catch (error) {
+          if (!(error instanceof Unavailable || error.name === "AbortError")) throw error;
+          const head = await cypher("", until, "btc");
+          check(head.name === "BTC.main" && head.hash === chain.tip && head.height === chain.height && integer(head.medium_fee_per_kb, 1, 1e6));
+          return { 6: head.medium_fee_per_kb / 1e3 };
+        }
+        return JSON.parse(data);
+      },
       async fees() {
         const data = await emzy("v1/fees/recommended");
         return data === void 0 ? lookup("BTC", "v1/fees/recommended") : JSON.parse(data);
@@ -24206,8 +24249,9 @@ zoo`.split("\n"));
       });
     }
     const wanted = (id, index) => !target3 || id === target3.txid && index === target3.index;
+    const lock2 = target3?.amount && { ...target3, height: start, tip: chain.tip };
     const [before, confirmed] = await Promise.all([
-      snapshot(script),
+      snapshot(script, lock2),
       confirmedHistory(chain, start, (tx, h) => {
         inputs(tx, h);
         tx.outputs.forEach((o, index) => {
@@ -24232,7 +24276,7 @@ zoo`.split("\n"));
     for (const tx of pending) inputs(tx, 0);
     await fullPool(net, confirmed, script, points, before, budget);
     budget();
-    const [after, last] = await Promise.all([snapshot(script), reports()]);
+    const [after, last] = await Promise.all([snapshot(script, lock2), reports()]);
     check(JSON.stringify(before) === JSON.stringify(after));
     let i = 0;
     for (const [key, point] of points) {
@@ -24320,7 +24364,7 @@ zoo`.split("\n"));
       check(coin === "XBT" && script === out.script);
       spent = await walletInput(net, chain, txid, index, at, out);
     } else if (coin === "XBT" && !count) {
-      const { points } = await history2(net, chain, at, out.script, budget, { txid, index });
+      const { points } = await history2(net, chain, at, out.script, budget, { txid, index, amount: spend ? void 0 : out.amount });
       const point = points.get(pointKey(txid, index));
       check(point.height === at && point.amount === out.amount && point.coinbase === tx.coinbase);
       spent = point.spent;
@@ -24358,9 +24402,9 @@ zoo`.split("\n"));
     check(typeof rate === "number" && rate > 0 && rate <= 1e3);
     return Math.ceil(rate * 1e3);
   }
-  async function policy(coin, peer) {
+  async function policy(coin, peer, chain) {
     const [estimates, fees2] = await Promise.all([
-      coin === "BTC" ? lookup(coin, "fee-estimates") : read(xbtPeer + "fee-estimates").then(JSON.parse),
+      coin === "BTC" ? peer.estimates(chain) : read(xbtPeer + "fee-estimates").then(JSON.parse),
       coin === "BTC" ? peer.fees() : lookup(coin, "v1/fees/recommended")
     ]);
     const floor = Math.max(coin === "BTC" ? 1e3 : 1, perKvb(fees2.minimumFee));
@@ -24376,8 +24420,8 @@ zoo`.split("\n"));
       budget();
       check(Math.abs(Date.now() / 1e3 - chain.blocks.get(chain.height).time) < 7200);
       const row = { chain: coin, height: chain.height, hash: chain.tip, headerVerified: true };
-      if (funding) Object.assign(row, await shared("xbt-funding:fees", () => policy(coin, peer)));
-      else if (msg.type !== "swap-confirmations") Object.assign(row, await policy(coin, peer));
+      if (funding) Object.assign(row, await shared("xbt-funding:fees", () => policy(coin, peer, chain)));
+      else if (msg.type !== "swap-confirmations") Object.assign(row, await policy(coin, peer, chain));
       if (selected) Object.assign(row, msg.type.startsWith("xbt-lock-") ? await scan(net, chain, msg, budget) : await output2(net, chain, coin, msg, budget, peer));
       return row;
     } finally {
@@ -24568,7 +24612,7 @@ zoo`.split("\n"));
     if (!/^(chrome|moz)-extension:$/.test(location.protocol)) throw Error("Extension context required");
     signal?.throwIfAborted();
     return navigator.locks.request("browser-xmr", signal ? { signal } : {}, () => new Promise((resolve, reject) => {
-      const worker = new Worker((globalThis.browser ?? chrome).runtime.getURL("browser-xmr/worker.mjs"), { type: "module" });
+      const worker = new Worker((globalThis.browser ?? chrome).runtime.getURL("browser-xmr/worker.js"));
       let done = false, reviewing = false;
       const timer = setTimeout(fail, 20 * 60 * 1e3);
       function finish() {

@@ -69,7 +69,7 @@ function replay(t){
     }
     if(hostname==="api.blockcypher.com"){
       state.cypher++;
-      if(pathname==="/v1/btc/main")return Response.json({name:"BTC.main",height:h,hash:state.badTip?block:heads[h],low_fee_per_kb:1200});
+      if(pathname==="/v1/btc/main")return Response.json({name:"BTC.main",height:h,hash:state.badTip?block:heads[h],low_fee_per_kb:1200,medium_fee_per_kb:3000});
       assert.equal(pathname,"/v1/btc/main/txs/"+id);
       const out={script,value:Number(amount)};
       if(state.spent)out.spent_by="ab".repeat(32);
@@ -89,7 +89,10 @@ function replay(t){
           return new Response(nextBlock.id);
         }
         return new Response(heads[h]);
-      case "fee-estimates":return Response.json({6:1});
+      case "fee-estimates":
+        if(coin==="BTC"&&state.feeError==="timeout")throw new DOMException("timeout","AbortError");
+        if(coin==="BTC"&&state.feeError==="invalid")return Response.json({6:0});
+        return Response.json({6:1});
       case "v1/fees/recommended":return Response.json({minimumFee:1,hourFee:1});
       case "tx/"+id+"/hex":return new Response(raw);
       case "tx/"+id+"/status":return Response.json(state.status);
@@ -120,6 +123,19 @@ test("display follows mempool, five and six confirmations without requiring spen
   await assert.rejects(witness(display));
   state.proof=proof;
   await assert.rejects(witness({...display,index:65535}));
+});
+
+test("BTC fee fallback requires the verified tip and never replaces invalid data",async t=>{
+  const state=replay(t);
+  state.feeError="invalid";
+  await assert.rejects(witness(output));
+  assert.equal(state.cypher,0);
+  state.feeError="timeout";
+  const snap=await witness(output);
+  assert.equal(snap.BTC.rate,3000);
+  assert.equal(state.cypher,1);
+  state.badTip=true;
+  await assert.rejects(witness(output));
 });
 
 test("BTC settlement enforces depth and never retries contrary evidence",async t=>{

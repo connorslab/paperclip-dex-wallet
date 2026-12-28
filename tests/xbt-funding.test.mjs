@@ -122,6 +122,19 @@ test("XBT mempool pages provide full 164-byte headers and bounded batches",async
   await assert.rejects(connect());
 });
 
+test("Electrum fallback binds a confirmed XBT lock to its tip, history and exact unspent value",async()=>{
+  const {confirmQuietLock}=await import("../extension/browser-net/xbt-index.mjs");
+  const history={tx_hash:txid,height},out={...history,tx_pos:index,value:Number(value)};
+  const lock={tip:anchor,height,txid,index,amount:BigInt(value)};
+  const net={tip:anchor,height:height+5,history:async()=>[history],unspent:async()=>[out]};
+  await confirmQuietLock(net,key,lock);
+  for(const patch of [{tip:"cd".repeat(32)},{height:height-1},{history:async()=>[]},
+    {history:async()=>[history,{tx_hash:"ba".repeat(32),height:0}]},
+    {history:async()=>[history,history]},{unspent:async()=>[]},{unspent:async()=>[out,out]},
+    {unspent:async()=>[{...out,value:out.value+1}]},{unspent:async()=>[{...out,tx_pos:index+1}]}])
+    await assert.rejects(confirmQuietLock({...net,...patch},key,lock));
+});
+
 test("XBT script snapshots require both providers to account for pending transactions",async t=>{
   const {snapshot}=await import("../extension/browser-net/xbt-index.mjs");
   const {reverse}=await import("../extension/browser-net/bytes.mjs");
@@ -140,4 +153,50 @@ test("XBT script snapshots require both providers to account for pending transac
   assert.equal((await snapshot(script))[0].txid,txid);
   omit=true;
   await assert.rejects(snapshot(script));
+});
+
+test("XBT script fallback only substitutes for a single unavailable quiet index on a known lock",async t=>{
+  const {snapshot}=await import("../extension/browser-net/xbt-index.mjs");
+  const {reverse}=await import("../extension/browser-net/bytes.mjs");
+  const lock={tip:anchor,height,txid,index,amount:BigInt(value)};
+  const original={chrome:globalThis.chrome,WebSocket:globalThis.WebSocket};
+  t.after(()=>{for(const [k,v] of Object.entries(original))if(v===undefined)delete globalThis[k];else globalThis[k]=v});
+  const servers={},queries=[];
+  globalThis.chrome={storage:{local:{get:async()=>({servers})}}};
+  globalThis.WebSocket=class {
+    constructor(){this.readyState=1;queueMicrotask(()=>this.onopen())}
+    close(){this.readyState=3}
+    send(raw){
+      const {id,method,params}=JSON.parse(raw);
+      const result={
+        "server.version":["test","1.8"],"server.features":{genesis_hash:genesis.XBT},
+        "blockchain.block.header":split.XBT,"blockchain.headers.subscribe":{height,hex:at(height)},
+        "blockchain.scripthash.get_history":[{tx_hash:txid,height}],
+        "blockchain.scripthash.listunspent":[{tx_hash:txid,height,tx_pos:index,value:Number(value)}]
+      }[method];
+      if(method.startsWith("blockchain.scripthash."))queries.push(params);
+      queueMicrotask(()=>this.onmessage({data:JSON.stringify({id,result})}));
+    }
+  };
+  let mode="limited";
+  t.mock.method(globalThis,"fetch",async url=>{
+    const {hostname,pathname}=new URL(url);
+    const limited=hostname==="mempool.lazarus-xbt.xyz";
+    if(pathname.endsWith("/txs")){
+      if(limited&&mode==="malformed")return Response.json({});
+      if(limited||mode==="both")return new Response("",{status:429});
+      return Response.json([]);
+    }
+    const count=limited&&mode==="pending"?1:0;
+    return Response.json({scripthash:reverse(key),mempool_stats:{tx_count:count}});
+  });
+  await assert.rejects(snapshot(script));
+  for(mode of ["both","malformed","pending"])await assert.rejects(snapshot(script,lock));
+  mode="limited";
+  servers.XBT="wss://custom.invalid";
+  await assert.rejects(snapshot(script,lock));
+  assert.deepEqual(queries,[]);
+  delete servers.XBT;
+  assert.deepEqual(await snapshot(script,lock),[]);
+  assert.deepEqual(queries,[[reverse(key)],[reverse(key)]]);
 });

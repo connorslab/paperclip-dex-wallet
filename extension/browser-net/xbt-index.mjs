@@ -1,7 +1,7 @@
-// Public XBT script index. Both providers are mandatory for each observation.
+// Require two independent observations, including on a rate-limited read.
 import {check,hash,integer,reverse,sha} from "./bytes.mjs";
 import {origins} from "./blocks.mjs";
-import {mapLimit,read} from "./transport.mjs";
+import {mapLimit,read,Unavailable,walletServer,defaults} from "./transport.mjs";
 import {parseTransaction} from "./transaction.mjs";
 
 export const xbtPeer="https://mempool.kilombino.com/api/";
@@ -31,10 +31,15 @@ async function list(base,key,script) {
   // Both Electrum adapters return a reversed hash and a combined
   // history. Use the pending count even when TXO counters are zero.
   const path=base+"scripthash/"+key;
-  const [stats,rows]=await Promise.all([json(path),json(path+"/txs")]);
+  const stats=await json(path);
   check(stats.scripthash===reverse(key));
   const count=stats.mempool_stats.tx_count;
-  check(integer(count,0,50)&&Array.isArray(rows)&&rows.length<=75);
+  check(integer(count,0,50));
+  // Never classify a partial report of pending transactions as unavailable.
+  let rows;
+  try{rows=await json(path+"/txs")}
+  catch(error){check(count===0);throw error}
+  check(Array.isArray(rows)&&rows.length<=75);
   const seen=new Set(),pending=[];
   for(const row of rows){
     check(hash(row.txid)&&!seen.has(row.txid)&&typeof row.status.confirmed==="boolean");
@@ -45,12 +50,44 @@ async function list(base,key,script) {
   return pending.sort((a,b)=>a.txid.localeCompare(b.txid));
 }
 
-export async function snapshot(script) {
+// Electrum cannot replace a full absence scan. Only use it for a known
+// confirmed contract, with no pending activity on either surviving index.
+export async function confirmQuietLock(net,key,{tip,height,txid,index,amount}){
+  check(hash(tip)&&net.tip===tip&&integer(height,1,net.height)&&hash(txid)&&
+    integer(index,0,65535)&&typeof amount==="bigint"&&amount>0n);
+  const [history,unspent]=await Promise.all([net.history(key),net.unspent(key)]);
+  check(Array.isArray(history)&&history.length>0&&history.length<=128&&
+    history.every(r=>hash(r.tx_hash)&&integer(r.height,1,net.height))&&
+    new Set(history.map(r=>r.tx_hash)).size===history.length&&
+    history.some(r=>r.tx_hash===txid&&r.height===height));
+  check(Array.isArray(unspent)&&unspent.length<=128&&unspent.every(r=>
+    hash(r.tx_hash)&&integer(r.tx_pos,0,65535)&&integer(r.height,1,net.height)&&
+    integer(r.value,1,2100000000000000)));
+  const matches=unspent.filter(r=>r.tx_hash===txid&&r.tx_pos===index);
+  check(matches.length===1&&matches[0].height===height&&BigInt(matches[0].value)===amount);
+}
+
+export async function snapshot(script,lock) {
   check(typeof script==="string"&&script.length>0&&script.length<=20000);
   const key=await sha(script);
-  const [a,b]=await Promise.all([list(primary,key,script),list(xbtPeer,key,script)]);
-  check(JSON.stringify(a)===JSON.stringify(b));
-  return a;
+  async function observe(base){
+    try{return await list(base,key,script)}
+    catch(error){
+      if(!lock||!(error instanceof Unavailable||error.name==="AbortError"))throw error;
+      return null;
+    }
+  }
+  const [a,b]=await Promise.all([observe(primary),observe(xbtPeer)]);
+  if(a&&b){
+    check(JSON.stringify(a)===JSON.stringify(b));
+    return a;
+  }
+  check((a??b)?.length===0);
+  const {servers={}}=await (globalThis.browser??chrome).storage.local.get("servers");
+  // Do not redirect a custom server selection or count an unknown operator twice.
+  check(!servers.XBT||servers.XBT===defaults.XBT);
+  await walletServer("XBT",defaults.XBT,net=>confirmQuietLock(net,reverse(key),lock));
+  return [];
 }
 
 export async function pendingTransactions(net,script,rows,confirmed,budget) {

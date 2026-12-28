@@ -1,5 +1,5 @@
 // One trusted extension caller per dedicated worker. No page/runtime message listener.
-import {walletRequest} from "./wallet.mjs";
+importScripts("monero.js");
 self.onmessage=async ({data})=>{
   self.onmessage=null;
   const progress=event=>postMessage({progress:event});
@@ -13,7 +13,7 @@ self.onmessage=async ({data})=>{
   try{
     const result=data?.type==="monero-settlement"
       ?await (await import("../browser-joint/settlement.mjs")).settlement(data)
-      :await walletRequest(data,progress,review);
+      :await (await import("./wallet.mjs")).walletRequest(data,progress,review);
     postMessage({result});
   }catch{postMessage({failed:true})}
   finally{self.close()}

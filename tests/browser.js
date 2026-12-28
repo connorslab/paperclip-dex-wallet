@@ -371,9 +371,16 @@ async () => {
     stage = "managed Monero derivation";
     const {withMonero} = await import("./monero-keys.mjs");
     const {managed} = await import("./browser-xmr/client.mjs");
+    await new Promise((resolve,reject)=>{
+      const script=document.createElement("script");
+      script.src="./browser-xmr/monero.js";
+      script.onload=resolve;
+      script.onerror=reject;
+      document.head.append(script);
+    });
     const {create,sameCheckpoint} = await import("./browser-xmr/engine.mjs");
     const {cacheFor} = await import("./browser-xmr/cache.mjs");
-    const {default:monero} = await import("./browser-xmr/monero.mjs");
+    const monero = globalThis.PaperclipMonero;
     await withMonero(reopened, async k => {
       const {keys} = await managed(raw,"default",k.account);
       stage = "Monero local signing wallet";

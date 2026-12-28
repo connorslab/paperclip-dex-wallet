@@ -1,7 +1,7 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const manifest=chrome.runtime.getManifest();
-const operator=["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37","0.8.38","0.8.39","0.8.40","0.8.41","0.8.42","0.8.43","0.8.44","0.8.45","0.8.46","0.8.47","0.8.48","0.8.49","0.8.50","0.8.51","0.8.52","0.8.53","0.8.54","0.8.55","0.8.56","0.8.57","0.8.58","0.8.59","0.8.60","0.8.61","0.8.62","0.8.63","0.8.64","0.8.65","0.8.66","0.8.67","0.8.68","0.8.69","0.8.70","0.8.71","0.8.72","0.8.73"].includes(manifest.version);
+const operator=["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37","0.8.38","0.8.39","0.8.40","0.8.41","0.8.42","0.8.43","0.8.44","0.8.45","0.8.46","0.8.47","0.8.48","0.8.49","0.8.50","0.8.51","0.8.52","0.8.53","0.8.54","0.8.55","0.8.56","0.8.57","0.8.58","0.8.59","0.8.60","0.8.61","0.8.62","0.8.63","0.8.64","0.8.65","0.8.66","0.8.67","0.8.68","0.8.69","0.8.70","0.8.71","0.8.72","0.8.73","0.8.74"].includes(manifest.version);
 const heading=$("review").querySelector("h2");
 let reviewTimer,cutoffTimer;
 async function walletHome(){
@@ -251,6 +251,10 @@ function showTerms(rows) {
 const swapUtxo=coin=>["BTC","XBT","LTC"].includes(coin);
 const evmPair=o=>o.kind===7&&[o.pay,o.get].some(swapUtxo)&&[o.pay,o.get].some(c=>["ETH","USDC"].includes(c));
 
+function feeTiming(pay){
+  return ["Fee timing",["ETH","USDC"].includes(pay)?"After success":"At lock · Nonrefundable"];
+}
+
 function reviewLock(o){
   if([1,3].includes(o.unit))return o.lock+" blocks";
   const h=Math.floor(o.lock/3600),m=Math.floor(o.lock%3600/60),s=o.lock%60;
@@ -275,6 +279,7 @@ async function moneroReview(pending,event) {
     [fill.receive===o.receive?"Receive":"Selected fill",coin(fill.receive,o.get)+" "+label(o.get)],
     ["For swap",coin(fill.send,o.pay)+" "+label(o.pay)],
     ["Coordination fee (2%)",cost.fee+" "+label(o.pay)],
+    feeTiming(o.pay),
     ["Total pay",cost.gross+" "+label(o.pay)],
     ["Lock",reviewLock(o)],
     ["Expires",new Date(o.expires*1000).toISOString().slice(5,19).replace("T"," ")+" UTC"],
@@ -504,6 +509,7 @@ async function operatorReview(o, event, pending) {
     [fill.receive === o.receive ? "Full offer" : pending.requested?"Selected fill":"Smallest fill", receive(fill.receive)],
     ["For swap", pay(fill.send)],
     ["Coordination fee (2%)", pay(fee)],
+    feeTiming(o.pay),
     ["Before network fees", pay(BigInt(fill.send)+fee)],
     ["Lock", reviewLock(o)],
     ["Expires",new Date(o.expires*1000).toISOString().slice(11,19)+" UTC"],
@@ -769,6 +775,7 @@ async function render() {
           }catch{rows.push(["Funding check","Unavailable for these terms"])}
         }
         rows.push([fill.receive===o.receive?"Full offer":pending.requested?"Selected fill":"Minimum fill",coin(fill.receive,o.get)+" "+label(o.get)],
+          feeTiming(o.pay),
           ["Pay incl. 2%",offerCost(fill).gross+" "+label(o.pay)],
           ["Network costs",chain+" fees and "+(asset==="ETH"?"Ethereum":"Arc")+" gas excluded"],["Offer ID",o.id]);
       }
@@ -812,6 +819,7 @@ async function render() {
     const cost = offerCost({...o,send:net});
     showTerms([
       ["Total pay", cost.gross + " " + label(o.pay)],
+      feeTiming(o.pay),
       ["Fee (2%)", cost.fee + " " + o.pay],
       ["For swap", coin(net, o.pay) + " " + o.pay],
       ["Receive", coin(selected, o.get) + " " + label(o.get)],
@@ -873,6 +881,7 @@ async function render() {
                 [fill.receive===o.receive?"You receive":pending.requested?"You receive · selected fill":"You receive · smallest fill",coin(fill.receive,o.get)+" "+label(o.get)],
                 ["For swap",coin(fill.send,o.pay)+" "+label(o.pay)],
                 ["Coordination fee (2%)",amount.fee+" "+label(o.pay)],
+                feeTiming(o.pay),
                 ["Total pay",amount.gross+" "+label(o.pay)],
                 ["Lock",reviewLock(o)],
                 ["Expires",new Date(o.expires*1000).toISOString().slice(5,19).replace("T"," ")+" UTC"]

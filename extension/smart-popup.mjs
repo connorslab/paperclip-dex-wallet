@@ -86,13 +86,16 @@ export async function smartReview(pending,reviewKey,discard){
       const row=el("div","","smart-row");row.append(el("span",k),el("b",v));return row;
     };
     const detail=el("details");
+    detail.open=!!external;
     detail.append(el("summary",n+" offers · "+asset(pay)+" → "+asset(get)));
     for(const [i,r] of rows.entries()){
-      detail.append(line("Swap "+(i+1),show(r.send,pay)+" → "+show(r.receive,get)),el("code",r.offer));
-      if(r.deposit)detail.append(line("Deposit",show(r.deposit,pending.recipient.asset,true)));
+      detail.append(line("Swap "+(i+1),show(r.send,pay)+" → "+show(r.receive,get)));
+      if(!external)detail.append(el("code",r.offer));
+      if(r.deposit)detail.append(line("Deposit",show(r.deposit,asset(pending.recipient.asset),true)));
       if(r.to)detail.append(el("code","Settlement · "+r.to));
     }
     summary.replaceChildren(banner,line("Coordination · 2%",show(t.charge,pay,evm(pay))),
+      line("Fee timing",evm(pay)?"After success":"At lock · Nonrefundable"),
       line(evm(pay)?"Gas reserve":"Network fee limit",show(t.fees,pay,evm(pay))));
     summary.append(el("p","Stay online and unlocked through settlement. Imported backups are view only.","swap-session"));
     if(BigInt(t.claim))summary.append(line("Payout fee limit",show(t.claim,get)));
@@ -104,7 +107,14 @@ export async function smartReview(pending,reviewKey,discard){
       summary.append(el("p",refundWarning(get),"approval-warning"));
       detail.append(el("p",refundPrivacy(get),"settle-note"));
     }
-    summary.append(detail);
+    if(external){
+      const network=pending.recipient.asset==="ETH"?"Ethereum":"Arc";
+      summary.append(el("strong",network+" · Check each deposit in your wallet"));
+      const ids=el("details");
+      ids.append(el("summary","Offer IDs"));
+      for(const r of rows)ids.append(el("code",r.offer));
+      summary.append(detail,ids);
+    }else summary.append(detail);
     status.textContent="";
     $("draft-result").textContent="One approval sends encrypted bids over public Nostr and authorizes automatic locks, fees, claims and refunds. Swaps can fill separately."+
       (external?" Your external wallet confirms the deposit and its network fee.":"");

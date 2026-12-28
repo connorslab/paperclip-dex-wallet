@@ -23,6 +23,18 @@ function btcPeer(until){
     fallback=true;
   }
   return {
+    async estimates(chain){
+      let data;
+      try{data=await read(origins.BTC+"/fee-estimates",undefined,900000,6000)}
+      catch(error){
+        if(!(error instanceof Unavailable||error.name==="AbortError"))throw error;
+        const head=await cypher("",until,"btc");
+        check(head.name==="BTC.main"&&head.hash===chain.tip&&head.height===chain.height&&
+          integer(head.medium_fee_per_kb,1,1000000));
+        return {6:head.medium_fee_per_kb/1000};
+      }
+      return JSON.parse(data);
+    },
     async fees(){
       const data=await emzy('v1/fees/recommended');
       return data===undefined?lookup('BTC','v1/fees/recommended'):JSON.parse(data);
@@ -189,8 +201,9 @@ async function history(net,chain,start,script,budget,target){
     });
   }
   const wanted=(id,index)=>!target||(id===target.txid&&index===target.index);
+  const lock=target?.amount&&{...target,height:start,tip:chain.tip};
   const [before,confirmed]=await Promise.all([
-    snapshot(script),
+    snapshot(script,lock),
     confirmedHistory(chain,start,(tx,h)=>{
       inputs(tx,h);
       tx.outputs.forEach((o,index)=>{
@@ -217,7 +230,7 @@ async function history(net,chain,start,script,budget,target){
   for(const tx of pending)inputs(tx,0);
   await fullPool(net,confirmed,script,points,before,budget);
   budget();
-  const [after,last]=await Promise.all([snapshot(script),reports()]);
+  const [after,last]=await Promise.all([snapshot(script,lock),reports()]);
   check(JSON.stringify(before)===JSON.stringify(after));
   let i=0;
   for(const [key,point] of points){
@@ -319,7 +332,7 @@ async function output(net,chain,coin,{type,txid,index,height,script},budget,peer
     check(coin==='XBT'&&script===out.script);
     spent=await walletInput(net,chain,txid,index,at,out);
   }else if(coin==='XBT'&&!count){
-    const {points}=await history(net,chain,at,out.script,budget,{txid,index});
+    const {points}=await history(net,chain,at,out.script,budget,{txid,index,amount:spend?undefined:out.amount});
     const point=points.get(pointKey(txid,index));
     check(point.height===at&&point.amount===out.amount&&point.coinbase===tx.coinbase);
     spent=point.spent;
@@ -342,9 +355,9 @@ function perKvb(rate){
   check(typeof rate==='number'&&rate>0&&rate<=1000);
   return Math.ceil(rate*1000);
 }
-async function policy(coin,peer){
+async function policy(coin,peer,chain){
   const [estimates,fees]=await Promise.all([
-    coin==='BTC'?lookup(coin,'fee-estimates'):read(xbtPeer+'fee-estimates').then(JSON.parse),
+    coin==='BTC'?peer.estimates(chain):read(xbtPeer+'fee-estimates').then(JSON.parse),
     coin==='BTC'?peer.fees():lookup(coin,'v1/fees/recommended')
   ]);
   const floor=Math.max(coin==='BTC'?1000:1,perKvb(fees.minimumFee));
@@ -362,8 +375,8 @@ async function observe(coin,msg,selected,budget,peer,prior){
     budget();
     check(Math.abs(Date.now()/1000-chain.blocks.get(chain.height).time)<7200);
     const row={chain:coin,height:chain.height,hash:chain.tip,headerVerified:true};
-    if(funding)Object.assign(row,await shared("xbt-funding:fees",()=>policy(coin,peer)));
-    else if(msg.type!=='swap-confirmations')Object.assign(row,await policy(coin,peer));
+    if(funding)Object.assign(row,await shared("xbt-funding:fees",()=>policy(coin,peer,chain)));
+    else if(msg.type!=='swap-confirmations')Object.assign(row,await policy(coin,peer,chain));
     if(selected)Object.assign(row,msg.type.startsWith('xbt-lock-')?await scan(net,chain,msg,budget):await output(net,chain,coin,msg,budget,peer));
     return row;
   }finally{net.close()}

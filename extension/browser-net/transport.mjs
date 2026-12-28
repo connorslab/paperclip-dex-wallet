@@ -37,7 +37,10 @@ async function download(url,body,limit,timeout) {
       ...(body===undefined ? {} : {method:"POST",body,headers:{"Content-Type":"text/plain"}})}).catch(error=>{
         // A connection failure before a response can use the independent
         // BTC peer. Never switch on malformed data or a contrary spend.
-        if(body===undefined&&url.startsWith(btcFallback+"/")&&error instanceof TypeError)throw new Unavailable();
+        if(body===undefined&&error instanceof TypeError&&(
+          url.startsWith(btcFallback+"/")||url===origins.BTC+"/fee-estimates"||
+          url.startsWith(origins.XBT+"/scripthash/")||url.startsWith("https://mempool.kilombino.com/api/scripthash/")
+        ))throw new Unavailable();
         throw error;
       });
     if (response.status===429) {

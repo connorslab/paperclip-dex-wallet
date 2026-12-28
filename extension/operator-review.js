@@ -43,8 +43,8 @@ function installPayMax(){
   max.type="button";
   max.id="max-amount";
   max.textContent="Max";
-  max.title="Use estimated spendable balance after network fees";
-  max.setAttribute("aria-label","Use maximum spendable amount");
+  max.title="Fill in your estimated spendable amount after fees. Paperclip DEX can see this amount.";
+  max.setAttribute("aria-label","Max · "+max.title);
   max.style.cssText="font-size:12px;min-height:28px;padding:3px 11px;color:var(--rust);background:var(--tint);border:0;box-shadow:none";
   clear.style.marginLeft="auto";
   clear.after(max);

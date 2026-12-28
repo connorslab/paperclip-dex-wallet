@@ -7,34 +7,16 @@ const esbuild = require(path.join(out, "node_modules/esbuild"));
 fs.mkdirSync(runtime,{recursive:true});
 const shim = path.join(out,"shim.mjs");
 fs.writeFileSync(shim,'export {Buffer} from "buffer"; export {default as process} from "process/browser";');
+// Keep the published CommonJS runtime in a classic script. Emscripten
+// callbacks rely on the worker global as their non-strict receiver.
 esbuild.build({
   absWorkingDir:out,
-  stdin:{contents:'import pkg from "monero-ts"; export default pkg;',resolveDir:out},
-  bundle:true, format:"esm", platform:"browser", target:"es2022",
-  outfile:path.join(runtime,"monero.mjs"), inject:[shim], alias:{path:"path-browserify"},
+  stdin:{contents:'module.exports = require("monero-ts");',resolveDir:out},
+  bundle:true, format:"iife", globalName:"PaperclipMonero", platform:"browser", target:"es2022",
+  outfile:path.join(runtime,"monero.js"), inject:[shim], alias:{path:"path-browserify"},
   define:{global:"globalThis"}, minify:true, legalComments:"inline",metafile:true,
   drop:["console"],
   plugins:[{name:"browser-only",setup(build){
-    // Browser workers always provide bind and globalThis. Exclude legacy
-    // dynamic code paths and DOM helpers from the bundled dependencies.
-    build.onLoad({filter:/[\\/]function-bind[\\/]index\.js$/},()=>({
-      contents:"module.exports=Function.prototype.bind;"
-    }));
-    build.onLoad({filter:/[\\/](async[\\/]dist[\\/]async|lodash[\\/]_root|get-intrinsic[\\/]index|common[\\/]GenUtils)\.js$/},({path:file})=>{
-      const code=fs.readFileSync(file,"utf8")
-        .replace("Function('return this')()","globalThis")
-        .replace(/^\s*'%eval%': eval,.*$/m,"")
-        .replace(/^  static (?:newWindow|getDownloadableA)\(.*?\n  \}/gms,"");
-      return {contents:code};
-    });
-    // Emscripten's free callbacks assume sloppy-mode 'this' is the global.
-    // ES modules run in strict mode. Bind only these three imports explicitly.
-    build.onLoad({filter:/[\\/]monero-ts[\\/]dist[\\/]monero\.js$/},({path:file})=>{
-      const code=fs.readFileSync(file,"utf8");
-      const glue=code.replace(/\bthis\.(HttpClient|LibraryUtils|GenUtils)\b/g,"globalThis.$1");
-      if(code===glue)throw Error("Unexpected Emscripten binding");
-      return {contents:glue};
-    });
     build.onResolve({filter:/^(fs|child_process|web-worker|https?|socks-proxy-agent|crypto|net|tls|os)$/},
       ({path})=>({path,namespace:"disabled"}));
     build.onLoad({filter:/.*/,namespace:"disabled"},()=>({contents:"module.exports = {};"}));

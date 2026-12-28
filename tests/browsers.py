@@ -27,7 +27,7 @@ check = """typeof globalThis.paperclip?.dispatch === "function" &&
 # The browser package must carry the complete XMR engine without an OS bridge.
 with zipfile.ZipFile(package) as archive:
     files = set(archive.namelist())
-    assert {"browser-xmr/monero.mjs", "browser-xmr/worker.mjs",
+    assert {"browser-xmr/monero.js", "browser-xmr/worker.js",
             "browser-joint/settlement.mjs", "xmr-dleag.mjs"} <= files
     for name in files:
         assert not name.endswith((".exe",".cmd",".bat",".dll",".sh",".ps1",".py"))

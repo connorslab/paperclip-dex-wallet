@@ -1,5 +1,5 @@
 // Worker-only. No filesystem wallet, nested workers, automatic relays or arbitrary RPC.
-import monero from "./monero.mjs";
+const monero = globalThis.PaperclipMonero;
 import {check, servers, chainHead, transport, RESTORE} from "./network.mjs";
 export {DAEMONS} from "./network.mjs";
 
