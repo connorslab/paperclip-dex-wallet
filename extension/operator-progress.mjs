@@ -21,6 +21,7 @@ export function automation(row,now=Date.now()){
 // Presentation only. Never retire a journal, release an input or stop a
 // recovery check based on a bid deadline or a locally signed transaction.
 export function inactiveBid(row,now=Date.now()){
+  if(row.archived&&["draft","awaiting maker"].includes(row.stage))return row.stage==="draft"?"Draft expired":"Bid expired";
   if(row.historyOnly||row.transfer||row.ownerPending||row.pendingAction||
      row.disclosed||row.fundingProof||row.xmrTxid||row.lock||row.settlement||row.txid||
      row.receipt==="Submission uncertain"||row.receipt==="Electrum acknowledged"||
@@ -194,6 +195,8 @@ function moneroProgress(row){
 
 export function progress(row,now=Date.now()){
   const {stage,asset,pay,funding,receipt}=row;
+  if(row.archived&&["draft","awaiting maker"].includes(stage))
+    return {names:["Closed"],title:inactiveBid(row,now),index:0,complete:true,warning:false,locks:[],checked:[true]};
   const mode=automation(row,now);
   if(row.monero&&row.returnOnly&&!row.evmPending&&!row.evmComplete&&
      ["draft","awaiting maker","evm unused deposit"].includes(stage)){
@@ -228,7 +231,7 @@ export function progress(row,now=Date.now()){
     Number.isSafeInteger(maker.at)&&Number.isSafeInteger(maker.height)&&maker.height>0&&
     (direct?Number.isSafeInteger(maker.depth)&&maker.depth>=6:maker.lockHeight===undefined);
   const closed=closedBeforeSubmission(row,now);
-  const title=row.historyOnly?"Backup · "+stage:closed?"Funding window closed":mode==="paused"?"Checking saved transaction":expired?"Bid window expired":
+  const title=row.archived?stageTitle(stage,asset):row.historyOnly?"Backup · "+stage:closed?"Funding window closed":mode==="paused"?"Checking saved transaction":expired?"Bid window expired":
     row.preview?"Checking "+asset+" funding":noticePending?"Waiting for the "+asset+" lock":uncertain&&!complete?receipt:
     stage==="lock evidence"&&evmProof?first+" lock finalized":
     (mode==="active"&&automaticTitle(row,first))||row.transfer&&"Check the pending transfer"||
@@ -403,7 +406,8 @@ export function renderProgress(row,{el,button}){
   for(const lock of locks){
     const valid=txid(lock.id),item=el(valid?"details":"div","","lock-row");
     const line=el(valid?"summary":"div");
-    line.append(el("b",lock.name),el("span",lock.status));
+    const missing=row.archived&&/^(Check|Waiting|Awaiting)/.test(lock.status);
+    line.append(el("b",lock.name),el("span",missing?(valid?"No saved proof":"No saved ID"):lock.status));
     if(target&&lock.id===target.txid)line.lastChild.classList.add("depth-status");
     item.append(line);
     if(valid){

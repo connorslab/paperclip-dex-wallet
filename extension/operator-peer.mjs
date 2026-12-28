@@ -92,7 +92,7 @@ export function sendBy(s){
     Number.isSafeInteger(arc?.deadline)&&Number.isSafeInteger(arc.start)&&Number.isSafeInteger(arc.duration))
     return fundingCutoff(arc.deadline,arc.start+arc.duration,s.approved.pay);
 }
-const summary=s=>({offer:s.offer,pay:s.approved.pay,asset:s.approved.get,stage:s.stage,expires:sendDeadline(s),bid:s.messages[1].id,
+export const summary=s=>({offer:s.offer,pay:s.approved.pay,asset:s.approved.get,stage:s.stage,expires:sendDeadline(s),bid:s.messages[1].id,
   approvals:canApprove(s),monitorUntil:(s.deadline+4*s.approved.lock+86400)*1000,gasRequested:!!s.approved.gasRequest,
   ...(s.historyOnly?{historyOnly:true}:{}),
   revision:s.revision,event:s.outbox?.id,route:s.route,send:s.approved.send,receive:s.approved.receive,disclosed:!!s.disclosed,
@@ -243,7 +243,8 @@ async function saveDraft(raw,pending,event,replaceRevision){
       const chain=[fill.pay,fill.get].includes("ETH")?1:5042;
       let index=s.settlementAccount?.index;
       if(index===undefined){
-        index=0;
+        const {firstUnusedIndex}=await import("./migration-history.mjs");
+        index=await firstUnusedIndex(raw,chain);
         for(const id of await operatorOffers(raw)){
           const d=(await operatorSession(raw,id)).settlementAccount;
           if(d?.chain===chain)index=Math.max(index,d.index+1);

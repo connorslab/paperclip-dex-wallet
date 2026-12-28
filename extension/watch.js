@@ -7245,7 +7245,7 @@ zoo`.split("\n"));
     const slot = scopes.get(raw);
     return slot ? "backupGroup-" + slot : "backupGroup";
   }
-  function vaultTx(write, run3) {
+  function vaultTx(write, run3, transfer2 = false) {
     return new Promise((resolve, reject) => {
       const request = indexedDB.open("paperclip-vault", 1);
       request.onupgradeneeded = () => request.result.createObjectStore("wallet");
@@ -7274,9 +7274,13 @@ zoo`.split("\n"));
           root.onsuccess = () => {
             if (list.result && !root.result || root.result && slotOf(root.result) !== catalog.active)
               return abort("Invalid wallet selection");
-            run3({ store, catalog, current: root.result, abort, done: (value2) => {
-              result = value2;
-            } });
+            const pending2 = store.get("migration-pending");
+            pending2.onsuccess = () => {
+              if (write && !transfer2 && pending2.result) return abort("Finish importing the wallet file first.");
+              run3({ store, catalog, current: root.result, abort, done: (value2) => {
+                result = value2;
+              } });
+            };
           };
         };
       };
@@ -7370,7 +7374,7 @@ zoo`.split("\n"));
     const data = await crypto.subtle.decrypt({ name: "AES-GCM", iv: Uint8Array.from(v.iv) }, key2, Uint8Array.from(v.data));
     return JSON.parse(new TextDecoder().decode(data));
   }
-  var encode, random, validEntropy, words, id, legacy, layout, fingerprint, watch, addressWindow, initialList, slotOf, scopes, storage, lifetime, locked, binding, sessionFields, unlocked, sessionRaw;
+  var encode, random, validEntropy, words, id, legacy, layout, fingerprint, watch, addressWindow, initialList, slotOf, scopes, walletSlot, storage, lifetime, locked, binding, sessionFields, unlocked, sessionRaw;
   var init_vault = __esm({
     "vault.mjs"() {
       init_crypto_lib();
@@ -7409,6 +7413,7 @@ zoo`.split("\n"));
       initialList = () => ({ active: "root", wallets: [{ id: "root", name: "Wallet 1" }] });
       slotOf = (record) => record.slot ?? "root";
       scopes = /* @__PURE__ */ new WeakMap();
+      walletSlot = (raw) => scopes.get(raw);
       storage = (record) => walletRecord(record);
       lifetime = 20 * 60 * 1e3;
       locked = (fn2) => navigator.locks.request("paperclip-wallet-view", fn2);
@@ -8063,11 +8068,12 @@ zoo`.split("\n"));
       }
     }
   }
-  async function exportJournal(entropy2, operator = false) {
+  async function exportJournal(entropy2, operator = false, allowEmpty = false) {
     const network = operator === true ? "main-v1-" + layout(entropy2) : "regtest";
     const salt = random2(32), iv = random2(12);
     const key2 = await archiveKey(entropy2, salt, network);
     const rows = await snapshot(entropy2, void 0, network);
+    if (allowEmpty && !rows.length) return null;
     await validateRows(entropy2, rows, network);
     const data = encode2(JSON.stringify(rows.map(([id5, r]) => [id5, hex(r.salt), hex(r.iv), hex(new Uint8Array(r.sealed)), r.revision ?? null])));
     try {
@@ -8103,6 +8109,16 @@ zoo`.split("\n"));
     } finally {
       data.fill(0);
     }
+  }
+  async function readHistory(entropy2, file, project) {
+    const network = "main-v1-" + layout(entropy2);
+    const rows = await readArchive(entropy2, file, network);
+    const result = [];
+    for (const [id5, r] of rows) {
+      const state = await readSession(entropy2, id5, r, network);
+      result.push(await project(state));
+    }
+    return result;
   }
   async function verifyEscrowBackup(entropy2, file, state) {
     if (state.stage !== "escrow review" || !state.settlementAccount || state.lock)
@@ -37931,7 +37947,8 @@ zoo`.split("\n"));
       if (terms9.kind === 7) {
         check34(/^0x[0-9a-f]{40}$/.test(external) && BigInt(external) > 0n);
         const chain2 = [terms9.pay, terms9.get].includes("ETH") ? 1 : 5042;
-        let index = 0;
+        const { firstUnusedIndex: firstUnusedIndex2 } = await Promise.resolve().then(() => (init_migration_history(), migration_history_exports));
+        let index = await firstUnusedIndex2(raw, chain2);
         for (const { account: d } of await operatorAccounts(raw)) {
           if (d?.chain === chain2) index = Math.max(index, d.index + 1);
         }
@@ -38134,6 +38151,58 @@ zoo`.split("\n"));
       io = () => ({ now: seconds(), verifyProof: verifyLocalProof, prover: native3 });
       same10 = (a, b2) => JSON.stringify(a) === JSON.stringify(b2);
       alive = async (raw, s, live2) => !s.historyOnly && live2() && same10(s, await operatorSession(raw, s.offer)) && live2();
+    }
+  });
+
+  // migration-history.mjs
+  var migration_history_exports = {};
+  __export(migration_history_exports, {
+    archivedRow: () => archivedRow,
+    archivesFor: () => archivesFor,
+    firstUnusedIndex: () => firstUnusedIndex,
+    historyKey: () => historyKey,
+    previousSwaps: () => previousSwaps
+  });
+  function archivesFor(slot) {
+    return vaultTx(false, ({ store, done }) => {
+      const req = store.get(historyKey(slot));
+      req.onsuccess = () => done(req.result ?? []);
+    });
+  }
+  async function archivedRow(s) {
+    const view2 = { ...s, historyOnly: true };
+    const row2 = s.xmrVersion === 1 ? (await Promise.resolve().then(() => (init_operator_xmr(), operator_xmr_exports))).moneroSummary(view2) : (await Promise.resolve().then(() => (init_operator_peer(), operator_peer_exports))).summary(view2);
+    if (!row2.bid || !row2.offer || !row2.stage || !row2.pay || !row2.asset || !/^\d+$/.test(row2.send) || !/^\d+$/.test(row2.receive)) throw Error("Invalid history");
+    return { ...row2, archived: true, historyOnly: true, approvals: false };
+  }
+  async function firstUnusedIndex(raw, chain2) {
+    let next = 0;
+    for (const bytes8 of await archivesFor(walletSlot(raw))) {
+      const indexes = await readHistory(raw, new Blob([bytes8]), (s) => {
+        const a = s.settlementAccount;
+        if (a?.chain !== chain2) return 0;
+        if (!Number.isSafeInteger(a.index) || a.index < 0 || a.index >= 2147483647) throw Error("Invalid settlement index");
+        return a.index + 1;
+      });
+      for (const index of indexes) next = Math.max(next, index);
+    }
+    return next;
+  }
+  async function previousSwaps(raw) {
+    const slot = walletSlot(raw);
+    const past = [];
+    for (const bytes8 of await archivesFor(slot)) {
+      const rows = await readHistory(raw, new Blob([bytes8]), archivedRow);
+      past.push(...rows);
+    }
+    return past;
+  }
+  var historyKey;
+  var init_migration_history = __esm({
+    "migration-history.mjs"() {
+      init_vault();
+      init_recovery();
+      historyKey = (slot) => "past/" + (slot ?? "root");
     }
   });
 
@@ -40112,6 +40181,7 @@ zoo`.split("\n"));
     retryEnvelope: () => retryEnvelope,
     retryableBid: () => retryableBid,
     sendBy: () => sendBy,
+    summary: () => summary2,
     usingKeys: () => usingKeys
   });
   function settlementPair(a) {
@@ -40288,7 +40358,8 @@ zoo`.split("\n"));
         const chain2 = [fill.pay, fill.get].includes("ETH") ? 1 : 5042;
         let index = s.settlementAccount?.index;
         if (index === void 0) {
-          index = 0;
+          const { firstUnusedIndex: firstUnusedIndex2 } = await Promise.resolve().then(() => (init_migration_history(), migration_history_exports));
+          index = await firstUnusedIndex2(raw, chain2);
           for (const id5 of await operatorOffers(raw)) {
             const d = (await operatorSession(raw, id5)).settlementAccount;
             if (d?.chain === chain2) index = Math.max(index, d.index + 1);
@@ -41324,6 +41395,7 @@ zoo`.split("\n"));
     return row2.autoUntil > now5 ? "active" : "paused";
   }
   function inactiveBid(row2, now5 = Date.now()) {
+    if (row2.archived && ["draft", "awaiting maker"].includes(row2.stage)) return row2.stage === "draft" ? "Draft expired" : "Bid expired";
     if (row2.historyOnly || row2.transfer || row2.ownerPending || row2.pendingAction || row2.disclosed || row2.fundingProof || row2.xmrTxid || row2.lock || row2.settlement || row2.txid || row2.receipt === "Submission uncertain" || row2.receipt === "Electrum acknowledged" || row2.funding && !row2.localFundingOnly) return "";
     if (row2.returnOnly) return row2.monero && row2.emptyReturnUntil > now5 && !row2.autoId && !row2.autoPaused && !row2.evmPending && ["draft", "awaiting maker", "evm unused deposit"].includes(row2.stage) ? "Bid expired" : "";
     if (row2.settlementAccount && !row2.withdrawal && (["ETH", "USDC"].includes(row2.pay) || !row2.gasRequested)) return "";

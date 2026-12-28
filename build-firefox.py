@@ -50,7 +50,7 @@ def convert(name, data):
 def build(src, dest):
     assert all((src / item).is_file() for item in SCRIPTS)
     with ZipFile(dest, "w") as z:
-        for p in sorted(src.rglob("*")):
+        for p in sorted(src.rglob("*"), key=lambda path: tuple(part.lower() for part in path.parts)):
             if p.is_symlink():
                 raise ValueError("Refusing symlink")
             if not p.is_file():

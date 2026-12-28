@@ -201,6 +201,7 @@ export function journalName(raw, network) {
   const slot = scopes.get(raw);
   return "paperclip-" + network + "-recovery" + (slot ? "-" + slot : "");
 }
+export const walletSlot = raw => scopes.get(raw);
 export function backupKey(raw) {
   const slot = scopes.get(raw);
   return slot ? "backupGroup-" + slot : "backupGroup";
@@ -208,7 +209,7 @@ export function backupKey(raw) {
 
 // Resolve the selected root and compare any expected record in the same
 // transaction as the write. Never move, replace or re-encrypt a root to switch.
-function vaultTx(write, run) {
+export function vaultTx(write, run, transfer = false) {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open("paperclip-vault", 1);
     request.onupgradeneeded = () => request.result.createObjectStore("wallet");
@@ -231,7 +232,11 @@ function vaultTx(write, run) {
         root.onsuccess = () => {
           if ((list.result && !root.result) || (root.result && slotOf(root.result) !== catalog.active))
             return abort("Invalid wallet selection");
-          run({store, catalog, current:root.result, abort, done:value => { result = value; }});
+          const pending = store.get("migration-pending");
+          pending.onsuccess = () => {
+            if (write && !transfer && pending.result) return abort("Finish importing the wallet file first.");
+            run({store, catalog, current:root.result, abort, done:value => { result = value; }});
+          };
         };
       };
     };

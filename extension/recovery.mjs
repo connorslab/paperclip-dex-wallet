@@ -365,12 +365,13 @@ async function validateRows(entropy, rows, network) {
 // Authenticate the entire set, including record IDs and revisions. The vault,
 // seed and password are never included. The same seed and layout are required.
 const archiveKey = (entropy, salt, network) => keyFor(entropy, "archive/v1/" + layout(entropy), salt,network);
-export async function exportJournal(entropy, operator=false) {
+export async function exportJournal(entropy, operator=false, allowEmpty=false) {
   const network=operator===true?"main-v1-"+layout(entropy):"regtest";
   // Bind the archive key before yielding to IndexedDB or an auto-lock.
   const salt = random(32), iv = random(12);
   const key = await archiveKey(entropy, salt, network);
   const rows = await snapshot(entropy, undefined, network);
+  if (allowEmpty && !rows.length) return null;
   await validateRows(entropy, rows,network);
   const data = encode(JSON.stringify(rows.map(([id, r]) =>
     [id, hex(r.salt), hex(r.iv), hex(new Uint8Array(r.sealed)), r.revision ?? null])));
@@ -406,6 +407,19 @@ async function readArchive(entropy,file,network) {
   } finally {
     data.fill(0);
   }
+}
+
+// Decode snapshots solely for display or transfer checks. Never install archive
+// rows into the writable settlement journal, even for the same offer.
+export async function readHistory(entropy, file, project) {
+  const network = "main-v1-" + layout(entropy);
+  const rows = await readArchive(entropy, file, network);
+  const result = [];
+  for (const [id, r] of rows) {
+    const state = await readSession(entropy, id, r, network);
+    result.push(await project(state));
+  }
+  return result;
 }
 
 export async function savedJournal(entropy){

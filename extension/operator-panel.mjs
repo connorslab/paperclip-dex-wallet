@@ -122,6 +122,15 @@ export function panel(slot,account,record,visible,{el,button},directView){
   // Only the activity list may be partial. Never use these rows for
   // funding, approval restoration or any decision about available funds.
   async function history(raw){
+    const data=await liveHistory(raw);
+    try {
+      const {previousSwaps}=await import("./migration-history.mjs");
+      const previous=await previousSwaps(raw);
+      if(previous.length)data.rows=newestFirst([...data.rows,...previous]);
+    }catch{data.partial=true}
+    return data;
+  }
+  async function liveHistory(raw){
     try{return {rows:newestFirst(await resumeDrafts(raw)),partial:false}}
     catch{
       const {operatorOffers}=await import("./recovery.mjs");
@@ -188,15 +197,16 @@ export function panel(slot,account,record,visible,{el,button},directView){
         const state=progress(row);
         const mode=automation(row);
         const ended=inactiveBid(row);
-        const category=ended?"Finished":mode?"Active":row.stage==="draft"?"Drafts":state.complete?"Finished":"Active";
+        const category=row.archived?"Finished":ended?"Finished":mode?"Active":row.stage==="draft"?"Drafts":state.complete?"Finished":"Active";
         if(name!=="All"&&category!==name)continue;
         const select=button("",e=>{
           if(e.isTrusted&&showing()&&!busy)detail(row,latest=>{
-            records(rows.map(item=>item.offer===latest.offer?latest:item),name,partial,search.value);
+            if(row.archived)return records(rows,name,partial,search.value);
+            records(rows.map(item=>!item.archived&&item.offer===latest.offer?latest:item),name,partial,search.value);
           });
         },"swap-record");
         const debit=compact(row.send,row.pay)+" "+row.pay;
-        const title=ended||(mode==="active"?"Auto · ":mode==="paused"?"Paused · ":"")+state.title;
+        const title=row.archived?"Archived · "+(ended||row.stage):ended||(mode==="active"?"Auto · ":mode==="paused"?"Paused · ":"")+state.title;
         const ref=el("span","","swap-ref"),bid="Bid …"+row.bid.slice(-8);
         const sent=parseInt(row.bid.slice(0,16),16)*1000;
         const when=sent>0&&sent<=Date.now()+3600000?new Date(sent).toLocaleString(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
@@ -440,6 +450,16 @@ export function panel(slot,account,record,visible,{el,button},directView){
     back.setAttribute("aria-label",directView?"Back to wallet":"Back to records");
     const header=el("div","","swap-heading");
     header.append(icons(row),el("h3",pair(row)),back);
+    if(row.archived){
+      const refs=el("details","","swap-menu");
+      refs.append(el("summary","Offer and bid"),el("span","Offer ID","approval-caption"),el("code",row.offer,"receive-address"),
+        el("span","Bid ID","approval-caption"),el("code",row.bid,"receive-address"));
+      body.append(header,el("p","Archived swap · View only","swap-refresh"),renderProgress(row,{el,button}));
+      line("Pay amount",compact(row.send,row.pay)+" "+label(row.pay));
+      line("Receive before fees",compact(row.receive,row.asset)+" "+label(row.asset));
+      body.append(refs);
+      return;
+    }
     if(row.monero){
       body.append(header);
       const watchProgress=card=>{if(row.autoUntil)watch(row,returnToList,lastCheck,card)};

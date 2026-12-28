@@ -9,7 +9,7 @@ out.mkdir(exist_ok=True)
 first=out/'paperclip-dex-wallet-chromium.zip'
 second=out/'paperclip-dex-wallet-firefox.zip'
 with ZipFile(first,'w') as z:
-    for f in sorted(src.rglob('*')):
+    for f in sorted(src.rglob('*'), key=lambda path: tuple(part.lower() for part in path.parts)):
         if f.is_symlink():raise ValueError("Unexpected symlink")
         if not f.is_file():continue
         info=ZipInfo(f.relative_to(src).as_posix())

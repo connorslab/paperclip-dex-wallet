@@ -6447,7 +6447,7 @@ zoo`.split("\n"));
     if (record.slot) scopes.set(raw, record.slot);
     return raw;
   }
-  function vaultTx(write, run2) {
+  function vaultTx(write, run2, transfer = false) {
     return new Promise((resolve, reject) => {
       const request2 = indexedDB.open("paperclip-vault", 1);
       request2.onupgradeneeded = () => request2.result.createObjectStore("wallet");
@@ -6476,9 +6476,13 @@ zoo`.split("\n"));
           root2.onsuccess = () => {
             if (list2.result && !root2.result || root2.result && slotOf(root2.result) !== catalog.active)
               return abort("Invalid wallet selection");
-            run2({ store, catalog, current: root2.result, abort, done: (value) => {
-              result = value;
-            } });
+            const pending = store.get("migration-pending");
+            pending.onsuccess = () => {
+              if (write && !transfer && pending.result) return abort("Finish importing the wallet file first.");
+              run2({ store, catalog, current: root2.result, abort, done: (value) => {
+                result = value;
+              } });
+            };
           };
         };
       };

@@ -70,7 +70,8 @@ export async function draftMonero(raw,terms,event,maker,external,live,firstHeigh
     if(terms.kind===7){
       check(/^0x[0-9a-f]{40}$/.test(external)&&BigInt(external)>0n);
       const chain=[terms.pay,terms.get].includes("ETH")?1:5042;
-      let index=0;
+      const {firstUnusedIndex}=await import("./migration-history.mjs");
+      let index=await firstUnusedIndex(raw,chain);
       for(const {account:d} of await operatorAccounts(raw)){
         if(d?.chain===chain)index=Math.max(index,d.index+1);
       }

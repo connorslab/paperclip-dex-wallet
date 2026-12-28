@@ -20,7 +20,7 @@ import {selection,moneroBalance,scanTicket} from "./monero.mjs";
 
 const main = document.querySelector("main"),
   status = document.querySelector("#status");
-const operator = ["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37","0.8.38","0.8.39","0.8.40","0.8.41","0.8.42","0.8.43","0.8.44","0.8.45","0.8.46","0.8.47","0.8.48","0.8.49","0.8.50","0.8.51","0.8.52","0.8.53","0.8.54","0.8.55","0.8.56","0.8.57","0.8.58","0.8.59","0.8.60","0.8.61","0.8.62","0.8.63","0.8.64","0.8.65","0.8.66","0.8.67","0.8.68","0.8.69","0.8.70","0.8.71","0.8.72"].includes(chrome.runtime.getManifest().version);
+const operator = ["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37","0.8.38","0.8.39","0.8.40","0.8.41","0.8.42","0.8.43","0.8.44","0.8.45","0.8.46","0.8.47","0.8.48","0.8.49","0.8.50","0.8.51","0.8.52","0.8.53","0.8.54","0.8.55","0.8.56","0.8.57","0.8.58","0.8.59","0.8.60","0.8.61","0.8.62","0.8.63","0.8.64","0.8.65","0.8.66","0.8.67","0.8.68","0.8.69","0.8.70","0.8.71","0.8.72","0.8.73"].includes(chrome.runtime.getManifest().version);
 const entropyNote =
   "Your browser generates 128 bits for 12 words or 256 bits for 24 words on this device. The English BIP39 phrase includes a checksum. Your password encrypts the local copy.";
 let setupDraft, adding = false;
@@ -336,6 +336,7 @@ async function home(resume = false) {
         "primary",
       );
       actions(unlock);
+      if(operator)main.append(button("Transfer wallets",transferTab,"quiet"));
       main.append(el("p","Locks after 20 idle minutes, except during approved swaps. Locking or quitting stops automatic signing.","info"));
       pass.onkeydown = (e) => {
         if (e.key === "Enter") unlock.click();
@@ -367,6 +368,7 @@ async function home(resume = false) {
       const restore = button("Restore wallet", event => setupWindow(event, "restore"));
       restore.id = "restore-wallet";
       actions(button("Create wallet", setupWindow, "primary"), restore);
+      if(operator)main.append(button("Import wallet transfer",transferTab,"quiet"));
       const entropyInfo=el("details","","wallet-help");
       entropyInfo.append(el("summary","How recovery words are generated"),el("p",entropyNote,"info"));
       main.append(entropyInfo);
@@ -1050,6 +1052,11 @@ function dashboard(account, current,scanId) {
     signal.addEventListener("abort",()=>chrome.storage.onChanged.removeListener(observe),{once:true});
     chrome.storage.session.get("xmrSync").then(({xmrSync})=>{if(!changed)restore(xmrSync)}).finally(update);
   }else update();
+}
+
+async function transferTab(){
+  const tabs=globalThis.browser?.tabs??chrome.tabs;
+  await tabs.create({active:true,url:chrome.runtime.getURL("migration.html")});
 }
 
 async function setupWindow(event, mode="create") {

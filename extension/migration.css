@@ -1,0 +1,21 @@
+@font-face{font-family:Manrope;src:url(manrope.woff2);font-weight:200 900}
+*{box-sizing:border-box}body{margin:0 auto;max-width:532px;padding:clamp(18px,6vh,70px) 16px;background:#eff3f7;color:#112c45;font:15px/1.55 Manrope,system-ui,sans-serif}
+header{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;letter-spacing:-.6px;margin:0 0 22px}
+main{background:white;border:1px solid #dde6eb;box-shadow:0 12px 45px #062b4410;border-radius:24px;padding:clamp(18px,5vw,32px)}
+small{font-weight:800;letter-spacing:.06em;color:#a1390b;text-transform:uppercase;font-size:12px}
+h1{font-size:clamp(24px,6vw,30px);line-height:1.2;letter-spacing:-1px;margin:9px 0 14px}
+p,footer{color:#496079}p{margin:10px 0 18px}footer{font-size:13px;padding:18px 6px}
+label{font-size:14px;font-weight:750;display:block;margin:15px 0 0;overflow-wrap:anywhere}
+input,a,button,code{display:block;width:100%;padding:13px 14px;font:inherit;border-radius:12px}
+input{margin-top:6px;min-width:0;border:1px solid #b0bfcd;background:#fbfcfd;color:#112c45}
+input[type=file]{font-size:13px}input[type=checkbox]{width:18px;height:18px;margin:2px 0;flex:none;accent-color:#125d52}
+label:has(input[type=checkbox]){display:flex;gap:10px;font-weight:600}
+a,button{text-align:center;cursor:pointer;background:#102d47;color:white;border:0;font-weight:800;margin-top:20px;text-decoration:none}
+a:hover,button:hover{background:#184461}button:disabled{opacity:.6}a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #2181bd;outline-offset:2px}
+li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;font-weight:750;overflow-wrap:anywhere}
+li+li{border-top:1px solid #d9e4e7}li span{flex:none;font-size:13px;color:#216556}
+ul{list-style:none;padding:4px 16px;background:#eff7f5;border-radius:14px}
+code{font:16px/1.8 monospace;user-select:all;background:#f1f5f9;overflow-wrap:anywhere;margin:8px 0 16px}
+#notice:empty{display:none}#notice{margin:15px 0 0;color:#8c360b;background:#fff1e4;border-radius:10px;padding:12px;overflow-wrap:anywhere}
+details{margin-top:16px;font-size:14px}summary{cursor:pointer;font-weight:750}
+.secondary{background:#ecf2f7;color:#15344f}.secondary:hover{background:#e0eaf2}
