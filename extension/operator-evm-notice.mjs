@@ -1,3 +1,4 @@
+import {journalName} from "./vault.mjs";
 import {sealMoneroMessage} from "./relay.mjs";
 import {bidVersion,needsHeader,negotiated} from "./negotiated.mjs";
 // Local, message-only operation. No transaction signer, provider handoff,
@@ -34,7 +35,7 @@ async function local(raw,s){
   const index="session/"+hex(new Uint8Array(await crypto.subtle.sign("HMAC",key,
     text("Paperclip/"+s.network+"/index/"+s.offer))));
   const row=await new Promise((resolve,reject)=>{
-    const open=indexedDB.open("paperclip-"+s.network+"-recovery",1);
+    const open=indexedDB.open(journalName(raw, s.network),1);
     open.onupgradeneeded=()=>open.transaction.abort();
     open.onerror=open.onblocked=()=>reject(Error("Journal unavailable"));
     open.onsuccess=()=>{

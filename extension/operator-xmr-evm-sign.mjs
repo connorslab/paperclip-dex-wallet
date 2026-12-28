@@ -11,7 +11,7 @@ import {HDKey,entropyToMnemonic,mnemonicToSeedWebcrypto,wordlist,secp256k1 as ec
 import {ed25519} from "./monero-lib.mjs";
 import {withMoneroBidKeys} from "./monero-joint.mjs";
 import {reviewMoneroOffer,inspectMoneroNegotiation} from "./monero-negotiation.mjs";
-import {layout} from "./vault.mjs";
+import {validEntropy,layout} from "./vault.mjs";
 import {hex,unhex} from "./transaction.mjs";
 import {Transaction,Signature,toQuantity} from "./evidence/ethers.js";
 import {finalizedSnapshot} from "./evidence/finalized.mjs";
@@ -248,7 +248,7 @@ export async function signXmrEvmDraft(raw,session,action,caps,io,prior){
         prior.chain===chain&&prior.revision<s.revision);
       s.pending=false;
     }else check(!s.xmrEvm?.attempt&&s.pending===false);
-    check(raw instanceof Uint8Array&&raw.length===32&&raw.buffer instanceof ArrayBuffer&&
+    check(validEntropy(raw)&&raw.buffer instanceof ArrayBuffer&&
       s.network==="main-v1-"+layout(raw)&&s.offer===a.offer&&!s.historyOnly&&
       !s.pendingTx&&!s.transferPending&&!s.ownerPending&&!s.disclosed&&
       caps.bid===a.bid&&caps.revision===s.revision&&caps.action===action&&

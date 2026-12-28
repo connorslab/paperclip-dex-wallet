@@ -1,3 +1,4 @@
+import {validEntropy} from "./vault.mjs";
 import {negotiate,needsHeader} from "./negotiated.mjs";
 // Taker journal only. Persist the returned snapshot before requesting relay
 // consent. Retry its exact outbox. No publishing, storage or native defaults.
@@ -41,7 +42,7 @@ function checkLocal(a,keys,account) {
 }
 
 function withKeys(raw,s,{now,verifyProof},fn) {
-  check(raw instanceof Uint8Array && raw.length===32 && positive(s.firstHeight) &&
+  check(validEntropy(raw) && positive(s.firstHeight) &&
     positive(now) && now<=0xffffffff && typeof verifyProof==="function","Invalid Monero session inputs");
   return withMoneroBidKeys(raw,s.nonce,s.offer,fn);
 }

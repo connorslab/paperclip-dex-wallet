@@ -68,7 +68,7 @@ export async function moneroCard({mode,body,note,live,button,el,close,back,walle
     return;
   }
   const account=wallet.account;
-  hint.textContent="Monero mainnet · Backed up by your 24 words";
+  hint.textContent="Monero mainnet · Backed up by your recovery phrase";
   const same=async()=>(await selection()).mode===server;
   if(mode==="Receive"){
     const key="xmr-index-"+account;

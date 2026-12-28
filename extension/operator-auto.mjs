@@ -1,3 +1,4 @@
+import {backupKey} from "./vault.mjs";
 import {startRestriction,boundAnchor} from "./lock-policy.mjs";
 import {transferReserve} from "./delegation.mjs";
 // A wallet button can authorize one verified swap through payout or recovery.
@@ -246,10 +247,11 @@ export async function resumeCompletion(raw,row,quote,live){
 export function backup(raw){
   return navigator.locks.request("paperclip-journal-backup",async()=>{
     const storage=chrome.storage.local;
-    let {backupGroup}=await storage.get("backupGroup");
+    const key=backupKey(raw);
+    let backupGroup=(await storage.get(key))[key];
     if(!backupGroup){
       backupGroup=hex(crypto.getRandomValues(new Uint8Array(16)));
-      await storage.set({backupGroup});
+      await storage.set({[key]:backupGroup});
     }
     check(/^[a-f0-9]{32}$/.test(backupGroup));
     return saveJournal(raw,backupGroup);

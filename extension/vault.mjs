@@ -9,15 +9,31 @@ import {
 export const minPasswordLength = 12;
 const iterations = 1200000;
 const encode = (value) => new TextEncoder().encode(value);
-const context = (version) => encode("Paperclip DEX | BIP39 English | 256 bits | v" + version);
+// Keep the authenticated label for existing 24-word vaults byte-for-byte.
+function context(version, size, slot) {
+  if (slot !== undefined && !/^[a-f0-9]{32}$/.test(slot)) throw Error("Invalid wallet");
+  return encode("Paperclip DEX | BIP39 English | " + (size * 8) + " bits | v" + version + (slot ? " | " + slot : ""));
+}
 const random = (length) => crypto.getRandomValues(new Uint8Array(length));
-export const generate = () => random(32);
+export const defaultWordCount = 12;
+export const validEntropy = raw => raw instanceof Uint8Array && (raw.length === 16 || raw.length === 32);
+export function generate(count = defaultWordCount) {
+  if (count !== 12 && count !== 24) throw Error("Expected 12 or 24 words");
+  return random(count === 12 ? 16 : 32);
+}
 export const words = (raw) => entropyToMnemonic(raw, wordlist).split(" ");
 export const recover = (entries) => {
-  if (entries.length !== 24) throw Error("Expected 24 words");
+  if (entries.length !== 12 && entries.length !== 24) throw Error("Expected 12 or 24 words");
   return mnemonicToEntropy(entries.join(" "), wordlist);
 };
 export const knownWord = (word) => wordlist.includes(word);
+
+// AES-GCM appends a 16-byte tag. The legacy preview only created 24-word wallets.
+function vaultSize(record) {
+  const size = record?.data?.byteLength - 16;
+  if (size === 32 || (size === 16 && record.version === 2)) return size;
+  throw Error("Invalid vault");
+}
 
 async function withRoot(raw, use) {
   const seed = await mnemonicToSeedWebcrypto(words(raw).join(" "));
@@ -138,108 +154,247 @@ async function keyFor(password, salt) {
   }
 }
 
-export async function seal(raw, password, version = layout(raw)) {
+export async function seal(raw, password, version = layout(raw), slot = scopes.get(raw)) {
   accountPaths(version);
-  if (raw.length !== 32 || password.trim().length < minPasswordLength)
+  if (!validEntropy(raw) || (version === 1 && raw.length !== 32) || password.trim().length < minPasswordLength)
     throw Error("Invalid input");
   const salt = random(32),
     iv = random(12);
   const key = await keyFor(password, salt);
   const data = await crypto.subtle.encrypt(
-    { name: "AES-GCM", iv, additionalData: context(version) },
+    { name: "AES-GCM", iv, additionalData: context(version, raw.length, slot) },
     key,
     raw,
   );
-  return { version, salt, iv, data };
+  return { version, salt, iv, data, ...(slot ? {slot} : {}) };
 }
 
 export async function open(record, password) {
   if (
     ![1, 2].includes(record?.version) ||
     record.salt?.length !== 32 ||
-    record.iv?.length !== 12 ||
-    record.data?.byteLength !== 48
+    record.iv?.length !== 12
   )
     throw Error("Invalid vault");
+  const size = vaultSize(record);
   const key = await keyFor(password, record.salt);
   const raw = await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv: record.iv, additionalData: context(record.version) },
+    { name: "AES-GCM", iv: record.iv, additionalData: context(record.version, size, record.slot) },
     key,
     record.data,
   );
-  const entropy = new Uint8Array(raw);
-  if (record.version === 1) legacy.add(entropy);
-  return entropy;
+  return attach(new Uint8Array(raw), record);
 }
 
-// Atomic add protects an existing vault even if two onboarding tabs race.
-function walletRecord(record, expected) {
+// Preserve the original root and all its database names. Additional wallets
+// get independent encrypted records and a random, authenticated storage scope.
+const initialList = () => ({active:"root", wallets:[{id:"root", name:"Wallet 1"}]});
+const slotOf = record => record.slot ?? "root";
+const newSlot = () => crypto.randomUUID().replaceAll("-", "");
+const scopes = new WeakMap();
+function attach(raw, record) {
+  if (record.version === 1) legacy.add(raw);
+  if (record.slot) scopes.set(raw, record.slot);
+  return raw;
+}
+export function journalName(raw, network) {
+  const slot = scopes.get(raw);
+  return "paperclip-" + network + "-recovery" + (slot ? "-" + slot : "");
+}
+export function backupKey(raw) {
+  const slot = scopes.get(raw);
+  return slot ? "backupGroup-" + slot : "backupGroup";
+}
+
+// Resolve the selected root and compare any expected record in the same
+// transaction as the write. Never move, replace or re-encrypt a root to switch.
+function vaultTx(write, run) {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open("paperclip-vault", 1);
     request.onupgradeneeded = () => request.result.createObjectStore("wallet");
     request.onerror = () => reject(request.error);
     request.onsuccess = () => {
       const db = request.result;
-      const tx = db.transaction("wallet", record ? "readwrite" : "readonly");
+      const tx = db.transaction("wallet", write ? "readwrite" : "readonly", {durability:"strict"});
       const store = tx.objectStore("wallet");
-      const op = store.get("root");
-      if(record&&!expected)op.onsuccess=()=>{
-        const draft=store.get("setup");
-        draft.onsuccess=()=>{
-          if(draft.result||op.result)return tx.abort();
-          store.add(record,"root");
+      let result, failure;
+      const abort = message => {
+        failure = Error(message);
+        tx.abort();
+      };
+      tx.oncomplete = () => { db.close(); resolve(result); };
+      tx.onabort = () => { db.close(); reject(failure ?? tx.error ?? Error("Wallet changed")); };
+      const list = store.get("wallets");
+      list.onsuccess = () => {
+        const catalog = list.result ?? initialList();
+        const root = store.get(catalog.active);
+        root.onsuccess = () => {
+          if ((list.result && !root.result) || (root.result && slotOf(root.result) !== catalog.active))
+            return abort("Invalid wallet selection");
+          run({store, catalog, current:root.result, abort, done:value => { result = value; }});
         };
       };
-      if(expected)op.onsuccess=()=>{
-        // Compare and replace in one transaction, including session revocation.
-        if(!op.result||binding(op.result)!==expected)return tx.abort();
-        store.put(record,"root");
+    };
+  });
+}
+
+function walletRecord(record, expected) {
+  return vaultTx(!!record, ({store, current, catalog, abort, done}) => {
+    if (!record) return done(current);
+    if (expected) {
+      if (!current || binding(current) !== expected || slotOf(record) !== catalog.active)
+        return abort("Wallet changed");
+      store.put(record, catalog.active);
+      store.delete("session-wrap");
+      return;
+    }
+    const draft = store.get("setup");
+    draft.onsuccess = () => {
+      if (draft.result || current || record.slot) return abort("Wallet already exists");
+      savePrimary(store, catalog, record);
+    };
+  });
+}
+export const storage = record => walletRecord(record);
+export const walletList = () => vaultTx(false, ({catalog,done}) => done(catalog));
+
+export async function prepareAddition(record) {
+  const raw = await sessionRaw(record);
+  try {
+    const fp = await fingerprint(raw);
+    return vaultTx(true, ({store, catalog, current, abort}) => {
+      if (!current || binding(current) !== binding(record)) return abort("Wallet changed");
+      catalog.wallets.find(item => item.id === catalog.active).fingerprint = fp;
+      store.put(catalog, "wallets");
+    });
+  } finally { raw.fill(0); }
+}
+
+export function checkName(list, name, except) {
+  if (!name || name.length > 24 || /[\p{C}]/u.test(name) ||
+      list.wallets.some(item => item.id !== except && item.name.toLowerCase() === name.toLowerCase()))
+    throw Error("Choose a different name.");
+}
+function savePrimary(store, catalog, record) {
+  const {nickname, ...saved} = record;
+  if (nickname) {
+    checkName(catalog, nickname, "root");
+    catalog.wallets[0].name = nickname;
+    store.put(catalog, "wallets");
+  }
+  store.add(saved, "root");
+}
+
+export function renameWallet(record, name) {
+  return vaultTx(true, ({store, catalog, current, abort}) => {
+    if (!current || binding(current) !== binding(record)) return abort("Wallet changed");
+    name = name.trim();
+    try { checkName(catalog, name, catalog.active); }
+    catch (error) { return abort(error.message); }
+    catalog.wallets.find(item => item.id === catalog.active).name = name;
+    store.put(catalog, "wallets");
+  });
+}
+
+function addRecord({store, catalog, current, abort}, record, fp) {
+  if (!current || !record.slot || !/^[a-f0-9]{32}$/.test(record.slot) ||
+      !/^[a-f0-9]{8}$/.test(fp) || !catalog.wallets.every(item => item.fingerprint))
+    return abort("Unlock the current wallet before adding another.");
+  if (catalog.wallets.some(item => item.fingerprint === fp))
+    return abort("This wallet is already in your list.");
+  let number = catalog.wallets.length + 1;
+  while (catalog.wallets.some(item => item.name.toLowerCase() === "wallet " + number)) number++;
+  const {nickname, ...saved} = record;
+  const name = nickname || "Wallet " + number;
+  try { checkName(catalog, name); }
+  catch (error) { return abort(error.message); }
+  catalog.wallets.push({id:record.slot, name, fingerprint:fp});
+  store.add(saved, record.slot);
+  store.put(catalog, "wallets");
+  return true;
+}
+
+export function addRestoredWallet(record, fp) {
+  return vaultTx(true, ctx => {
+    const pending = ctx.store.get("setup");
+    pending.onsuccess = () => {
+      if (pending.result) return ctx.abort("Finish the saved setup first.");
+      addRecord(ctx, record, fp);
+    };
+  });
+}
+
+// An unfinished wallet stays separate until its entire backup is confirmed.
+export function setupRecord(action="read", record, fp) {
+  return vaultTx(action !== "read", ctx => {
+    const {store, current, abort, done} = ctx;
+    const draft = store.get("setup");
+    draft.onsuccess = () => {
+      if (action === "read") return done(draft.result);
+      if (record?.version !== 2 || !!current !== !!record.slot) return abort("Setup changed");
+      try { vaultSize(record); } catch { return abort("Invalid vault"); }
+      if (action === "begin") {
+        store.add(record, "setup");
+        return;
+      }
+      if (!draft.result || binding(draft.result) !== binding(record)) return abort("Setup changed");
+      if (action === "finish") {
+        if (current && !addRecord(ctx, draft.result, fp)) return;
+        if (!current) savePrimary(store, ctx.catalog, draft.result);
+      } else if (action !== "discard") return abort("Setup changed");
+      store.delete("setup");
+    };
+  });
+}
+
+export const sealAdditional = (raw, password, version) => seal(raw, password, version, newSlot());
+
+
+// Switch only between idle wallets. Serialize with reviews, journal updates
+// and unlocks. A failed write can leave the old wallet locked, never unlocked
+// under another name. Don't drop the old session on a refused switch.
+export function switchWallet(record, target) {
+  const busy = "Finish the current wallet action before switching.";
+  const reserve = (name, fn) => navigator.locks.request(name, {ifAvailable:true}, lock => {
+    if (!lock) throw Error(busy);
+    return fn();
+  });
+  return reserve("paperclip-review", () => reserve("paperclip-swap-attention", () => locked(async () => {
+    const list = await walletList();
+    if (!record || list.active !== slotOf(record) || list.active === target ||
+        !list.wallets.some(item => item.id === target) || binding(await storage()) !== binding(record))
+      throw Error("Wallet changed. Reopen the list.");
+    const session = chrome.storage.session;
+    const state = await session.get([...sessionFields, "pending", "activeSwap"]);
+    const {swapAttention} = await chrome.storage.local.get("swapAttention");
+    const {swapHold, swapIndicator, xmrSync, lockGrants={}, depositBids={}} = state;
+    const now = Date.now();
+    if (swapAttention || swapIndicator?.active || swapIndicator?.attention || swapIndicator?.checking ||
+        swapHold?.until > now || [...Object.values(lockGrants), ...Object.values(depositBids)].some(g => g.until > now))
+      throw Error("Finish the active swap or check recovery in Swaps before switching.");
+    if (state.pending?.expires > now || state.activeSwap) throw Error("Close the open review first.");
+    if (xmrSync && !xmrSync.result && !xmrSync.error && now-xmrSync.at < 660000)
+      throw Error("Wait for Monero sync to finish before switching.");
+    const {held} = await navigator.locks.query();
+    if (held.some(({name}) => /^(addresses-|xmr-last-|paperclip-(swap-panel-|smart-decision|evm-|xmr-funding|journal-backup|swap-watch))/.test(name)))
+      throw Error(busy);
+    await session.remove([...sessionFields, "watchTargets", "lastSwapCheck", "pending", "challenge", "peerEvents"]);
+    await vaultTx(true, ({store, catalog, current, abort}) => {
+      if (!current || binding(current) !== binding(record)) return abort("Wallet changed");
+      const next = store.get(target);
+      next.onsuccess = () => {
+        if (!next.result || slotOf(next.result) !== target) return abort("Wallet unavailable");
+        catalog.active = target;
+        store.put(catalog, "wallets");
         store.delete("session-wrap");
+        store.delete("public-watch");
       };
-      tx.oncomplete = () => {
-        db.close();
-        resolve(op.result);
-      };
-      tx.onabort = () => {
-        db.close();
-        reject(tx.error);
-      };
-    };
-  });
+    });
+    // Wake other extension windows only after IndexedDB has committed.
+    await session.set({walletSelection:crypto.randomUUID()});
+  })));
 }
 
-
-export const storage=record=>walletRecord(record);
-
-// Only encrypted vault records enter setup storage. Never expose an
-// unfinished wallet through storage(), even after a browser restart.
-export function setupRecord(action="read",record){
-  return new Promise((resolve,reject)=>{
-    const request=indexedDB.open("paperclip-vault",1);
-    request.onupgradeneeded=()=>request.result.createObjectStore("wallet");
-    request.onerror=()=>reject(request.error);
-    request.onsuccess=()=>{
-      const db=request.result;
-      const tx=db.transaction("wallet",action==="read"?"readonly":"readwrite",{durability:"strict"});
-      const store=tx.objectStore("wallet"),root=store.get("root"),draft=store.get("setup");
-      tx.onabort=()=>{db.close();reject(Error("Setup changed"))};
-      tx.oncomplete=()=>{db.close();resolve(draft.result)};
-      draft.onsuccess=()=>{
-        if(root.result)return tx.abort();
-        if(action==="read")return;
-        if(record?.version!==2||record.data?.byteLength!==48)return tx.abort();
-        if(action==="begin"){
-          store.add(record,"setup");
-          return;
-        }
-        if(!draft.result||binding(draft.result)!==binding(record))return tx.abort();
-        if(action==="finish")store.add(draft.result,"root");
-        else if(action!=="discard")return tx.abort();
-        store.delete("setup");
-      };
-    };
-  });
-}
 
 export async function changePassword(record,oldPass,newPass,live){
   if(oldPass===newPass||newPass.trim().length<minPasswordLength||newPass.length>256)
@@ -276,7 +431,7 @@ export async function changePassword(record,oldPass,newPass,live){
 // Never store the password or a password-derived key here.
 const lifetime=20*60*1000;
 const locked=fn=>navigator.locks.request("paperclip-wallet-view",fn);
-const binding=r=>[r.version,...r.salt,...r.iv,...new Uint8Array(r.data)].join(".");
+const binding=r=>(r.slot ? r.slot + "." : "") + [r.version,...r.salt,...r.iv,...new Uint8Array(r.data)].join(".");
 function wrappingKey(key,name="session-wrap"){
   return new Promise((resolve,reject)=>{
     const req=indexedDB.open("paperclip-vault",1);
@@ -349,10 +504,9 @@ export const sessionRaw=(record,extend=false,manual=false)=>locked(async()=>{
     additionalData:encode(v.id)},key,Uint8Array.from(v.data)));
   try{
     const latest=await current(record);
-    if(!latest||String(v.iv)!==String(latest.iv)||raw.length!==32||manual&&!recentLogin(latest))throw Error("Wallet locked");
+    if(!latest||String(v.iv)!==String(latest.iv)||!validEntropy(raw)||raw.length!==vaultSize(record)||manual&&!recentLogin(latest))throw Error("Wallet locked");
     if(extend)await chrome.storage.session.set({viewUntil:Date.now()+lifetime});
-    if(record.version===1)legacy.add(raw);
-    return raw;
+    return attach(raw, record);
   }catch(e){raw.fill(0);throw e}
 });
 

@@ -6436,6 +6436,164 @@ zoo`.split("\n"));
     }
   });
 
+  // vault.mjs
+  function vaultSize(record) {
+    const size = record?.data?.byteLength - 16;
+    if (size === 32 || size === 16 && record.version === 2) return size;
+    throw Error("Invalid vault");
+  }
+  function attach(raw, record) {
+    if (record.version === 1) legacy.add(raw);
+    if (record.slot) scopes.set(raw, record.slot);
+    return raw;
+  }
+  function vaultTx(write, run2) {
+    return new Promise((resolve, reject) => {
+      const request2 = indexedDB.open("paperclip-vault", 1);
+      request2.onupgradeneeded = () => request2.result.createObjectStore("wallet");
+      request2.onerror = () => reject(request2.error);
+      request2.onsuccess = () => {
+        const db = request2.result;
+        const tx = db.transaction("wallet", write ? "readwrite" : "readonly", { durability: "strict" });
+        const store = tx.objectStore("wallet");
+        let result, failure;
+        const abort = (message) => {
+          failure = Error(message);
+          tx.abort();
+        };
+        tx.oncomplete = () => {
+          db.close();
+          resolve(result);
+        };
+        tx.onabort = () => {
+          db.close();
+          reject(failure ?? tx.error ?? Error("Wallet changed"));
+        };
+        const list2 = store.get("wallets");
+        list2.onsuccess = () => {
+          const catalog = list2.result ?? initialList();
+          const root2 = store.get(catalog.active);
+          root2.onsuccess = () => {
+            if (list2.result && !root2.result || root2.result && slotOf(root2.result) !== catalog.active)
+              return abort("Invalid wallet selection");
+            run2({ store, catalog, current: root2.result, abort, done: (value) => {
+              result = value;
+            } });
+          };
+        };
+      };
+    });
+  }
+  function walletRecord(record, expected) {
+    return vaultTx(!!record, ({ store, current: current2, catalog, abort, done }) => {
+      if (!record) return done(current2);
+      if (expected) {
+        if (!current2 || binding(current2) !== expected || slotOf(record) !== catalog.active)
+          return abort("Wallet changed");
+        store.put(record, catalog.active);
+        store.delete("session-wrap");
+        return;
+      }
+      const draft = store.get("setup");
+      draft.onsuccess = () => {
+        if (draft.result || current2 || record.slot) return abort("Wallet already exists");
+        savePrimary(store, catalog, record);
+      };
+    });
+  }
+  function checkName(list2, name, except) {
+    if (!name || name.length > 24 || /[\p{C}]/u.test(name) || list2.wallets.some((item) => item.id !== except && item.name.toLowerCase() === name.toLowerCase()))
+      throw Error("Choose a different name.");
+  }
+  function savePrimary(store, catalog, record) {
+    const { nickname, ...saved } = record;
+    if (nickname) {
+      checkName(catalog, nickname, "root");
+      catalog.wallets[0].name = nickname;
+      store.put(catalog, "wallets");
+    }
+    store.add(saved, "root");
+  }
+  function wrappingKey(key, name = "session-wrap") {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open("paperclip-vault", 1);
+      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        const db = req.result, tx = db.transaction("wallet", key ? "readwrite" : "readonly");
+        const store = tx.objectStore("wallet");
+        const op = key ? store.put(key, name) : store.get(name);
+        tx.oncomplete = () => {
+          db.close();
+          resolve(op.result);
+        };
+        tx.onabort = () => {
+          db.close();
+          reject(tx.error);
+        };
+      };
+    });
+  }
+  async function sessionDeadline(state) {
+    const { swapUnlock: v, viewUntil: t2, swapHold: h } = state;
+    const now = Date.now();
+    if (!v || !Number.isSafeInteger(t2) || t2 > now + lifetime) return 0;
+    if (t2 > now) return t2;
+    if (!h || h.id !== v.id || h.iv !== String(v.iv) || !Number.isSafeInteger(h.until) || h.until <= now) return 0;
+    const viewUntil = Math.min(h.until, now + lifetime);
+    await chrome.storage.session.set({ viewUntil });
+    return viewUntil;
+  }
+  async function current(record) {
+    const state = await chrome.storage.session.get(sessionFields);
+    const v = state.swapUnlock;
+    if (!v) return;
+    if (v.id !== binding(record)) return;
+    if (!await sessionDeadline(state)) {
+      await chrome.storage.session.remove(sessionFields);
+      return;
+    }
+    return v;
+  }
+  function recentLogin(v, now = Date.now()) {
+    return Number.isSafeInteger(v?.manualUntil) && v.manualUntil > now && v.manualUntil <= now + lifetime;
+  }
+  var encode, validEntropy, legacy, initialList, slotOf, scopes, storage, lifetime, locked, binding, sessionFields, sessionRaw;
+  var init_vault = __esm({
+    "vault.mjs"() {
+      init_crypto_lib();
+      encode = (value) => new TextEncoder().encode(value);
+      validEntropy = (raw) => raw instanceof Uint8Array && (raw.length === 16 || raw.length === 32);
+      legacy = /* @__PURE__ */ new WeakSet();
+      initialList = () => ({ active: "root", wallets: [{ id: "root", name: "Wallet 1" }] });
+      slotOf = (record) => record.slot ?? "root";
+      scopes = /* @__PURE__ */ new WeakMap();
+      storage = (record) => walletRecord(record);
+      lifetime = 20 * 60 * 1e3;
+      locked = (fn2) => navigator.locks.request("paperclip-wallet-view", fn2);
+      binding = (r) => (r.slot ? r.slot + "." : "") + [r.version, ...r.salt, ...r.iv, ...new Uint8Array(r.data)].join(".");
+      sessionFields = ["viewUntil", "walletView", "swapUnlock", "lockGrants", "swapHold", "xmrSync", "walletPortfolio", "depositBids", "returnChecks", "swapIndicator"];
+      sessionRaw = (record, extend = false, manual = false) => locked(async () => {
+        const v = await current(record);
+        if (!v || manual && !recentLogin(v)) throw Error("Wallet locked");
+        const key = await wrappingKey();
+        const raw = new Uint8Array(await crypto.subtle.decrypt({
+          name: "AES-GCM",
+          iv: Uint8Array.from(v.iv),
+          additionalData: encode(v.id)
+        }, key, Uint8Array.from(v.data)));
+        try {
+          const latest = await current(record);
+          if (!latest || String(v.iv) !== String(latest.iv) || !validEntropy(raw) || raw.length !== vaultSize(record) || manual && !recentLogin(latest)) throw Error("Wallet locked");
+          if (extend) await chrome.storage.session.set({ viewUntil: Date.now() + lifetime });
+          return attach(raw, record);
+        } catch (e) {
+          raw.fill(0);
+          throw e;
+        }
+      });
+    }
+  });
+
   // browser-core/backup.mjs
   function check5(ok) {
     if (!ok) throw Error("Could not verify local backup");
@@ -7800,7 +7958,7 @@ zoo`.split("\n"));
     return out;
   }
   async function withMonero(raw, fn2) {
-    if (!(raw instanceof Uint8Array) || raw.length !== 32) throw Error("Invalid XMR wallet");
+    if (!validEntropy(raw)) throw Error("Invalid XMR wallet");
     const key = await crypto.subtle.importKey("raw", raw, "HKDF", false, ["deriveBits"]);
     const material = new Uint8Array(await crypto.subtle.deriveBits({
       name: "HKDF",
@@ -7831,6 +7989,7 @@ zoo`.split("\n"));
   var utf, subaddressCount, maxSubaddress, order, alphabet2, scalar, bytes4;
   var init_monero_keys = __esm({
     "monero-keys.mjs"() {
+      init_vault();
       init_monero_lib();
       init_transaction();
       utf = (s) => new TextEncoder().encode(s);
@@ -12032,111 +12191,8 @@ zoo`.split("\n"));
   init_crypto_lib();
   var compiled = WebAssembly.compile(Uint8Array.from(atob(adaptor_wasm_default), (c) => c.charCodeAt(0)));
 
-  // vault.mjs
-  init_crypto_lib();
-  var encode = (value) => new TextEncoder().encode(value);
-  var legacy = /* @__PURE__ */ new WeakSet();
-  function walletRecord(record, expected) {
-    return new Promise((resolve, reject) => {
-      const request2 = indexedDB.open("paperclip-vault", 1);
-      request2.onupgradeneeded = () => request2.result.createObjectStore("wallet");
-      request2.onerror = () => reject(request2.error);
-      request2.onsuccess = () => {
-        const db = request2.result;
-        const tx = db.transaction("wallet", record ? "readwrite" : "readonly");
-        const store = tx.objectStore("wallet");
-        const op = store.get("root");
-        if (record && !expected) op.onsuccess = () => {
-          const draft = store.get("setup");
-          draft.onsuccess = () => {
-            if (draft.result || op.result) return tx.abort();
-            store.add(record, "root");
-          };
-        };
-        if (expected) op.onsuccess = () => {
-          if (!op.result || binding(op.result) !== expected) return tx.abort();
-          store.put(record, "root");
-          store.delete("session-wrap");
-        };
-        tx.oncomplete = () => {
-          db.close();
-          resolve(op.result);
-        };
-        tx.onabort = () => {
-          db.close();
-          reject(tx.error);
-        };
-      };
-    });
-  }
-  var storage = (record) => walletRecord(record);
-  var lifetime = 20 * 60 * 1e3;
-  var locked = (fn2) => navigator.locks.request("paperclip-wallet-view", fn2);
-  var binding = (r) => [r.version, ...r.salt, ...r.iv, ...new Uint8Array(r.data)].join(".");
-  function wrappingKey(key, name = "session-wrap") {
-    return new Promise((resolve, reject) => {
-      const req = indexedDB.open("paperclip-vault", 1);
-      req.onerror = () => reject(req.error);
-      req.onsuccess = () => {
-        const db = req.result, tx = db.transaction("wallet", key ? "readwrite" : "readonly");
-        const store = tx.objectStore("wallet");
-        const op = key ? store.put(key, name) : store.get(name);
-        tx.oncomplete = () => {
-          db.close();
-          resolve(op.result);
-        };
-        tx.onabort = () => {
-          db.close();
-          reject(tx.error);
-        };
-      };
-    });
-  }
-  var sessionFields = ["viewUntil", "walletView", "swapUnlock", "lockGrants", "swapHold", "xmrSync", "walletPortfolio", "depositBids", "returnChecks", "swapIndicator"];
-  async function sessionDeadline(state) {
-    const { swapUnlock: v, viewUntil: t2, swapHold: h } = state;
-    const now = Date.now();
-    if (!v || !Number.isSafeInteger(t2) || t2 > now + lifetime) return 0;
-    if (t2 > now) return t2;
-    if (!h || h.id !== v.id || h.iv !== String(v.iv) || !Number.isSafeInteger(h.until) || h.until <= now) return 0;
-    const viewUntil = Math.min(h.until, now + lifetime);
-    await chrome.storage.session.set({ viewUntil });
-    return viewUntil;
-  }
-  async function current(record) {
-    const state = await chrome.storage.session.get(sessionFields);
-    const v = state.swapUnlock;
-    if (!v) return;
-    if (v.id !== binding(record)) return;
-    if (!await sessionDeadline(state)) {
-      await chrome.storage.session.remove(sessionFields);
-      return;
-    }
-    return v;
-  }
-  function recentLogin(v, now = Date.now()) {
-    return Number.isSafeInteger(v?.manualUntil) && v.manualUntil > now && v.manualUntil <= now + lifetime;
-  }
-  var sessionRaw = (record, extend = false, manual = false) => locked(async () => {
-    const v = await current(record);
-    if (!v || manual && !recentLogin(v)) throw Error("Wallet locked");
-    const key = await wrappingKey();
-    const raw = new Uint8Array(await crypto.subtle.decrypt({
-      name: "AES-GCM",
-      iv: Uint8Array.from(v.iv),
-      additionalData: encode(v.id)
-    }, key, Uint8Array.from(v.data)));
-    try {
-      const latest = await current(record);
-      if (!latest || String(v.iv) !== String(latest.iv) || raw.length !== 32 || manual && !recentLogin(latest)) throw Error("Wallet locked");
-      if (extend) await chrome.storage.session.set({ viewUntil: Date.now() + lifetime });
-      if (record.version === 1) legacy.add(raw);
-      return raw;
-    } catch (e) {
-      raw.fill(0);
-      throw e;
-    }
-  });
+  // peer.mjs
+  init_vault();
 
   // preflight.mjs
   init_transaction();
@@ -12151,6 +12207,7 @@ zoo`.split("\n"));
   // recovery.mjs
   init_crypto_lib();
   init_swap_sign();
+  init_vault();
   var backupLimit = 16 * 1024 * 1024;
 
   // peer.mjs
@@ -23843,6 +23900,7 @@ zoo`.split("\n"));
 
   // browser-core/runtime.mjs
   init_monero_keys();
+  init_vault();
   init_transaction();
   var api = globalThis.browser ?? chrome;
   var check7 = (ok) => {

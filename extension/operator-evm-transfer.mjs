@@ -1,3 +1,4 @@
+import {journalName} from "./vault.mjs";
 import {externalGas,returnGas} from "./delegated-return.mjs";
 import {minimumLock} from "./lock-policy.mjs";
 // Private extension service. The trusted UI supplies live approval and the
@@ -89,7 +90,7 @@ async function requireLocal(raw,s){
   const id="session/"+Array.from(new Uint8Array(await crypto.subtle.sign("HMAC",key,
     toUtf8Bytes("Paperclip/"+s.network+"/index/"+s.offer))),b=>b.toString(16).padStart(2,"0")).join("");
   const row=await new Promise((resolve,reject)=>{
-    const open=indexedDB.open("paperclip-"+s.network+"-recovery",1);
+    const open=indexedDB.open(journalName(raw, s.network),1);
     open.onupgradeneeded=()=>open.transaction.abort();
     open.onerror=open.onblocked=()=>reject(Error());
     open.onsuccess=()=>{

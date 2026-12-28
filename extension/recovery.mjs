@@ -3,7 +3,7 @@
 import { secp256k1 as ec } from "./crypto-lib.js";
 import { verifyEncrypted, recover } from "./adaptor.mjs";
 import { keyScript, signJointSpend, signedBytes } from "./swap-sign.mjs";
-import { layout } from "./vault.mjs";
+import {validEntropy,layout,journalName,backupKey} from "./vault.mjs";
 
 const encode = (s) => new TextEncoder().encode(s);
 const hex = (b) =>
@@ -16,7 +16,7 @@ function bytes(s, size) {
 const random = (n) => crypto.getRandomValues(new Uint8Array(n));
 
 async function keyFor(entropy, id, salt, network="regtest") {
-  if (!(entropy instanceof Uint8Array) || entropy.length !== 32)
+  if (!validEntropy(entropy))
     throw Error("Unlock test vault");
   const base = await crypto.subtle.importKey("raw", entropy, "HKDF", false, [
     "deriveKey",
@@ -33,9 +33,9 @@ async function keyFor(entropy, id, salt, network="regtest") {
 
 // Only transaction completion acknowledges a write. A blocked open may still
 // succeed later, so never start work after reporting failure to the caller.
-function transact(network, write, start) {
+function transact(entropy, network, write, start) {
   return new Promise((resolve, reject) => {
-    const open = indexedDB.open("paperclip-"+network+"-recovery", 1);
+    const open = indexedDB.open(journalName(entropy, network), 1);
     let blocked = false;
     open.onblocked = () => {
       blocked = true;
@@ -71,8 +71,8 @@ function transact(network, write, start) {
 }
 
 // Funding checkpoints and revision-zero sessions are add-only.
-function journal(id, record, revision, network="regtest") {
-  return transact(network, !!record, (store, abort) => {
+function journal(entropy, id, record, revision, network="regtest") {
+  return transact(entropy, network, !!record, (store, abort) => {
     const op = id === null
       ? store.getAllKeys(IDBKeyRange.bound("session/", "session0", false, true))
       : record && (revision === undefined || revision === 0)
@@ -132,7 +132,7 @@ export async function checkpoint(entropy, id, share, terms) {
       key,
       data,
     );
-    await journal(id, { salt, iv, sealed });
+    await journal(entropy, id, { salt, iv, sealed });
   } finally {
     data.fill(0);
   }
@@ -140,7 +140,7 @@ export async function checkpoint(entropy, id, share, terms) {
 
 // Keep public offer identifiers inside the encrypted record.
 async function sessionId(entropy, offer, network="regtest") {
-  if (!(entropy instanceof Uint8Array) || entropy.length !== 32)
+  if (!validEntropy(entropy))
     throw Error("Invalid vault entropy");
   bytes(offer, 28);
   const key = await crypto.subtle.importKey(
@@ -159,7 +159,7 @@ async function sessionId(entropy, offer, network="regtest") {
 }
 
 async function readSession(entropy, id, record, network="regtest") {
-  if (record === undefined) record = await journal(id,undefined,undefined,network);
+  if (record === undefined) record = await journal(entropy, id,undefined,undefined,network);
   if (record === undefined) return null;
   if (!Number.isSafeInteger(record?.revision) || record.revision < 1)
     throw Error("Invalid session revision");
@@ -192,7 +192,7 @@ async function readSession(entropy, id, record, network="regtest") {
 // even if the website and the relay have both lost the original offer.
 export async function savedOffers(entropy) {
   const offers = [];
-  for (const id of await journal(null)) {
+  for (const id of await journal(entropy, null)) {
     const state = await readSession(entropy, id);
     if (state) offers.push(state.offer);
   }
@@ -219,7 +219,7 @@ export function operatorAccounts(entropy) {
 async function readOperators(entropy,project,onUnreadable) {
   const network="main-v1-"+layout(entropy);
   const sessions=[];
-  for(const id of await journal(null,undefined,undefined,network)){
+  for(const id of await journal(entropy, null,undefined,undefined,network)){
     try{
       const s=await readSession(entropy,id,undefined,network);
       sessions.push(project(s));
@@ -240,7 +240,7 @@ async function reconcileReminder(entropy,network){
   if(!storage)return;
   let pending=false;
   try{
-    for(const id of await journal(null,undefined,undefined,network)){
+    for(const id of await journal(entropy, null,undefined,undefined,network)){
       const entry=await readSession(entropy,id,undefined,network);
       if(entry.transferPending||needsAttention(entry.stage)){pending=true;break}
     }
@@ -258,7 +258,7 @@ async function storeSession(entropy, offer, state, network) {
   const expected = state.revision;
   const stage=state.stage;
   if (
-    !(entropy instanceof Uint8Array) || entropy.length !== 32 ||
+    !validEntropy(entropy) ||
     state.network !== network ||
     state.offer !== offer ||
     !Number.isSafeInteger(expected) || expected < 0 || expected === Number.MAX_SAFE_INTEGER
@@ -280,7 +280,7 @@ async function storeSession(entropy, offer, state, network) {
     );
     if (state.revision !== expected) throw Error("Stale swap revision");
     if (!seed.every((value, i) => value === entropy[i])) throw Error("Vault changed");
-    const commit=()=>journal(id, { salt, iv, sealed, revision }, expected, network);
+    const commit=()=>journal(entropy, id, { salt, iv, sealed, revision }, expected, network);
     if(network==="regtest"||!globalThis.chrome?.storage?.local)await commit();
     else await navigator.locks.request(reminderLock,async()=>{
       // A false positive on crash is safer than losing an outstanding swap.
@@ -298,7 +298,7 @@ async function storeSession(entropy, offer, state, network) {
 
 export async function withCheckpoint(entropy, id, use, optional = false) {
   bytes(id, 32);
-  const record = await journal(id);
+  const record = await journal(entropy, id);
   if (!record && optional) return null;
   if (!record) throw Error("Recovery record missing");
   return readCheckpoint(entropy, id, record, use);
@@ -325,8 +325,8 @@ async function readCheckpoint(entropy, id, record, use) {
 
 // Snapshot sessions and joint-lock checkpoints in one transaction. Imports
 // only populate an empty store, even if another tab writes during validation.
-function snapshot(rows, network) {
-  return transact(network, !!rows, (store, abort) => {
+function snapshot(entropy, rows, network) {
+  return transact(entropy, network, !!rows, (store, abort) => {
     const result = [];
     const cursor = store.openCursor();
     cursor.onsuccess = () => {
@@ -370,7 +370,7 @@ export async function exportJournal(entropy, operator=false) {
   // Bind the archive key before yielding to IndexedDB or an auto-lock.
   const salt = random(32), iv = random(12);
   const key = await archiveKey(entropy, salt, network);
-  const rows = await snapshot(undefined, network);
+  const rows = await snapshot(entropy, undefined, network);
   await validateRows(entropy, rows,network);
   const data = encode(JSON.stringify(rows.map(([id, r]) =>
     [id, hex(r.salt), hex(r.iv), hex(new Uint8Array(r.sealed)), r.revision ?? null])));
@@ -409,7 +409,8 @@ async function readArchive(entropy,file,network) {
 }
 
 export async function savedJournal(entropy){
-  const {backupGroup}=await chrome.storage.local.get("backupGroup");
+  const key=backupKey(entropy);
+  const backupGroup=(await chrome.storage.local.get(key))[key];
   const {latestSnapshot}=await import("./browser-core/backup.mjs");
   return latestSnapshot(backupGroup,async file=>{
     try{return (await readArchive(entropy,file,"main-v1-"+layout(entropy))).length>0}
@@ -424,10 +425,10 @@ export async function importJournal(entropy, file, operator=false) {
   if(operator===true&&globalThis.chrome?.storage?.local){
     await navigator.locks.request(reminderLock,async()=>{
       await chrome.storage.local.set({swapAttention:true});
-      try{await snapshot(rows,network)}
+      try{await snapshot(entropy, rows,network)}
       finally{await reconcileReminder(entropy,network).catch(()=>{})}
     });
-  }else await snapshot(rows,network);
+  }else await snapshot(entropy, rows,network);
   return rows.length;
 }
 

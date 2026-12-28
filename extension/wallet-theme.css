@@ -95,7 +95,10 @@ body>small{display:block;margin:14px 0;font-size:12px}
 .sync-card .coin-buttons{margin-top:13px}
 .sync-card .primary{flex:1}
 .scan-progress{display:grid;gap:9px;margin-top:14px;font-size:13px;color:#4a5969;font-variant-numeric:tabular-nums}
-.scan-progress progress{width:100%;height:9px;border:none;border-radius:6px;overflow:hidden;accent-color:#c24a10}
+.scan-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 8px;justify-content:space-between;font-size:12px}
+.scan-line span+span{font-weight:650;color:#183c54}
+.scan-progress progress{width:100%;height:9px;border:none;border-radius:6px;overflow:hidden;accent-color:#c24a10;appearance:none;background:#e6e9eb}
+.scan-progress progress::-moz-progress-bar{background:#c24a10}
 .scan-progress progress::-webkit-progress-bar{background:#e6e9eb}
 .scan-progress progress::-webkit-progress-value{background:#c24a10;transition:width .24s ease}
 .coin-card .network-hint{padding:9px 12px;border-radius:8px;background:#fff1df;color:#883407;font-weight:650}
@@ -1204,4 +1207,65 @@ header span {box-shadow:inset 0 0 0 1px #ffbd893d;border-radius:7px}
 .connections .refresh-options p{line-height:1.45}
 @media(max-width:336px){
   .connections #xmr-settings select{grid-column:1/-1}
+}
+
+/* Keep the modal's backdrop and the popup on the same scroll surface. */
+html:has(#wallet-list[open]) {overflow:hidden;overscroll-behavior:none}
+body.popup:has(#wallet-list[open]) {max-height:100dvh;overflow:clip}
+
+.network-strip:has(#wallet-picker) .beta-label {display:none}
+.popup .network-strip #wallet-picker {
+  min-width:0;max-width:52%;display:flex;align-items:center;gap:8px;
+  width:auto;padding:6px 11px;margin:0;background:#fff;color:#163650;
+  border:1px solid #d5dee4;border-radius:20px;font-size:12px;line-height:1.3;
+}
+#wallet-picker span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#wallet-picker:after {
+  content:"";width:6px;height:6px;flex:none;border:solid currentColor;
+  border-width:0 1.7px 1.7px 0;transform:translateY(-2px) rotate(45deg);
+}
+.popup .network-strip:has(#wallet-picker) #lock-now {flex:none}
+.popup #wallet-list {
+  color:#102840;width:min(376px,calc(100vw - 24px));max-width:100%;
+  max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;
+  margin:auto;padding:18px;border:1px solid #dae2e7;border-radius:22px;
+  box-shadow:0 22px 60px #001f3544;background:#fffefa;
+}
+#wallet-list::backdrop {background:#0b243763;backdrop-filter:blur(4px)}
+#wallet-list .picker-title {display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+#wallet-list h2 {margin:0;font-size:21px}
+#wallet-list button {margin:0;min-height:42px;font-size:13px;padding:9px 12px;border-radius:12px}
+#wallet-list button:not(.primary) {background:#eaf0f5;color:#123653}
+#wallet-list .picker-title button {font-size:22px;line-height:1;width:34px;min-height:34px;padding:0}
+#wallet-list .picker-rows,#wallet-list .picker-choices {display:grid;gap:8px;min-width:0}
+#wallet-list .picker-choices button {
+  display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #dde3e7;
+  text-align:left;padding:12px 13px;min-height:54px;font-size:14px;
+}
+#wallet-list .picker-choices button:before {
+  content:"";border-radius:50%;border:1.5px solid #b6c5d0;width:15px;height:15px;flex:none;
+}
+#wallet-list .picker-choices button[aria-current] {color:#0b5749;border-color:#a9d7c7;background:#eaf7f1}
+#wallet-list .picker-choices button[aria-current]:before {background:#147a61;border-color:#147a61;box-shadow:inset 0 0 0 3px #eaf7f1}
+#wallet-list .picker-choices span {overflow-wrap:anywhere}
+#wallet-list small {margin-left:auto;font-size:11px;color:inherit}
+#wallet-list p {font-size:12px;margin:2px 0 4px;line-height:1.55}
+#wallet-list .picker-actions {display:flex;gap:8px;margin-top:4px}
+#wallet-list .picker-actions button {flex:1;padding-inline:6px}
+#wallet-list .primary {color:#102840;background:linear-gradient(108deg,#ff9b59,#ff7834)}
+#wallet-list .picker-rename {background:transparent;min-height:34px;font-size:12px;color:#36526b}
+#wallet-list .picker-edit label {margin:0;font-size:13px}
+#wallet-list .picker-edit input {display:block;width:100%;margin:6px 0 14px}
+#wallet-list .picker-edit .picker-actions {display:grid;grid-template-columns:1fr 2fr}
+#wallet-list .picker-edit button[type=submit] {background:#123553;color:white}
+#wallet-list .picker-edit input {padding:11px 12px;border-radius:11px;font-weight:550}
+#wallet-list .picker-edit input:focus {outline:0;border-color:#2170a4;box-shadow:0 0 0 3px #2170a426}
+#wallet-list .picker-choices {max-height:45dvh;overflow-y:auto;padding:3px;margin:-3px;scroll-padding:5px}
+#wallet-list .picker-choices button:focus-visible {outline-offset:0}
+#wallet-list .picker-notice:empty {display:none}
+#wallet-list .picker-notice {margin-top:10px;padding:10px;background:#fff0df;color:#8b3407;border-radius:10px}
+@media(max-width:359px) {
+  .popup .network-strip:has(#wallet-picker) {gap:4px}
+  .popup .network-strip #wallet-picker {max-width:41%}
+  .popup #wallet-list {padding:13px}
 }

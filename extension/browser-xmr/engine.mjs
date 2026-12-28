@@ -59,13 +59,13 @@ export async function withWallet(keys,{server="default",restoreHeight=RESTORE,on
       check(restoreHeight<target);
       onProgress({progress:"open",target});
       const listener=new monero.MoneroWalletListener();
-      let last=0,reported=restoreHeight;
+      let last=0,reported=restoreHeight,pass;
       listener.onSyncProgress=async height=>{
         // Initial hash-chain verification may report height 1 even though
         // the wallet is scanning payments only from the restore height.
         if(Date.now()-last>400&&Number.isSafeInteger(height)&&height>reported){
           reported=height;
-          last=Date.now();onProgress({progress:"scan",start:height,target});
+          last=Date.now();onProgress({progress:"scan",start:height,target,...pass});
         }
       };
       let through=keys.first===undefined?0:GAP;
@@ -85,7 +85,8 @@ export async function withWallet(keys,{server="default",restoreHeight=RESTORE,on
         const start=Math.max(localHeight,restoreHeight);
         check(Number.isSafeInteger(start));
         reported=start;
-        onProgress({progress:"scan",start,target});
+        pass={origin:start,since:Date.now(),extended:!!pass};
+        onProgress({progress:"scan",start,target,...pass});
         await w.sync(listener,start);
         const height=await w.getHeight();
         check(Number.isSafeInteger(height)&&height>=target&&await w.isSynced()&&

@@ -1,4 +1,4 @@
-# Paperclip DEX Wallet · Browser beta 0.8.70
+# Paperclip DEX Wallet · Browser beta 0.8.71
 
 **For testing in a fresh, empty browser profile only. This build can sign and broadcast on mainnet. Do not import an existing wallet, deposit funds or use it to manage an active swap.** The invite-only [Paperclip DEX](https://dex.paperclip-xbt.xyz/) uses BasicSwap-compatible orders advertised over Nostr.
 
@@ -30,10 +30,12 @@ For swaps between Monero and ETH or USDC on Arc, the unlocked wallet checks the 
 
 ## Setup
 
-Download the browser ZIP and SHA256SUMS from the [0.8.70 release](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.70). Compare the SHA-256 digest for your file before loading it.
+Download the browser ZIP and SHA256SUMS from the [0.8.71 release](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.71). Compare the SHA-256 digest for your file before loading it.
 
 - **Chromium-based desktop browsers** · Extract paperclip-dex-wallet-chromium.zip to a permanent folder. Open the browser's Extensions manager, enable developer mode, select Load unpacked and choose the folder containing manifest.json. Use a new profile. The Chromium extension ID matches the older desktop build.
 - **Firefox desktop** · In a new test profile, open about:debugging, choose This Firefox, then Load Temporary Add-on and select paperclip-dex-wallet-firefox.zip. This build is unsigned. [Mozilla signing](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/) is required for normal installation. Temporary installations can disappear on restart.
+
+Use the wallet name beside **Mainnet** to switch wallets. Unlock to create another wallet, restore a separate phrase or rename the current wallet. Each wallet keeps its own seed, password, balances and swap history. Names are local labels visible while locked. Network settings are shared. Switching locks the previous wallet. Finish active swaps or scans before switching. Back up each phrase separately.
 
 Use **Tools → Change password** while the wallet is unlocked. Enter the current password and the new one twice. The extension verifies the replacement, locks the wallet and keeps the same addresses and swap records. Finish any active swap or Monero scan first. Other browser profiles keep their own passwords.
 
@@ -41,7 +43,7 @@ The dashboard reuses confirmed balances and prices for up to one minute within a
 
 **Sync XMR** checks Monero directly. With **Auto-sync Monero** enabled, the wallet checks every two minutes while unlocked. If the node, block height, block hash and saved wallet are unchanged, it can reuse a scan less than five minutes old while checking pending transactions again. A manual sync, a send or a swap still runs its own checks.
 
-Create a disposable wallet inside the extension. Choose Create wallet to open a separate window. Once the words appear, setup is encrypted on this device. Reopen the wallet and choose Resume setup to continue with the same words and password. Verify all 24 words to activate the wallet. Choose a unique wallet password of at least 12 characters. Leading and trailing spaces do not count toward the minimum. Keep the recovery words private. Never type them on the website. Open Connections → Check swap setup for a read-only check. Offer review and a successful setup check do not establish that a funded swap will settle.
+Create a disposable wallet inside the extension. Choose **Create wallet** or **Restore wallet** to open a dedicated extension tab. Give the wallet a nickname if you like. Once the words appear, setup is encrypted on this device. Reopen the wallet and choose Resume setup to continue with the same words and password. New wallets default to 12 words. You can select 24 before saving. Write down the whole phrase in order and retype it to activate the wallet. Suggestions use the built-in English BIP39 list and stay on your device. Typed words are visible by default. Choose **Hide typed words** for privacy or wait 30 seconds without typing. Space confirms short words that can also start a longer word. To restore a previous wallet, select its original word count and enter every word. Existing 24-word wallets and unfinished setups keep their original phrase. Choose a unique wallet password of at least 12 characters. Leading and trailing spaces do not count toward the minimum. Keep the recovery words private. Never type them on the website. Open Connections → Check swap setup for a read-only check. Offer review and a successful setup check do not establish that a funded swap will settle.
 
 ## Smart Buy
 
@@ -103,7 +105,7 @@ Public services can associate requests with IP addresses, script hashes, transac
 
 ## Monero and recovery
 
-The managed wallet uses the same 24-word Paperclip derivation and locally bundled WebAssembly. It scans from block 3,827,800 and uses a rolling subaddress lookahead of 100. The encrypted scan cache stays in the browser profile. Monero swap settlement uses locally generated BasicSwap proofs, two agreeing daemon observations and an encrypted transaction draft for recovery.
+The managed wallet uses the same Paperclip derivation from your full recovery phrase and locally bundled WebAssembly. It scans from block 3,827,800 and uses a rolling subaddress lookahead of 100. The encrypted scan cache stays in the browser profile. Monero sync shows blocks scanned for the current pass. Remaining time is estimated from observed progress. Finding more used subaddresses can start another pass. Monero swap settlement uses locally generated BasicSwap proofs, two agreeing daemon observations and an encrypted transaction draft for recovery.
 
 Keep the browser open and the wallet unlocked during monitoring. Browser shutdown and operating system sleep can interrupt background work. The latest ten verified encrypted recovery copies per backup group are stored in this profile. Export recovery data independently before clearing browser data or uninstalling. Imported swap backups are view-only. Losing this browser profile during a swap can prevent claims and refunds even with the seed and an exported backup. Missing a recovery deadline can result in loss of funds. Old operating-system-protected drafts cannot be resumed by this build.
 

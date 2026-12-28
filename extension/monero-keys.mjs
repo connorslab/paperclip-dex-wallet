@@ -1,5 +1,6 @@
-// Paperclip XMR v1. Input is the 32-byte entropy recovered from the 24 English
-// words. Domain separation keeps wallet RPC unable to derive any sibling key.
+import {validEntropy} from "./vault.mjs";
+// Paperclip XMR v1. Input is the entropy from the English recovery words.
+// Domain separation keeps wallet RPC unable to derive any sibling key.
 import {ed25519,keccak_256 as k} from "./monero-lib.mjs";
 import {hex} from "./transaction.mjs";
 const utf=s=>new TextEncoder().encode(s);
@@ -26,7 +27,7 @@ export function sharedMoneroAddress(spend,view){
   return encode(18,spend,view);
 }
 export async function withMonero(raw,fn){
-  if(!(raw instanceof Uint8Array)||raw.length!==32)throw Error("Invalid XMR wallet");
+  if(!validEntropy(raw))throw Error("Invalid XMR wallet");
   const key=await crypto.subtle.importKey("raw",raw,"HKDF",false,["deriveBits"]);
   const material=new Uint8Array(await crypto.subtle.deriveBits({name:"HKDF",hash:"SHA-256",
     salt:utf("Paperclip DEX"),info:utf("Monero/mainnet/account-0/v1")},key,512));

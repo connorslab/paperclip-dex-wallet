@@ -1,5 +1,5 @@
 import {
-  generate,
+  generate, defaultWordCount,
   words,
   recover,
   knownWord,
@@ -7,7 +7,7 @@ import {
   minPasswordLength, changePassword,
   seal,
   open,
-  storage,setupRecord,
+  storage, walletList, checkName, setupRecord, sealAdditional, addRestoredWallet, fingerprint, switchWallet, unlocked,
   accountPaths,remember,sessionRaw,sessionFields,sessionDeadline,lockWallet,
 } from "./vault.mjs";
 
@@ -20,25 +20,34 @@ import {selection,moneroBalance,scanTicket} from "./monero.mjs";
 
 const main = document.querySelector("main"),
   status = document.querySelector("#status");
-const operator = ["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37","0.8.38","0.8.39","0.8.40","0.8.41","0.8.42","0.8.43","0.8.44","0.8.45","0.8.46","0.8.47","0.8.48","0.8.49","0.8.50","0.8.51","0.8.52","0.8.53","0.8.54","0.8.55","0.8.56","0.8.57","0.8.58","0.8.59","0.8.60","0.8.61","0.8.62","0.8.63","0.8.64","0.8.65","0.8.66","0.8.67","0.8.68","0.8.69","0.8.70"].includes(chrome.runtime.getManifest().version);
+const operator = ["0.8.0","0.8.1","0.8.2","0.8.3","0.8.4","0.8.5","0.8.6","0.8.7","0.8.8","0.8.9","0.8.10","0.8.11","0.8.12","0.8.13","0.8.15","0.8.16","0.8.17","0.8.18","0.8.19","0.8.20","0.8.21","0.8.22","0.8.23","0.8.24","0.8.25","0.8.26","0.8.27","0.8.28","0.8.29","0.8.30","0.8.31","0.8.32","0.8.33","0.8.34","0.8.35","0.8.36","0.8.37","0.8.38","0.8.39","0.8.40","0.8.41","0.8.42","0.8.43","0.8.44","0.8.45","0.8.46","0.8.47","0.8.48","0.8.49","0.8.50","0.8.51","0.8.52","0.8.53","0.8.54","0.8.55","0.8.56","0.8.57","0.8.58","0.8.59","0.8.60","0.8.61","0.8.62","0.8.63","0.8.64","0.8.65","0.8.66","0.8.67","0.8.68","0.8.69","0.8.70","0.8.71"].includes(chrome.runtime.getManifest().version);
 const entropyNote =
-  "Your browser’s cryptographic random generator creates 256 bits on this device. The 24 words encode those bits and an 8-bit checksum. BIP39 and BIP32 derive the wallet keys. Your password only encrypts the local copy.";
-let setupDraft;
+  "Your browser generates 128 bits for 12 words or 256 bits for 24 words on this device. The English BIP39 phrase includes a checksum. Your password encrypts the local copy.";
+let setupDraft, adding = false;
 let entropy,
   record,
   timer, balanceWatch,
   session = 0,
   stage = "init";
 import {el,button,input} from "./controls.mjs";
+import {syncProgress} from "./sync-progress.mjs";
+import {walletPicker} from "./wallet-list.mjs";
+import {lengthPicker, phraseFields} from "./phrase-fields.mjs";
 const setupConnections = location.pathname === "/wallet.html" && document.getElementById("settings");
 if (setupConnections) setupConnections.onclick = () => location.replace("settings.html");
 function show(name, title, ...content) {
   stage = name;
   if (setupConnections) setupConnections.hidden = name !== "home";
+  document.getElementById("wallet-picker")?.remove();
   main.dataset.screen = name;
+  if (record && (name === "locked" || name === "unlocked")) {
+    const current = session;
+    walletPicker(record, name === "unlocked", setupWindow, () => current === session && stage === name)
+      .catch(() => { if (session === current) status.textContent = "Wallet list unavailable."; });
+  }
   main.replaceChildren(el("h1", title), ...content);
   status.textContent = "";
-  if (["backup", "restore", "verify"].includes(name)) window.scrollTo(0, 0);
+  if (["backup", "restore", "verify", "password", "resume", "locked"].includes(name)) window.scrollTo(0, 0);
   timeout();
 }
 function actions(...buttons) {
@@ -50,7 +59,10 @@ function clearSecrets() {
   session++;
   balanceWatch?.abort();
   if(operator)scan=null;
+  document.querySelector("#wallet-picker")?.remove();
+  document.querySelector("#wallet-list")?.remove();
   document.querySelector("#lock-now")?.remove();
+  adding = false;
   entropy?.fill(0);
   entropy = undefined;
   setupDraft = undefined;
@@ -122,6 +134,10 @@ function showReminder(indicator){
   }
 }
 chrome.storage.onChanged.addListener((change, area) => {
+  if (area === "session" && change.walletSelection && ["locked","unlocked","init"].includes(stage)) {
+    home();
+    return;
+  }
   if(area==="session"&&change.swapIndicator)showReminder(change.swapIndicator.newValue);
   if (area !== "session" || stage !== "unlocked") return;
   if (change.walletView && change.walletView.newValue?.id !== vaultId()) home();
@@ -176,14 +192,17 @@ function syncCard(title) {
   box.append(head);
   return box;
 }
-function scanProgress(task,{progress,start,target}){
-  const n=["unlock","node","open","scan","verify"].indexOf(progress);
-  if(n<0)return;
-  task.step=n;
-  task.label="Step "+(n+1)+" of 5";
-  task.detail=["Checking session…","Checking node…","Opening local wallet…","Scanning blocks…","Verifying balance…"][n];
-  if(n===3&&Number.isSafeInteger(start)&&Number.isSafeInteger(target))
-    task.detail=start<target?"Scanning "+(target-start).toLocaleString()+(target-start===1?" block…":" blocks…"):"Checking the latest blocks…";
+function scanProgress(task, sample) {
+  clearTimeout(task.staleTimer);
+  const info = syncProgress(sample);
+  task.label = info.label;
+  task.detail = info.detail;
+  task.progress = info;
+  if (info.total && sample.updated + 20000 > Date.now()) {
+    task.staleTimer = setTimeout(() => {
+      if (task === scan && !task.result && !task.error) scanProgress(task, sample);
+    }, sample.updated + 20001 - Date.now());
+  }
   drawScan(task);
 }
 function drawScan(task) {
@@ -194,14 +213,21 @@ function drawScan(task) {
   head.querySelector("span")?.remove();
   head.append(status);
   const meter=el("progress");
-  meter.max=5;
-  meter.setAttribute("aria-label","Monero sync steps completed");
-  if(task.step)meter.value=task.step;
+  meter.setAttribute("aria-label","Monero blocks scanned");
+  const {done,total,estimate,extended} = task.progress ?? {};
+  if (total) {
+    meter.max = total;
+    meter.value = done;
+  }
+  if (task.result) meter.value = meter.max;
   const detail=el("span",task.detail);
   const group=el("div","","scan-progress");
-  group.setAttribute("role","status");
-  if(!task.error)group.append(meter);
-  group.append(detail);
+  if (!task.error) group.append(meter);
+  const line = el("div", "", "scan-line");
+  line.append(detail);
+  if (estimate && !task.result && !task.error) line.append(el("span", estimate));
+  group.append(line);
+  if (extended && !task.result && !task.error) group.append(el("span","Checking additional addresses."));
   box.replaceChildren(head,group);
   if(stage==="locked")main.querySelector(".net")?.after(box);
   else if(stage==="unlocked")task.update?.();
@@ -215,6 +241,19 @@ async function home(resume = false) {
     if (session !== current) return;
     record = data;
     if (record !== undefined) {
+      if (["#add", "#restore"].includes(location.hash) && location.pathname === "/wallet.html") {
+        const restore = location.hash === "#restore";
+        history.replaceState(null, "", location.pathname);
+        const draft = await setupRecord();
+        const ready = await unlocked(record);
+        if (session !== current) return;
+        if (ready) {
+          adding = true;
+          if (draft) return resumeSetup(draft);
+          if (restore) return phraseForm(false);
+          return password("Choose a password for this new wallet.", 2, true);
+        }
+      }
       if (resume === true) {
         const view = await exclusive(readView);
         if (view) view.account.external = (await selection()).external;
@@ -304,9 +343,12 @@ async function home(resume = false) {
     } else {
       const draft=await setupRecord();
       if(current!==session)return;
-      if(location.hash==="#create"){
-        history.replaceState(null,"",location.pathname);
-        return draft?resumeSetup(draft):password("Your encrypted setup will survive closing this window.",2,true);
+      if (location.pathname === "/wallet.html" && ["#create", "#restore"].includes(location.hash)) {
+        const restore = location.hash === "#restore";
+        history.replaceState(null, "", location.pathname);
+        if (draft) return resumeSetup(draft);
+        if (restore) return phraseForm(false);
+        return password("Resume setup with this password.", 2, true);
       }
       if(draft){
         show("home","Finish wallet setup",el("p","Your recovery words are encrypted on this device. Resume with your wallet password."));
@@ -320,9 +362,9 @@ async function home(resume = false) {
           "p",
           "XBT, BTC, LTC and XMR are built in. Connect an external wallet for ETH and Arc USDC.",
         ),
-        el("p", "Set a password, then write down and verify all 24 recovery words.", "backup-note"),
+        el("p", "Choose 12 or 24 recovery words. Write them down and confirm them in order.", "backup-note"),
       );
-      const restore = button("Restore wallet", () => phraseForm(false));
+      const restore = button("Restore wallet", event => setupWindow(event, "restore"));
       restore.id = "restore-wallet";
       actions(button("Create wallet", setupWindow, "primary"), restore);
       const entropyInfo=el("details","","wallet-help");
@@ -343,9 +385,9 @@ function recoveryInfo(version) {
   const details = el("details");
   details.append(
     el("summary", "Recovery paths" + (version === 1 ? " (legacy preview)" : "")),
-    el("p", "For XBT in Shrike, choose single signature and Native SegWit (P2WPKH). Use the 24 English BIP39 words with a blank passphrase. The extension password only unlocks this device."),
+    el("p", "For XBT in Shrike, choose single signature and Native SegWit (P2WPKH). Use your full English BIP39 phrase with a blank passphrase. The extension password only unlocks this device."),
     ...["XBT", "BTC", "LTC"].map(c => el("p", c + " · " + paths[c])),
-    el("p","Managed XMR uses Paperclip Monero v1. Restore the same 24 words in Paperclip and sync from block 3,827,800. A separate linked Monero wallet needs its own backup."),
+    el("p","Managed XMR uses Paperclip Monero v1. Restore the same phrase in Paperclip and sync from block 3,827,800. A separate linked Monero wallet needs its own backup."),
     el("p", "Receive uses /0/index and change uses /1/index. Keep separate backups for external wallets and active swap records."),
   );
   return details;
@@ -355,7 +397,7 @@ function swapBackups(current,operator=false) {
   const details = el("details");
   details.append(
     el("summary", operator?"Swap backups":"Swap backups · test network"),
-    el("p", "The 24 words restore wallet keys. Save a new encrypted file after each step to preserve "+
+    el("p", "Your recovery phrase restores wallet keys. Save a new encrypted file after each step to preserve "+
       (operator?"private drafts and peer messages":"test swap records")+". This file excludes seed words and external wallets."),
     el("p", operator
       ? "Use the newest verified file with the same wallet and recovery paths in an empty profile. Restored swaps are view-only. The file may omit later transactions."
@@ -814,7 +856,6 @@ function dashboard(account, current,scanId) {
         const result=await moneroBalance({account:account.monero.account,onProgress});
         if(!result.amount||!Number.isSafeInteger(result.height))throw Error();
         task.result=result;
-        task.step=5;
         task.detail="Scan complete. Unlock to view balances.";
         drawScan(task);
       }catch(e){
@@ -1011,23 +1052,35 @@ function dashboard(account, current,scanId) {
   }else update();
 }
 
-async function setupWindow(event) {
+async function setupWindow(event, mode="create") {
   const b=event.currentTarget;
   if(b.disabled)return;
   b.disabled=true;
   try{
-    const windows=globalThis.browser?.windows??chrome.windows;
-    await windows.create({type:"popup",width:450,height:740,url:chrome.runtime.getURL("wallet.html#create")});
-  }catch{
-    // Browsers without extension windows can still resume encrypted setup.
-    location.hash="create";
-    await home();
+    const tabs = globalThis.browser?.tabs ?? chrome.tabs;
+    await tabs.create({active:true, url:chrome.runtime.getURL("wallet.html#" + mode)});
+  } catch {
+    status.textContent = "Couldn’t open the setup tab. Try again from the wallet.";
   }finally{b.disabled=false}
+}
+
+async function finishSetup(saved) {
+  let message = "Backup verified. Your wallet is ready.";
+  if (saved.slot) {
+    try {
+      await switchWallet(record, saved.slot);
+      message = "Wallet added. Unlock it with its own password.";
+    } catch {
+      message = "Wallet added. Your previous wallet is still selected. Switch from Wallets when it’s idle.";
+    }
+  }
+  await home();
+  status.textContent = message;
 }
 
 function resumeSetup(draft){
   const current=session;
-  show("resume","Resume setup",el("p","Unlock the same 24 words. You can continue from your paper backup or view the words again."));
+  show("resume","Resume setup",el("p","Unlock your saved phrase to confirm your backup or see the same words again."));
   const pass=input("Wallet password","pass");
   async function resume(showWords){
     if(view.disabled||!pass.value)return;
@@ -1060,91 +1113,83 @@ function resumeSetup(draft){
   pass.focus();
 }
 
+function setupSteps(step) {
+  const steps = el("ol", "", "setup-steps");
+  steps.setAttribute("aria-label", "Wallet setup");
+  ["Protect", "Back up", "Confirm"].forEach((name, i) => {
+    const item = el("li", name);
+    if (i < step) item.className = "done";
+    if (i === step) item.setAttribute("aria-current", "step");
+    steps.append(item);
+  });
+  main.prepend(steps);
+}
+
 function create() {
   const grid = el("div", "", "words");
-  words(entropy).forEach((word, i) => {
+  const phrase = words(entropy);
+  const count = phrase.length;
+  phrase.forEach((word, i) => {
     const item = el("span", word);
     item.prepend(el("small", String(i + 1)));
     grid.append(item);
   });
+  phrase.fill("");
   show(
     "backup",
-    "Write down these 24 words",
-    el(
-      "p",
-      "Keep the numbered list on paper, offline. Anyone with these words can recreate this wallet. Avoid screenshots. Close and resume with your password at any time.",
-    ),
+    "Write down all " + count + " words",
+    el("p", "Copy each word on paper in numbered order. Anyone with this phrase can access your wallet.", "setup-caption"),
     grid,
-    el("p", entropyNote, "info"),
+    el("p", "Keep it offline. Never share it or take a screenshot.", "seed-safety"),
   );
-  const label = el(
-    "label",
-    "I wrote down all 24 words in order and stored them offline.",
-  );
+  setupSteps(1);
+  const label = el("label", "I saved all " + count + " words in order.");
   const check = el("input");
   check.type = "checkbox";
   label.prepend(check);
   main.append(label);
-  const next = button(
-    "Hide words and verify",
-    () => {
-      if (check.checked) phraseForm(true);
-    },
-    "primary",
-  );
+  const next = button("Hide words and verify", () => {
+    if (check.checked) phraseForm(true);
+  }, "primary");
   next.disabled = true;
   check.onchange = () => (next.disabled = !check.checked);
   actions(next, button("Save and exit", home));
 }
 
 function phraseForm(creating) {
+  const count = creating ? (entropy.length === 16 ? 12 : 24) : defaultWordCount;
   show(
     creating ? "verify" : "restore",
-    creating ? "Retype all 24 words" : "Restore your wallet",
-    el("p", "Type the words in order from your paper backup. Pasting is disabled."),
+    creating ? "Confirm your " + count + " words" : "Restore your wallet",
+    el("p", "Type each word or pick a suggestion. Space confirms short words.", "setup-caption"),
   );
-  const grid = el("div", "", "phrase");
-  main.append(grid);
-  const fields = Array.from({ length: 24 }, (_, i) => {
-    const field = input("Word " + (i + 1), "word-" + (i + 1), grid);
-    field.maxLength = 10;
-    field.setAttribute("aria-describedby","status");
-    field.oninput=()=>{field.removeAttribute("aria-invalid");status.textContent=""};
-    field.autocomplete = "new-password";
-    field.onpaste = (e) => e.preventDefault();
-    field.onbeforeinput = (e) => {
-      if (e.inputType.startsWith("insertFrom")) e.preventDefault();
-    };
-    return field;
-  });
-  let hideTimer;
-  function reveal(value) {
-    clearTimeout(hideTimer);
-    for(const field of fields)field.type=value?"text":"password";
-    toggle.textContent=value?"Hide typed words":"Show typed words";
-    toggle.setAttribute("aria-pressed",String(value));
-    if(value)hideTimer=setTimeout(()=>reveal(false),30000);
-  }
-  const toggle=button("Show typed words",()=>reveal(fields[0].type==="password"));
-  toggle.setAttribute("aria-pressed","false");
-  grid.before(toggle);
+  if (creating) setupSteps(2);
+  const entry = phraseFields(count, status);
+  const {grid, fields} = entry;
   const old = el("input");
   if (!creating) {
+    const label = el("label", "Legacy layout for preview 0.6 or earlier only. This swaps the BTC and XBT accounts. Both use bc addresses.");
     old.type = "checkbox";
     old.id = "legacy";
-    const label = el("label", "Use the legacy layout (preview 0.6 or earlier only). This swaps the BTC and XBT accounts. Both use bc addresses.");
     label.prepend(old);
-    main.append(label);
+    label.hidden = true;
+    const picker = lengthPicker(size => {
+      entry.resize(size);
+      old.checked = false;
+      label.hidden = size !== 24;
+    });
+    main.append(picker, entry.toolbar, grid, label);
+  } else {
+    main.append(entry.toolbar, grid);
   }
   const verify = button(creating ? "Verify backup" : "Verify all words", async () => {
-    reveal(false);
     const entries = fields.map(field => field.value.trim().toLowerCase());
     const expected = creating ? words(entropy) : null;
     try {
       const invalid = entries.findIndex(word => !knownWord(word));
       if (invalid !== -1) {
         status.textContent = "Check word " + (invalid + 1) + " against your paper backup.";
-        fields[invalid].value = "";
+        fields[invalid].select();
         fields[invalid].setAttribute("aria-invalid","true");
         fields[invalid].focus();
         return;
@@ -1161,13 +1206,17 @@ function phraseForm(creating) {
           return;
         }
       }
+      entry.hide();
       fields.forEach(field => { field.value = ""; });
       if(creating){
         verify.disabled=true;
         try{
-          await setupRecord("finish",setupDraft);
-          await home();
-          status.textContent="Backup verified. Your wallet is ready.";
+          const saved = setupDraft;
+          const current = session;
+          const fp = saved.slot ? await fingerprint(entropy) : undefined;
+          if (current !== session) return;
+          await setupRecord("finish", saved, fp);
+          if (current === session) await finishSetup(saved);
         }catch{
           await home();
           status.textContent="Setup changed. Check the saved wallet.";
@@ -1178,14 +1227,6 @@ function phraseForm(creating) {
       entries.fill("");
     }
   }, "primary");
-  fields.forEach((field, i) => {
-    field.onkeydown = (e) => {
-      if (e.key === "Enter") {
-        if (i < fields.length - 1) fields[i + 1].focus();
-        else verify.click();
-      }
-    };
-  });
   actions(verify, button(creating?"Save and exit":"Cancel", async () => {
     await home();
     if (creating) return;
@@ -1206,14 +1247,18 @@ function password(message, version, creating=false) {
   const current = session;
   show(
     "password",
-    "Protect this wallet",
-    el(
-      "p",
-      message +
-        ` Choose a unique password with at least ${minPasswordLength} characters. Keep your paper backup.`,
-    ),
+    adding ? "Protect another wallet" : "Protect this wallet",
+    el("p", message + " Use at least " + minPasswordLength + " characters.", "setup-caption"),
   );
-  main.append(recoveryInfo(version));
+  let count = defaultWordCount;
+  if (creating) {
+    setupSteps(0);
+    main.append(lengthPicker(size => { count = size; }));
+  } else main.append(recoveryInfo(version));
+  const nickname = input("Wallet name (optional)", "nickname");
+  nickname.type = "text";
+  nickname.maxLength = 24;
+  nickname.placeholder = adding ? "e.g. Savings" : "Wallet 1";
   const pass = input("New wallet password", "pass"),
     confirm = input("Repeat password", "repeat");
   pass.autocomplete = confirm.autocomplete = "new-password";
@@ -1232,9 +1277,22 @@ function password(message, version, creating=false) {
       save.disabled = true;
       let check;
       try {
-        if(creating)entropy=generate();
-        const locked = await seal(entropy, pass.value, version);
+        const name = nickname.value.trim();
+        if (name) {
+          const list = await walletList();
+          if (current !== session) return;
+          try { checkName(list, name, adding ? undefined : "root"); }
+          catch {
+            save.disabled = false;
+            status.textContent = "Choose a different wallet name.";
+            nickname.focus();
+            return;
+          }
+        }
+        if (creating) entropy = generate(count);
+        const locked = await (adding ? sealAdditional : seal)(entropy, pass.value, version);
         if (current !== session) return;
+        if (name) locked.nickname = name;
         const result = open(locked, confirm.value);
         pass.value = confirm.value = "";
         check = await result;
@@ -1246,12 +1304,19 @@ function password(message, version, creating=false) {
           setupDraft=locked;
           return create();
         }
+        if (adding) {
+          const fp = await fingerprint(entropy);
+          if (current !== session) return;
+          await addRestoredWallet(locked, fp);
+          if (current === session) await finishSetup(locked);
+          return;
+        }
         await storage(locked);
         await home();
         status.textContent = "Encrypted wallet saved on this device.";
-      } catch {
+      } catch (error) {
         await home();
-        status.textContent =
+        status.textContent = error.message === "This wallet is already in your list." ? error.message :
           "Could not save. Check for an existing wallet or unfinished setup.";
       } finally {
         check?.fill(0);
@@ -1260,6 +1325,7 @@ function password(message, version, creating=false) {
     "primary",
   );
   actions(save, button("Cancel", home));
+  confirm.onkeydown = event => { if (event.key === "Enter") save.click(); };
 }
 if(location.pathname==="/wallet.html"){
   document.getElementById("wallet-home").onclick=()=>{

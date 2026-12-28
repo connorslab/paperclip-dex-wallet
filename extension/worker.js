@@ -269,9 +269,11 @@ function handleDex(msg,sender,reply){
   function receive(job,r){
     if(!r||r.error)return record(job,{error:["daemon","wallet"].includes(r?.error)?r.error:"failed"});
     if(r.progress){
-      const {progress,start,target}=r;
+      const {progress,start,target,origin,since}=r;
       if(!["node","open","scan","verify","unlock"].includes(progress))return;
-      return record(job,{progress,...(Number.isSafeInteger(start)&&Number.isSafeInteger(target)?{start,target}:{})});
+      if(progress==="scan"&&[start,target,origin,since].every(Number.isSafeInteger))
+        return record(job,{progress,start,target,origin,since,updated:Date.now(),extended:r.extended===true});
+      return record(job,{progress});
     }
     const {amount,height,locked:held,pending}=r;
     if(typeof amount!=="string"||!/^\d{1,30}$/.test(amount)||!Number.isSafeInteger(height)||height<0)

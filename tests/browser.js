@@ -14,21 +14,52 @@ async () => {
       check(help.innerText.includes("256 bits"));
       help.open=false;
     }
-    stage = "cancel wallet restore";
+    stage = "wallet tab and word entry";
     {
-      const connections = document.getElementById("settings");
-      check(connections && !connections.hidden);
-      document.getElementById("restore-wallet").click();
-      check(connections.hidden);
-      const first = document.getElementById("word-1");
-      check(first && document.activeElement === first);
-      document.querySelector("#setup .actions .primary").click();
-      check(first.getAttribute("aria-invalid") === "true");
-      await document.querySelector("#setup .actions button:last-child").onclick();
-      check(!first.isConnected && !document.getElementById("status").textContent);
-      check(document.activeElement.id === "restore-wallet");
-      check(!connections.hidden);
+      const restore = document.getElementById("restore-wallet");
+      check(restore && !document.getElementById("settings").hidden);
+      const {phraseFields}=await import("./phrase-fields.mjs");
+      const status=document.getElementById("status");
+      const entry=phraseFields(12,status);
+      document.querySelector("#setup").append(entry.toolbar,entry.grid);
+      const [first,second,third]=entry.fields;
+      check(entry.fields.length===12 && first.type==="text");
+      const type=(field,text,kind="insertText")=>{
+        field.focus();
+        field.value=text;
+        field.dispatchEvent(new InputEvent("input",{inputType:kind}));
+      };
+      const key=(field,key)=>field.dispatchEvent(new KeyboardEvent("keydown",{key,cancelable:true}));
+      type(first,"act");
+      check(document.activeElement===first && first.getAttribute("aria-expanded")==="true");
+      type(first,"action");
+      check(document.activeElement===second && first.value==="action");
+      type(second,"act");
+      key(second," ");
+      check(document.activeElement===third && second.value==="act");
+      type(third,"aba");
+      key(third,"ArrowDown");
+      key(third,"Enter");
+      check(third.value==="abandon" && document.activeElement===entry.fields[3]);
+      type(third,"abandon","deleteContentBackward");
+      check(document.activeElement===third);
+      type(third,"zo");
+      key(third,"Escape");
+      check(first.getAttribute("aria-expanded")==="false" && !entry.grid.querySelector("[role=option]"));
+      check(!third.dispatchEvent(new Event("paste",{cancelable:true})));
+      entry.toolbar.querySelector("button").click();
+      check(first.type==="password");
+      entry.toolbar.querySelector("button").click();
+      check(first.type==="text");
+      entry.hide();
+      check(first.type==="password");
+      entry.resize(24);
+      check(first.value==="action" && entry.fields.length===24);
+      entry.resize(12);
+      entry.grid.remove();
+      entry.toolbar.remove();
     }
+
     stage = "wallet send amounts";
     {
       const {sendMax}=await import("./send-max.mjs");
@@ -133,7 +164,7 @@ async () => {
       check(rejected);
     }
     const words = vault.words(raw);
-    check(words.length === 24 && vault.recover(words).every((v,i) => v === raw[i]));
+    check(words.length === 12 && vault.recover(words).every((v,i) => v === raw[i]));
     const draft=await vault.seal(raw,pass);
     const attempt=await Promise.allSettled([vault.setupRecord("begin",draft),vault.setupRecord("begin",draft)]);
     check(attempt.filter(r=>r.status==="fulfilled").length===1&&!await vault.storage());
@@ -390,6 +421,79 @@ async () => {
       check(await view.isViewOnly());
       await view.close(false);
     });
+    stage = "additional wallets and setup isolation";
+    {
+      const {settlementAddress}=await import("./operator-evm-account.mjs");
+      const {withMonero}=await import("./monero-keys.mjs");
+      const {operatorOffers,exportJournal,verifyOperatorBackup}=await import("./recovery.mjs");
+      const same = await vault.open(rotated,replacement);
+      const compare=async seed=>JSON.stringify([
+        await vault.watch(seed),await withMonero(seed,k=>k.primary),
+        await settlementAddress(seed,1,0),await settlementAddress(seed,5042,0)
+      ]);
+      check(await compare(vault.recover(words))===await compare(same));
+      await vault.remember(rotated,same,()=>true);
+      await vault.prepareAddition(rotated);
+      await vault.renameWallet(rotated,"Everyday");
+      const otherPass=crypto.randomUUID(),long=vault.generate(24);
+      check(vault.words(long).length===24);
+      const saved=await vault.sealAdditional(long,otherPass,2);
+      saved.nickname="Savings";
+      await vault.setupRecord("begin",saved);
+      check((await vault.open(await vault.setupRecord(),otherPass)).every((n,i)=>n===long[i]));
+      await rejects(()=>vault.setupRecord("finish",rotated));
+      await vault.setupRecord("finish",saved,await vault.fingerprint(long));
+      check(!await vault.setupRecord() && (await vault.walletList()).wallets.length===2);
+      const duplicate=await vault.sealAdditional(same,otherPass,2);
+      const originalFp=await vault.fingerprint(same);
+      await rejects(()=>vault.addRestoredWallet(duplicate,originalFp));
+      await rejects(()=>vault.renameWallet(rotated,"SAVINGS"));
+      const before=(await vault.walletList()).active;
+      stage="switch safety checks";
+      for(const marker of [{pending:{expires:Date.now()+60000}},{swapIndicator:{active:1}},
+        {swapHold:{until:Date.now()+60000}},{depositBids:{x:{until:Date.now()+60000}}},
+        {lockGrants:{x:{until:Date.now()+60000}}},{xmrSync:{at:Date.now()}}]){
+        await chrome.storage.session.set(marker);
+        await rejects(()=>vault.switchWallet(rotated,saved.slot));
+        await chrome.storage.session.remove(Object.keys(marker));
+        check(await vault.unlocked(rotated));
+      }
+      await chrome.storage.local.set({swapAttention:true});
+      await rejects(()=>vault.switchWallet(rotated,saved.slot));
+      await chrome.storage.local.set({swapAttention:false});
+      check((await vault.walletList()).active===before);
+      stage="additional wallet session and journal";
+      await vault.switchWallet(rotated,saved.slot);
+      check(!await vault.unlocked(rotated) && !await vault.unlocked(saved));
+      await rejects(()=>vault.sessionRaw(rotated));
+      await rejects(()=>vault.remember(rotated,same,()=>true));
+      await rejects(()=>vault.open({...saved,slot:undefined},otherPass));
+      const otherRecord=await vault.storage();
+      check(otherRecord.slot===saved.slot);
+      await rejects(()=>vault.open(otherRecord,replacement));
+      const raw2=await vault.open(otherRecord,otherPass);
+      check(await compare(raw2)===await compare(vault.recover(vault.words(long))));
+      check(await compare(raw2)!==await compare(same));
+      await vault.remember(otherRecord,raw2,()=>true);
+      const session2=await vault.sessionRaw(otherRecord);
+      check(vault.backupKey(session2)!==vault.backupKey(same) && (await operatorOffers(session2)).length===0);
+      await journal(session2,offer,{offer,network:"main-v1-2",revision:0,stage:"draft",test:true});
+      check((await journal(raw2,offer)).test && !(await journal(same,offer)).test);
+      const file2=await exportJournal(raw2,true);
+      const state2=await journal(raw2,offer);
+      await verifyOperatorBackup(session2,file2,state2);
+      await rejects(()=>verifyOperatorBackup(same,file2,state2));
+      const fresh=crypto.randomUUID();
+      await vault.changePassword(otherRecord,otherPass,fresh,()=>true);
+      const changed=await vault.storage();
+      check(changed.slot===saved.slot && (await journal(await vault.open(changed,fresh),offer)).test);
+      await vault.switchWallet(changed,"root");
+      check(!await vault.unlocked(changed) && (await vault.walletList()).active==="root");
+      check((await vault.open(await vault.storage(),replacement)).every((n,i)=>n===same[i]));
+      await rejects(()=>vault.switchWallet(changed,saved.slot));
+      for(const v of [same,long,raw2,session2])v.fill(0);
+    }
+
     raw.fill(0);
     reopened.fill(0);
     stage = "BasicSwap Monero proof";

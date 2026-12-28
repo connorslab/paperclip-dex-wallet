@@ -6,7 +6,7 @@ import {minimumLock,startRestriction,boundAnchor} from "./lock-policy.mjs";
 // The operator supplies its authenticated, pre-execution journal and retains
 // the review, live authorization, nonce reservation and chain evidence.
 import {HDKey,entropyToMnemonic,mnemonicToSeedWebcrypto,wordlist,secp256k1 as ec} from "./crypto-lib.js";
-import {layout} from "./vault.mjs";
+import {validEntropy,layout} from "./vault.mjs";
 import {deriveOperatorKeys} from "./engine.mjs";
 import {hex,unhex} from "./transaction.mjs";
 import {decode,proven,utxoMinimum} from "./peer.mjs";
@@ -32,7 +32,7 @@ const networks={
 };
 
 function entropy(raw){
-  check(raw instanceof Uint8Array&&raw.length===32&&raw.buffer instanceof ArrayBuffer);
+  check(validEntropy(raw)&&raw.buffer instanceof ArrayBuffer);
   return Uint8Array.from(raw);
 }
 

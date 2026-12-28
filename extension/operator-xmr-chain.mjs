@@ -14,7 +14,7 @@ import {coordination,isUtxoChain,verifyInclusion,verifySpend} from "./preflight.
 import {remainingLock} from "./monitor.mjs";
 import {keyScript,spendDigest} from "./swap-sign.mjs";
 import {walletScript} from "./engine.mjs";
-import {layout,publicAccounts,withAddressKey} from "./vault.mjs";
+import {validEntropy,layout,publicAccounts,withAddressKey} from "./vault.mjs";
 import {ed25519} from "./monero-lib.mjs";
 import {withMoneroBidKeys} from "./monero-joint.mjs";
 import {inspectMoneroNegotiation} from "./monero-negotiation.mjs";
@@ -54,7 +54,7 @@ function context(session) {
 }
 async function usingKeys(raw,c,fn) {
   const {s,a,role,local}=c;
-  check(raw instanceof Uint8Array&&raw.length===32&&
+  check(validEntropy(raw)&&
     (s.network===undefined||s.network==="main-v1-"+layout(raw)),"wallet layout");
   return withMoneroBidKeys(raw,s.nonce,a.offer,keys=>{
     const mine={lockKey:pub(keys.lock),adaptor:pub(keys.share),view:point(keys.view),spend:point(keys.share)};

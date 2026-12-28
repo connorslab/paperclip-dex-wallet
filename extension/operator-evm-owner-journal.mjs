@@ -1,3 +1,4 @@
+import {journalName} from "./vault.mjs";
 // Private, extension-local bookkeeping. No wallet calls, broadcasting or
 // signing. The caller must supply independently authenticated observations.
 import {Transaction,keccak256,toUtf8Bytes} from "./evidence/ethers.js";
@@ -84,7 +85,7 @@ export async function importedRow(raw,s){
   const index="session/"+hex(new Uint8Array(await crypto.subtle.sign("HMAC",key,
     encoder.encode("Paperclip/"+s.network+"/index/"+s.offer))));
   const record=await new Promise((resolve,reject)=>{
-    const open=indexedDB.open("paperclip-"+s.network+"-recovery",1);
+    const open=indexedDB.open(journalName(raw, s.network),1);
     open.onupgradeneeded=()=>open.transaction.abort();
     open.onblocked=()=>reject(Error("Owner journal blocked"));
     open.onerror=()=>reject(Error("Owner journal unavailable"));

@@ -7162,6 +7162,11 @@ zoo`.split("\n"));
   });
 
   // vault.mjs
+  function vaultSize(record) {
+    const size2 = record?.data?.byteLength - 16;
+    if (size2 === 32 || size2 === 16 && record.version === 2) return size2;
+    throw Error("Invalid vault");
+  }
   async function withRoot(raw, use) {
     const seed = await mnemonicToSeedWebcrypto(words(raw).join(" "));
     try {
@@ -7227,38 +7232,85 @@ zoo`.split("\n"));
       return result;
     });
   }
-  function walletRecord(record, expected) {
+  function attach(raw, record) {
+    if (record.version === 1) legacy.add(raw);
+    if (record.slot) scopes.set(raw, record.slot);
+    return raw;
+  }
+  function journalName(raw, network) {
+    const slot = scopes.get(raw);
+    return "paperclip-" + network + "-recovery" + (slot ? "-" + slot : "");
+  }
+  function backupKey(raw) {
+    const slot = scopes.get(raw);
+    return slot ? "backupGroup-" + slot : "backupGroup";
+  }
+  function vaultTx(write, run3) {
     return new Promise((resolve, reject) => {
       const request = indexedDB.open("paperclip-vault", 1);
       request.onupgradeneeded = () => request.result.createObjectStore("wallet");
       request.onerror = () => reject(request.error);
       request.onsuccess = () => {
         const db = request.result;
-        const tx = db.transaction("wallet", record ? "readwrite" : "readonly");
+        const tx = db.transaction("wallet", write ? "readwrite" : "readonly", { durability: "strict" });
         const store = tx.objectStore("wallet");
-        const op = store.get("root");
-        if (record && !expected) op.onsuccess = () => {
-          const draft = store.get("setup");
-          draft.onsuccess = () => {
-            if (draft.result || op.result) return tx.abort();
-            store.add(record, "root");
-          };
-        };
-        if (expected) op.onsuccess = () => {
-          if (!op.result || binding(op.result) !== expected) return tx.abort();
-          store.put(record, "root");
-          store.delete("session-wrap");
+        let result, failure;
+        const abort = (message) => {
+          failure = Error(message);
+          tx.abort();
         };
         tx.oncomplete = () => {
           db.close();
-          resolve(op.result);
+          resolve(result);
         };
         tx.onabort = () => {
           db.close();
-          reject(tx.error);
+          reject(failure ?? tx.error ?? Error("Wallet changed"));
+        };
+        const list = store.get("wallets");
+        list.onsuccess = () => {
+          const catalog = list.result ?? initialList();
+          const root = store.get(catalog.active);
+          root.onsuccess = () => {
+            if (list.result && !root.result || root.result && slotOf(root.result) !== catalog.active)
+              return abort("Invalid wallet selection");
+            run3({ store, catalog, current: root.result, abort, done: (value2) => {
+              result = value2;
+            } });
+          };
         };
       };
     });
+  }
+  function walletRecord(record, expected) {
+    return vaultTx(!!record, ({ store, current: current7, catalog, abort, done }) => {
+      if (!record) return done(current7);
+      if (expected) {
+        if (!current7 || binding(current7) !== expected || slotOf(record) !== catalog.active)
+          return abort("Wallet changed");
+        store.put(record, catalog.active);
+        store.delete("session-wrap");
+        return;
+      }
+      const draft = store.get("setup");
+      draft.onsuccess = () => {
+        if (draft.result || current7 || record.slot) return abort("Wallet already exists");
+        savePrimary(store, catalog, record);
+      };
+    });
+  }
+  function checkName(list, name, except) {
+    if (!name || name.length > 24 || /[\p{C}]/u.test(name) || list.wallets.some((item) => item.id !== except && item.name.toLowerCase() === name.toLowerCase()))
+      throw Error("Choose a different name.");
+  }
+  function savePrimary(store, catalog, record) {
+    const { nickname, ...saved } = record;
+    if (nickname) {
+      checkName(catalog, nickname, "root");
+      catalog.wallets[0].name = nickname;
+      store.put(catalog, "wallets");
+    }
+    store.add(saved, "root");
   }
   function wrappingKey(key2, name = "session-wrap") {
     return new Promise((resolve, reject) => {
@@ -7318,12 +7370,13 @@ zoo`.split("\n"));
     const data = await crypto.subtle.decrypt({ name: "AES-GCM", iv: Uint8Array.from(v.iv) }, key2, Uint8Array.from(v.data));
     return JSON.parse(new TextDecoder().decode(data));
   }
-  var encode, random, words, id, legacy, layout, fingerprint, watch, addressWindow, storage, lifetime, locked, binding, sessionFields, unlocked, sessionRaw;
+  var encode, random, validEntropy, words, id, legacy, layout, fingerprint, watch, addressWindow, initialList, slotOf, scopes, storage, lifetime, locked, binding, sessionFields, unlocked, sessionRaw;
   var init_vault = __esm({
     "vault.mjs"() {
       init_crypto_lib();
       encode = (value2) => new TextEncoder().encode(value2);
       random = (length) => crypto.getRandomValues(new Uint8Array(length));
+      validEntropy = (raw) => raw instanceof Uint8Array && (raw.length === 16 || raw.length === 32);
       words = (raw) => entropyToMnemonic(raw, wordlist).split(" ");
       id = (root) => root.fingerprint.toString(16).padStart(8, "0");
       legacy = /* @__PURE__ */ new WeakSet();
@@ -7353,10 +7406,13 @@ zoo`.split("\n"));
         return { fingerprint: id(root), scripts };
       });
       addressWindow = 20;
+      initialList = () => ({ active: "root", wallets: [{ id: "root", name: "Wallet 1" }] });
+      slotOf = (record) => record.slot ?? "root";
+      scopes = /* @__PURE__ */ new WeakMap();
       storage = (record) => walletRecord(record);
       lifetime = 20 * 60 * 1e3;
       locked = (fn2) => navigator.locks.request("paperclip-wallet-view", fn2);
-      binding = (r) => [r.version, ...r.salt, ...r.iv, ...new Uint8Array(r.data)].join(".");
+      binding = (r) => (r.slot ? r.slot + "." : "") + [r.version, ...r.salt, ...r.iv, ...new Uint8Array(r.data)].join(".");
       sessionFields = ["viewUntil", "walletView", "swapUnlock", "lockGrants", "swapHold", "xmrSync", "walletPortfolio", "depositBids", "returnChecks", "swapIndicator"];
       unlocked = (record) => locked(async () => !!await current(record));
       sessionRaw = (record, extend = false, manual = false) => locked(async () => {
@@ -7370,10 +7426,9 @@ zoo`.split("\n"));
         }, key2, Uint8Array.from(v.data)));
         try {
           const latest = await current(record);
-          if (!latest || String(v.iv) !== String(latest.iv) || raw.length !== 32 || manual && !recentLogin(latest)) throw Error("Wallet locked");
+          if (!latest || String(v.iv) !== String(latest.iv) || !validEntropy(raw) || raw.length !== vaultSize(record) || manual && !recentLogin(latest)) throw Error("Wallet locked");
           if (extend) await chrome.storage.session.set({ viewUntil: Date.now() + lifetime });
-          if (record.version === 1) legacy.add(raw);
-          return raw;
+          return attach(raw, record);
         } catch (e) {
           raw.fill(0);
           throw e;
@@ -7734,7 +7789,7 @@ zoo`.split("\n"));
     return Uint8Array.from(s.match(/../g), (v) => parseInt(v, 16));
   }
   async function keyFor(entropy2, id5, salt, network = "regtest") {
-    if (!(entropy2 instanceof Uint8Array) || entropy2.length !== 32)
+    if (!validEntropy(entropy2))
       throw Error("Unlock test vault");
     const base2 = await crypto.subtle.importKey("raw", entropy2, "HKDF", false, [
       "deriveKey"
@@ -7748,9 +7803,9 @@ zoo`.split("\n"));
       ["encrypt", "decrypt"]
     );
   }
-  function transact(network, write, start) {
+  function transact(entropy2, network, write, start) {
     return new Promise((resolve, reject) => {
-      const open = indexedDB.open("paperclip-" + network + "-recovery", 1);
+      const open = indexedDB.open(journalName(entropy2, network), 1);
       let blocked2 = false;
       open.onblocked = () => {
         blocked2 = true;
@@ -7784,8 +7839,8 @@ zoo`.split("\n"));
       };
     });
   }
-  function journal(id5, record, revision, network = "regtest") {
-    return transact(network, !!record, (store, abort) => {
+  function journal(entropy2, id5, record, revision, network = "regtest") {
+    return transact(entropy2, network, !!record, (store, abort) => {
       const op = id5 === null ? store.getAllKeys(IDBKeyRange.bound("session/", "session0", false, true)) : record && (revision === void 0 || revision === 0) ? store.add(record, id5) : store.get(id5);
       if (record && revision > 0)
         op.onsuccess = () => {
@@ -7824,13 +7879,13 @@ zoo`.split("\n"));
         key2,
         data
       );
-      await journal(id5, { salt, iv, sealed });
+      await journal(entropy2, id5, { salt, iv, sealed });
     } finally {
       data.fill(0);
     }
   }
   async function sessionId(entropy2, offer, network = "regtest") {
-    if (!(entropy2 instanceof Uint8Array) || entropy2.length !== 32)
+    if (!validEntropy(entropy2))
       throw Error("Invalid vault entropy");
     bytes2(offer, 28);
     const key2 = await crypto.subtle.importKey(
@@ -7848,7 +7903,7 @@ zoo`.split("\n"));
     return "session/" + hex(new Uint8Array(digest8));
   }
   async function readSession(entropy2, id5, record, network = "regtest") {
-    if (record === void 0) record = await journal(id5, void 0, void 0, network);
+    if (record === void 0) record = await journal(entropy2, id5, void 0, void 0, network);
     if (record === void 0) return null;
     if (!Number.isSafeInteger(record?.revision) || record.revision < 1)
       throw Error("Invalid session revision");
@@ -7885,7 +7940,7 @@ zoo`.split("\n"));
   async function readOperators(entropy2, project, onUnreadable) {
     const network = "main-v1-" + layout(entropy2);
     const sessions = [];
-    for (const id5 of await journal(null, void 0, void 0, network)) {
+    for (const id5 of await journal(entropy2, null, void 0, void 0, network)) {
       try {
         const s = await readSession(entropy2, id5, void 0, network);
         sessions.push(project(s));
@@ -7901,7 +7956,7 @@ zoo`.split("\n"));
     if (!storage2) return;
     let pending2 = false;
     try {
-      for (const id5 of await journal(null, void 0, void 0, network)) {
+      for (const id5 of await journal(entropy2, null, void 0, void 0, network)) {
         const entry = await readSession(entropy2, id5, void 0, network);
         if (entry.transferPending || needsAttention(entry.stage)) {
           pending2 = true;
@@ -7918,7 +7973,7 @@ zoo`.split("\n"));
       return readSession(entropy2, await sessionId(entropy2, offer, network), void 0, network);
     const expected = state.revision;
     const stage = state.stage;
-    if (!(entropy2 instanceof Uint8Array) || entropy2.length !== 32 || state.network !== network || state.offer !== offer || !Number.isSafeInteger(expected) || expected < 0 || expected === Number.MAX_SAFE_INTEGER)
+    if (!validEntropy(entropy2) || state.network !== network || state.offer !== offer || !Number.isSafeInteger(expected) || expected < 0 || expected === Number.MAX_SAFE_INTEGER)
       throw Error("Invalid session");
     const salt = random2(32), iv = random2(12), revision = expected + 1;
     const data = encode2(JSON.stringify({ ...state, revision }));
@@ -7933,7 +7988,7 @@ zoo`.split("\n"));
       );
       if (state.revision !== expected) throw Error("Stale swap revision");
       if (!seed.every((value2, i) => value2 === entropy2[i])) throw Error("Vault changed");
-      const commit = () => journal(id5, { salt, iv, sealed, revision }, expected, network);
+      const commit = () => journal(entropy2, id5, { salt, iv, sealed, revision }, expected, network);
       if (network === "regtest" || !globalThis.chrome?.storage?.local) await commit();
       else await navigator.locks.request(reminderLock, async () => {
         if (needsAttention(stage)) await chrome.storage.local.set({ swapAttention: true });
@@ -7950,7 +8005,7 @@ zoo`.split("\n"));
   }
   async function withCheckpoint(entropy2, id5, use, optional = false) {
     bytes2(id5, 32);
-    const record = await journal(id5);
+    const record = await journal(entropy2, id5);
     if (!record && optional) return null;
     if (!record) throw Error("Recovery record missing");
     return readCheckpoint(entropy2, id5, record, use);
@@ -7973,8 +8028,8 @@ zoo`.split("\n"));
       data.fill(0);
     }
   }
-  function snapshot(rows, network) {
-    return transact(network, !!rows, (store, abort) => {
+  function snapshot(entropy2, rows, network) {
+    return transact(entropy2, network, !!rows, (store, abort) => {
       const result = [];
       const cursor = store.openCursor();
       cursor.onsuccess = () => {
@@ -8012,7 +8067,7 @@ zoo`.split("\n"));
     const network = operator === true ? "main-v1-" + layout(entropy2) : "regtest";
     const salt = random2(32), iv = random2(12);
     const key2 = await archiveKey(entropy2, salt, network);
-    const rows = await snapshot(void 0, network);
+    const rows = await snapshot(entropy2, void 0, network);
     await validateRows(entropy2, rows, network);
     const data = encode2(JSON.stringify(rows.map(([id5, r]) => [id5, hex(r.salt), hex(r.iv), hex(new Uint8Array(r.sealed)), r.revision ?? null])));
     try {
@@ -30750,7 +30805,7 @@ zoo`.split("\n"));
     validateSettlementFunds: () => validateSettlementFunds
   });
   function entropy(raw) {
-    check10(raw instanceof Uint8Array && raw.length === 32 && raw.buffer instanceof ArrayBuffer);
+    check10(validEntropy(raw) && raw.buffer instanceof ArrayBuffer);
     return Uint8Array.from(raw);
   }
   async function withAccount(raw, chain2, index, fn2) {
@@ -31401,7 +31456,7 @@ zoo`.split("\n"));
     return encode4(18, spend2, view2);
   }
   async function withMonero(raw, fn2) {
-    if (!(raw instanceof Uint8Array) || raw.length !== 32) throw Error("Invalid XMR wallet");
+    if (!validEntropy(raw)) throw Error("Invalid XMR wallet");
     const key2 = await crypto.subtle.importKey("raw", raw, "HKDF", false, ["deriveBits"]);
     const material = new Uint8Array(await crypto.subtle.deriveBits({
       name: "HKDF",
@@ -31432,6 +31487,7 @@ zoo`.split("\n"));
   var utf, subaddressCount, maxSubaddress, order2, alphabet2, scalar, bytes5;
   var init_monero_keys = __esm({
     "monero-keys.mjs"() {
+      init_vault();
       init_monero_lib();
       init_transaction();
       utf = (s) => new TextEncoder().encode(s);
@@ -31803,7 +31859,7 @@ zoo`.split("\n"));
     );
   }
   function withKeys(raw, s, { now: now5, verifyProof: verifyProof2 }, fn2) {
-    check15(raw instanceof Uint8Array && raw.length === 32 && positive(s.firstHeight) && positive(now5) && now5 <= 4294967295 && typeof verifyProof2 === "function", "Invalid Monero session inputs");
+    check15(validEntropy(raw) && positive(s.firstHeight) && positive(now5) && now5 <= 4294967295 && typeof verifyProof2 === "function", "Invalid Monero session inputs");
     return withMoneroBidKeys(raw, s.nonce, s.offer, fn2);
   }
   async function resume(raw, s, stage, io2, fn2) {
@@ -31902,6 +31958,7 @@ zoo`.split("\n"));
   var pub, point2, positive;
   var init_monero_session = __esm({
     "monero-session.mjs"() {
+      init_vault();
       init_negotiated();
       init_crypto_lib();
       init_monero_lib();
@@ -33322,7 +33379,7 @@ zoo`.split("\n"));
       text4("Paperclip/" + s.network + "/index/" + s.offer)
     )));
     const row2 = await new Promise((resolve, reject) => {
-      const open = indexedDB.open("paperclip-" + s.network + "-recovery", 1);
+      const open = indexedDB.open(journalName(raw, s.network), 1);
       open.onupgradeneeded = () => open.transaction.abort();
       open.onerror = open.onblocked = () => reject(Error("Journal unavailable"));
       open.onsuccess = () => {
@@ -33502,6 +33559,7 @@ zoo`.split("\n"));
   var check21, text4, address3, clock, word4, time2;
   var init_operator_evm_notice = __esm({
     "operator-evm-notice.mjs"() {
+      init_vault();
       init_relay();
       init_negotiated();
       init_crypto_lib();
@@ -33592,7 +33650,7 @@ zoo`.split("\n"));
       encoder.encode("Paperclip/" + s.network + "/index/" + s.offer)
     )));
     const record = await new Promise((resolve, reject) => {
-      const open = indexedDB.open("paperclip-" + s.network + "-recovery", 1);
+      const open = indexedDB.open(journalName(raw, s.network), 1);
       open.onupgradeneeded = () => open.transaction.abort();
       open.onblocked = () => reject(Error("Owner journal blocked"));
       open.onerror = () => reject(Error("Owner journal unavailable"));
@@ -33762,6 +33820,7 @@ zoo`.split("\n"));
   var check22, digest4, clock2, hash4, exclusive, pick, quantity2, ceilings;
   var init_operator_evm_owner_journal = __esm({
     "operator-evm-owner-journal.mjs"() {
+      init_vault();
       init_ethers();
       init_recovery();
       init_engine();
@@ -35281,7 +35340,7 @@ zoo`.split("\n"));
       toUtf8Bytes("Paperclip/" + s.network + "/index/" + s.offer)
     )), (b2) => b2.toString(16).padStart(2, "0")).join("");
     const row2 = await new Promise((resolve, reject) => {
-      const open = indexedDB.open("paperclip-" + s.network + "-recovery", 1);
+      const open = indexedDB.open(journalName(raw, s.network), 1);
       open.onupgradeneeded = () => open.transaction.abort();
       open.onerror = open.onblocked = () => reject(Error());
       open.onsuccess = () => {
@@ -35561,6 +35620,7 @@ zoo`.split("\n"));
   var check27, word6, address5, same6, digest6, stable, reviews3, lock2;
   var init_operator_evm_transfer = __esm({
     "operator-evm-transfer.mjs"() {
+      init_vault();
       init_delegated_return();
       init_lock_policy();
       init_ethers();
@@ -37185,10 +37245,11 @@ zoo`.split("\n"));
   function backup(raw) {
     return navigator.locks.request("paperclip-journal-backup", async () => {
       const storage2 = chrome.storage.local;
-      let { backupGroup } = await storage2.get("backupGroup");
+      const key2 = backupKey(raw);
+      let backupGroup = (await storage2.get(key2))[key2];
       if (!backupGroup) {
         backupGroup = hex2(crypto.getRandomValues(new Uint8Array(16)));
-        await storage2.set({ backupGroup });
+        await storage2.set({ [key2]: backupGroup });
       }
       check32(/^[a-f0-9]{32}$/.test(backupGroup));
       return saveJournal(raw, backupGroup);
@@ -37401,6 +37462,7 @@ zoo`.split("\n"));
   var check32, digest7, pin, identity, fields, inputPin, selected3, session5, guarded, current5, horizon, previews, directPlanPin;
   var init_operator_auto = __esm({
     "operator-auto.mjs"() {
+      init_vault();
       init_lock_policy();
       init_delegation();
       init_recovery();
@@ -38168,7 +38230,7 @@ zoo`.split("\n"));
   }
   async function usingKeys2(raw, c, fn2) {
     const { s, a, role, local: local6 } = c;
-    check35(raw instanceof Uint8Array && raw.length === 32 && (s.network === void 0 || s.network === "main-v1-" + layout(raw)), "wallet layout");
+    check35(validEntropy(raw) && (s.network === void 0 || s.network === "main-v1-" + layout(raw)), "wallet layout");
     return withMoneroBidKeys(raw, s.nonce, a.offer, (keys) => {
       const mine = { lockKey: pub2(keys.lock), adaptor: pub2(keys.share), view: point3(keys.view), spend: point3(keys.share) };
       check35(pub2(keys.identity) === local6 && (!a[role] || Object.keys(mine).every((k) => a[role][k] === mine[k])), "local bid keys");
@@ -39225,7 +39287,7 @@ zoo`.split("\n"));
         check37(s.pending === true && JSON.stringify(prior) === JSON.stringify(s.xmrEvm.attempt) && prior.action === action && prior.bid === a.bid && prior.nonce === nonce && prior.address === address7 && prior.chain === chain2 && prior.revision < s.revision);
         s.pending = false;
       } else check37(!s.xmrEvm?.attempt && s.pending === false);
-      check37(raw instanceof Uint8Array && raw.length === 32 && raw.buffer instanceof ArrayBuffer && s.network === "main-v1-" + layout(raw) && s.offer === a.offer && !s.historyOnly && !s.pendingTx && !s.transferPending && !s.ownerPending && !s.disclosed && caps.bid === a.bid && caps.revision === s.revision && caps.action === action && caps.chain === chain2 && caps.address === address7 && Number.isSafeInteger(nonce) && nonce >= 0);
+      check37(validEntropy(raw) && raw.buffer instanceof ArrayBuffer && s.network === "main-v1-" + layout(raw) && s.offer === a.offer && !s.historyOnly && !s.pendingTx && !s.transferPending && !s.ownerPending && !s.disclosed && caps.bid === a.bid && caps.revision === s.revision && caps.action === action && caps.chain === chain2 && caps.address === address7 && Number.isSafeInteger(nonce) && nonce >= 0);
       copy2 = Uint8Array.from(raw);
       check37(address7 === await settlementAddress(copy2, chain2, index));
       const role = s.local === (a.get === "XMR" ? a.taker : a.maker) ? "leader" : "follower";
