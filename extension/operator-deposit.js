@@ -50,6 +50,24 @@ async function requestNativeDeposit({from,to,chainId,value,expires,calls}) {
   }
 }
 
+// Firefox can suspend the event page while a wallet prompt is open.
+// Refresh only the pending prompt's liveness, never the login or approval.
+async function duringFunding(details){
+  if(typeof browser==="undefined"||!browser.runtime?.getBrowserInfo)
+    return chrome.scripting.executeScript(details);
+  const session=browser.storage.session;
+  const stop=Date.now()+120000;
+  const timer=setInterval(()=>{
+    if(Date.now()>=stop)return clearInterval(timer);
+    session.set({externalPromptAt:Date.now()}).catch(()=>{});
+  },15000);
+  try{return await browser.scripting.executeScript(details)}
+  finally{
+    clearInterval(timer);
+    session.remove("externalPromptAt").catch(()=>{});
+  }
+}
+
 async function routeDeposit(message){
   const {from,to,chain,value,expires,key,required}=message;
   const address=a=>typeof a==="string"&&/^0x[a-f0-9]{40}$/.test(a)&&BigInt(a)>0n;
@@ -65,7 +83,7 @@ async function routeDeposit(message){
     if((await store.get(key))[key])return "pending";
     if(expires<=Date.now())return "expired";
     await store.set({[key]:required});
-    const [frame]=await chrome.scripting.executeScript({target:{tabId:tab.id},world:"MAIN",
+    const [frame]=await duringFunding({target:{tabId:tab.id},world:"MAIN",
       func:requestNativeDeposit,args:[{from,to,chainId:"0x"+chain.toString(16),value:"0x"+BigInt(value).toString(16),expires}]});
     const state=frame?.result;
     if(["connect","declined"].includes(state))await store.remove(key);
@@ -120,7 +138,7 @@ globalThis.requestSmartFunding=async({calls,from,chain,expires})=>{
     await store.set(Object.fromEntries(calls.map(c=>[c.key,c.value])));
     const params={chainId:"0x"+chain.toString(16),from,expires,
       calls:calls.map(c=>({to:c.to,value:"0x"+BigInt(c.value).toString(16)}))};
-    const [frame]=await chrome.scripting.executeScript({target:{tabId:tab.id},world:"MAIN",func:requestNativeDeposit,args:[params]});
+    const [frame]=await duringFunding({target:{tabId:tab.id},world:"MAIN",func:requestNativeDeposit,args:[params]});
     const result=frame?.result;
     if(["connect","declined","unsupported","expired"].includes(result)){
       await store.remove(keys);
