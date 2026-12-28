@@ -3,19 +3,21 @@
 <link rel="stylesheet" href="wallet-theme.css">
 <body class="popup connections"><header><button id="wallet-home" type="button" aria-label="Wallet home" title="Wallet home"><img src="mark.svg" alt="">Paperclip DEX Wallet <span>Beta</span></button><button id="back-wallet">Back</button></header>
 <h1>Wallet connections</h1>
-<p class="connection-intro">Keys stay in your browser. Public servers see your IP.</p>
+<p class="connection-intro">Custom Electrum needs WebSockets. Browsers can’t use raw TCP or TLS ports (usually 50001 or 50002).</p>
 <details class="setup-check">
 <summary>Check swap setup</summary>
-<p>Check saved servers, settlement networks and backup storage. No wallet balance or payment is needed.</p>
+<p>Test your saved servers, swap verification and local backup storage before trading. No funds needed. No bid or payment is sent.</p>
 <label for="check-route">Swap pair</label>
 <select id="check-route"></select>
 <button type="button" id="test-route" disabled>Check setup</button>
+<ul id="route-checks" aria-label="Setup results"></ul>
 <p id="route-state" role="status"></p>
 <a href="https://github.com/connorslab/paperclip-dex-wallet#setup" rel="noreferrer" target="_blank">Wallet setup guide ↗</a>
 </details>
 <details><summary>Custom server setup</summary>
-<p>Choose Custom Electrum and enter a secure WebSocket URL like <b>wss://node.example/electrum/btc</b> or <b>host:port:s</b>. Test it, then save. Private connections go directly to your server.</p>
-<p>Fulcrum and ElectrumX can serve WSS directly. For TCP or TLS ports, <a href="https://github.com/connorslab/paperclip-electrum-adapter#quick-start" target="_blank" rel="noreferrer">set up the Paperclip Electrum Adapter ↗</a> on your server. Keep credentials out of URLs.</p></details>
+<p><b>On this computer</b> · Enable a loopback-only WebSocket listener in Fulcrum. Enter its port, e.g. <b>ws://127.0.0.1:50003</b> or <b>ws://localhost:50003</b>. No certificate needed.</p>
+<p><b>Another computer</b> · Use a browser-trusted certificate and a secure WebSocket URL like <b>wss://node.example/electrum/btc</b>. For TCP or TLS only, use the <a href="https://github.com/connorslab/paperclip-electrum-adapter#quick-start" target="_blank" rel="noreferrer">Electrum Adapter ↗</a>.</p>
+<p>Select Custom Electrum, enter the URL without credentials, then test and save. Private connections go directly to your server.</p></details>
 <div id="servers"></div>
 <section id="xmr-settings">
   <label for="xmr-mode" title="Monero"><img src="XMR.png" alt="">XMR</label>

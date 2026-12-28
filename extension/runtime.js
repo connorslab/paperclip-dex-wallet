@@ -12063,7 +12063,8 @@ zoo`.split("\n"));
     check(typeof endpoint === "string" && endpoint.length <= 300);
     const legacy2 = /^([a-z0-9.-]+|\[[0-9a-f:]+\]):([1-9]\d{0,4}):s$/.exec(endpoint);
     if (legacy2) endpoint = "wss://" + legacy2[1] + ":" + legacy2[2] + "/";
-    check(/^wss:\/\/(?:[a-z0-9.-]+|\[[0-9a-f:]+\])(?::[1-9]\d{0,4})?(?:\/[a-zA-Z0-9._/-]*)?$/.test(endpoint));
+    const local = /^ws:\/\/(?:localhost|127\.0\.0\.1):[1-9]\d{0,4}(?:\/[a-zA-Z0-9._/-]*)?$/.test(endpoint);
+    check(local || /^wss:\/\/(?:[a-z0-9.-]+|\[[0-9a-f:]+\])(?::[1-9]\d{0,4})?(?:\/[a-zA-Z0-9._/-]*)?$/.test(endpoint));
     const url = new URL(endpoint);
     check(!url.hostname.includes("..") && !url.port.startsWith("0") && !/(?:^|\/)\.{1,2}(?:\/|$)/.test(endpoint));
     return url.href;
@@ -24696,37 +24697,49 @@ zoo`.split("\n"));
     check7(!review && m.op !== "prepare");
     return offscreen(m, progress, signal);
   }
-  async function readiness2({ pay, get }) {
+  async function readiness2({ pay, get }, progress) {
     const coins2 = /* @__PURE__ */ new Set([pay, get]);
     let reason = "backup";
+    const verify2 = async (key, task) => {
+      progress?.(key, "checking");
+      try {
+        await task();
+      } catch (error) {
+        progress?.(key, "failed");
+        throw error;
+      }
+      progress?.(key, "passed");
+    };
     try {
       check7(coins2.size === 2 && [...coins2].every((c) => ["BTC", "LTC", "XBT", "ETH", "USDC", "XMR"].includes(c)));
       check7(!(coins2.has("ETH") && coins2.has("USDC")));
-      await checkStorage();
+      await verify2("backup", checkStorage);
       if (coins2.has("XMR")) {
-        reason = "xmr";
-        const { xmrConfig, xmrAccount } = await api.storage.local.get(["xmrConfig", "xmrAccount"]);
-        const server = xmrConfig?.mode ?? (xmrAccount ? "linked" : "default");
-        check7(server === "default");
-        reason = "xmr-nodes";
-        const head = await monero({ type: "monero-settlement", op: "tip", server });
-        check7(head?.verified === true && head.height - head.firstHeight === 10);
+        await verify2("monero", async () => {
+          reason = "xmr";
+          const { xmrConfig, xmrAccount } = await api.storage.local.get(["xmrConfig", "xmrAccount"]);
+          const server = xmrConfig?.mode ?? (xmrAccount ? "linked" : "default");
+          check7(server === "default");
+          reason = "xmr-nodes";
+          const head = await monero({ type: "monero-settlement", op: "tip", server });
+          check7(head?.verified === true && head.height - head.firstHeight === 10);
+        });
       }
       reason = "nodes";
       for (const [asset, type, chain] of [["ETH", "eth-read", 1], ["USDC", "arc-read", 5042]]) {
-        if (coins2.has(asset)) await gasMarket(chain, [0, 1].map((source) => async (method, ...params) => (await evm({ type, source, method, params })).result));
+        if (coins2.has(asset)) await verify2(asset, () => gasMarket(chain, [0, 1].map((source) => async (method, ...params) => (await evm({ type, source, method, params })).result)));
       }
-      if (coins2.has("XBT") || coins2.has("BTC")) await witness2({ type: "tips" });
-      if (coins2.has("LTC")) check7(await witness2({ type: "ltc-ready" }) === true);
+      if (coins2.has("XBT") || coins2.has("BTC")) await verify2("tips", () => witness2({ type: "tips" }));
+      if (coins2.has("LTC")) await verify2("litecoin", async () => check7(await witness2({ type: "ltc-ready" }) === true));
       return { ready: true };
     } catch {
       return { ready: false, reason };
     }
   }
-  async function dispatch(m) {
+  async function dispatch(m, progress) {
     switch (m.type) {
       case "wallet-readiness":
-        return readiness2(m);
+        return readiness2(m, typeof progress === "function" ? progress : void 0);
       case "monero":
       case "monero-settlement":
         return monero(m);

@@ -1,4 +1,4 @@
-# Paperclip DEX Wallet · Browser beta 0.8.71
+# Paperclip DEX Wallet · Browser beta 0.8.72
 
 **For testing in a fresh, empty browser profile only. This build can sign and broadcast on mainnet. Do not import an existing wallet, deposit funds or use it to manage an active swap.** The invite-only [Paperclip DEX](https://dex.paperclip-xbt.xyz/) uses BasicSwap-compatible orders advertised over Nostr.
 
@@ -30,7 +30,7 @@ For swaps between Monero and ETH or USDC on Arc, the unlocked wallet checks the 
 
 ## Setup
 
-Download the browser ZIP and SHA256SUMS from the [0.8.71 release](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.71). Compare the SHA-256 digest for your file before loading it.
+Download the browser ZIP and SHA256SUMS from the [0.8.72 release](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.72). Compare the SHA-256 digest for your file before loading it.
 
 - **Chromium-based desktop browsers** · Extract paperclip-dex-wallet-chromium.zip to a permanent folder. Open the browser's Extensions manager, enable developer mode, select Load unpacked and choose the folder containing manifest.json. Use a new profile. The Chromium extension ID matches the older desktop build.
 - **Firefox desktop** · In a new test profile, open about:debugging, choose This Firefox, then Load Temporary Add-on and select paperclip-dex-wallet-firefox.zip. This build is unsigned. [Mozilla signing](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/) is required for normal installation. Temporary installations can disappear on restart.
@@ -65,21 +65,24 @@ The BTC and XBT wallet defaults use public Electrum over Paperclip’s secure We
 
 ### Connect your own Electrum server
 
-For **BTC, XBT or LTC**, the wallet needs a synced Electrum server for that coin and a **secure WebSocket (WSS)** connection. This works the same way in Chromium-based browsers and Firefox. Your browser must trust the certificate for the hostname you enter.
+For **BTC, XBT or LTC**, use a synced Electrum server for that coin. The extension needs a WebSocket listener. Browsers cannot open standard Electrum TCP or TLS sockets (usually 50001 and 50002). Servers on another machine, including your LAN, require WSS and a browser-trusted certificate.
 
 | What your server offers | What to do |
 | --- | --- |
+| Fulcrum on this computer | Enable its plain WebSocket listener on loopback only. Enter `ws://127.0.0.1:50003` or `ws://localhost:50003` with your actual WebSocket port. No certificate is needed. Keep the listener private and restrict browser origins where supported. |
 | WSS enabled on Fulcrum or ElectrumX | Connect directly using the configured WSS port, for example `wss://node.example:50004`. |
 | Only a standard TCP or SSL/TLS port, common with electrs | Run the [Paperclip Electrum Adapter](https://github.com/connorslab/paperclip-electrum-adapter#quick-start) on your node. Use its built-in WSS listener or a private HTTPS proxy. Use its URL, for example `wss://node.example/electrum/btc`. |
 | Only a node RPC port | Set up an Electrum server for that chain first. The adapter needs an Electrum server to connect to. |
 
 1. Open **Connections** in the extension. Find your coin and select **Custom Electrum**.
-2. Enter your server’s WSS URL. Replace the example hostname and port or path with your own. The adapter paths end in `/btc`, `/xbt` or `/ltc`. Keep passwords and API keys out of the URL.
+2. Enter your server’s WebSocket URL. Replace the example hostname and port or path with your own. The adapter paths end in `/btc`, `/xbt` or `/ltc`. Keep passwords and API keys out of the URL.
 3. Choose **Test**. Check that the block height matches your synced node, then choose **Save connections**.
 
 **For XBT**, use a Bitcoin Blake2b server that provides extended block headers. A regular BTC server cannot serve XBT. See the [server compatibility table](server/README.md#compatibility) for specific builds and test coverage.
 
-**If Test fails**, check that the port actually serves WSS. Adding `wss://` to a regular Electrum address won’t convert it. The shorthand `host:port:s` also expects WSS at the root path. For a private node, connect to your home network or VPN first.
+**If Test fails**, check that the port actually serves WebSockets. Adding `ws://` or `wss://` to a regular Electrum address won’t convert it. The shorthand `host:port:s` also expects WSS at the root path. For a private node, connect to your home network or VPN first.
+
+Use **Check swap setup** to test a pair without funding it. The checklist shows saved servers, local backup storage and the verification services for that pair. A skipped check needs a retry after fixing the earlier failure. No bid or payment is sent.
 
 Custom wallet queries go directly to your endpoint. If it fails, the wallet won’t switch to a public server for the scan or retry a broadcast elsewhere. Swap checks still use independent public sources.
 

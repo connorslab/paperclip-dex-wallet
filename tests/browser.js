@@ -350,7 +350,12 @@ async () => {
       chunk={headers:[xHeader],count:2};
       await rejects(()=>walletServer("XBT",privateURL,batch));
       check(scriptRequests===2&&http===0);
-      for(const url of ["ws://node.example","wss://user@node.example","wss://host/../path","wss://host:65536"])
+      check(wsURL("ws://localhost:50003")==="ws://localhost:50003/");
+      check(wsURL("ws://127.0.0.1:50003/Btc")==="ws://127.0.0.1:50003/Btc");
+      for(const url of ["ws://node.example","wss://user@node.example","wss://host/../path","wss://host:65536",
+        "ws://localhost","ws://localhost:0","ws://localhost:65536","ws://localhost:50003/../x",
+        "ws://localhost.example:123","ws://localhost:123@other.test","ws://127.1:123","ws://localhost.:123",
+        "ws://127.0.0.1:123/?secret","ws://192.168.1.1:50003","ws://[::]:123","ws://0.0.0.0:123"])
         await rejects(async()=>wsURL(url));
     }finally{globalThis.fetch=originalFetch;globalThis.WebSocket=Socket}
     stage="compact input count";

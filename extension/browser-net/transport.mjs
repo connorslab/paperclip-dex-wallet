@@ -214,7 +214,9 @@ export function wsURL(endpoint) {
   check(typeof endpoint==="string" && endpoint.length<=300);
   const legacy=/^([a-z0-9.-]+|\[[0-9a-f:]+\]):([1-9]\d{0,4}):s$/.exec(endpoint);
   if (legacy) endpoint="wss://"+legacy[1]+":"+legacy[2]+"/";
-  check(/^wss:\/\/(?:[a-z0-9.-]+|\[[0-9a-f:]+\])(?::[1-9]\d{0,4})?(?:\/[a-zA-Z0-9._/-]*)?$/.test(endpoint));
+  // Match the literal authority before URL parsing can normalize alternate IP forms.
+  const local=/^ws:\/\/(?:localhost|127\.0\.0\.1):[1-9]\d{0,4}(?:\/[a-zA-Z0-9._/-]*)?$/.test(endpoint);
+  check(local || /^wss:\/\/(?:[a-z0-9.-]+|\[[0-9a-f:]+\])(?::[1-9]\d{0,4})?(?:\/[a-zA-Z0-9._/-]*)?$/.test(endpoint));
   const url=new URL(endpoint);
   check(!url.hostname.includes("..") && !url.port.startsWith("0") && !/(?:^|\/)\.{1,2}(?:\/|$)/.test(endpoint));
   return url.href;
@@ -382,7 +384,7 @@ async function electrum(coin,endpoint,publicServer=false) {
 
 export function connect(coin,endpoint) {
   check(Object.hasOwn(defaults,coin));
-  // Existing saved public selections retain their identifiers. Custom WSS
+  // Existing saved public selections retain their identifiers. Custom WebSocket
   // connections always go directly to the selected host, even on failure.
   if (endpoint!==defaults[coin]) return electrum(coin,endpoint);
   if (coin==="LTC") return esplora(coin);

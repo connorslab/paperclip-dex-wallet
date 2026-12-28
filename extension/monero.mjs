@@ -154,7 +154,7 @@ export async function moneroCard({mode,body,note,live,button,el,close,back,walle
     b.disabled=max.disabled=to.disabled=qty.disabled=pass.disabled=true;
     let port;
     try{
-      if(!await chrome.permissions.request(access)||!live())throw Error();
+      if(!await chrome.permissions.contains(access)||!live())throw Error();
       const raw=useSession?await sessionRaw(vault,true,true):await open(vault,pass.value);
       let options;
       try{options=await managed(raw,server,account)}

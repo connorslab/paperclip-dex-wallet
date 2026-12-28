@@ -72,35 +72,45 @@ async function monero(message,progress=()=>{},review,signal){
   check(!review&&m.op!=='prepare');
   return offscreen(m,progress,signal);
 }
-async function readiness({pay,get}){
+async function readiness({pay,get},progress){
   const coins=new Set([pay,get]);
   let reason='backup';
+  // Connections can display each completed check. Signing uses the same
+  // fail-fast checks without a progress listener.
+  const verify=async (key,task)=>{
+    progress?.(key,'checking');
+    try{await task()}
+    catch(error){progress?.(key,'failed');throw error}
+    progress?.(key,'passed');
+  };
   try{
     check(coins.size===2&&[...coins].every(c=>['BTC','LTC','XBT','ETH','USDC','XMR'].includes(c)));
     check(!(coins.has('ETH')&&coins.has('USDC')));
-    await checkStorage();
+    await verify('backup',checkStorage);
     if(coins.has('XMR')){
-      reason='xmr';
-      const {xmrConfig,xmrAccount}=await api.storage.local.get(['xmrConfig','xmrAccount']);
-      const server=xmrConfig?.mode??(xmrAccount?'linked':'default');
-      check(server==='default');
-      reason='xmr-nodes';
-      const head=await monero({type:'monero-settlement',op:'tip',server});
-      check(head?.verified===true&&head.height-head.firstHeight===10);
+      await verify('monero',async()=>{
+        reason='xmr';
+        const {xmrConfig,xmrAccount}=await api.storage.local.get(['xmrConfig','xmrAccount']);
+        const server=xmrConfig?.mode??(xmrAccount?'linked':'default');
+        check(server==='default');
+        reason='xmr-nodes';
+        const head=await monero({type:'monero-settlement',op:'tip',server});
+        check(head?.verified===true&&head.height-head.firstHeight===10);
+      });
     }
     reason='nodes';
     for(const [asset,type,chain] of [['ETH','eth-read',1],['USDC','arc-read',5042]]){
-      if(coins.has(asset))await gasMarket(chain,[0,1].map(source=>async(method,...params)=>
-        (await evm({type,source,method,params})).result));
+      if(coins.has(asset))await verify(asset,()=>gasMarket(chain,[0,1].map(source=>async(method,...params)=>
+        (await evm({type,source,method,params})).result)));
     }
-    if(coins.has('XBT')||coins.has('BTC'))await witness({type:'tips'});
-    if(coins.has('LTC'))check(await witness({type:'ltc-ready'})===true);
+    if(coins.has('XBT')||coins.has('BTC'))await verify('tips',()=>witness({type:'tips'}));
+    if(coins.has('LTC'))await verify('litecoin',async()=>check(await witness({type:'ltc-ready'})===true));
     return {ready:true};
   }catch{return {ready:false,reason}}
 }
-async function dispatch(m){
+async function dispatch(m,progress){
   switch(m.type){
-    case 'wallet-readiness':return readiness(m);
+    case 'wallet-readiness':return readiness(m,typeof progress==='function'?progress:undefined);
     case 'monero':case 'monero-settlement':return monero(m);
     case 'verify-dleag':case 'prove-dleag':return dleag(m);
     case 'arc-read':case 'eth-read':case 'evm-submit':return evm(m);

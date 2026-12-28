@@ -2,7 +2,12 @@
 const $=id=>document.getElementById(id);
 function normalize(value){
   const s=value.trim();
-  return s.replace(/^(?:wss:\/\/)?[^/]+/i,host=>host.toLowerCase());
+  return s.replace(/^(?:wss?:\/\/)?[^/]+/i,host=>host.toLowerCase());
+}
+const invalidEndpoint='Use wss:// for remote servers or ws://localhost:port on this computer. Use the WebSocket port.';
+function clearSetup(){
+  $('route-state').textContent='';
+  $('route-checks').replaceChildren();
 }
 async function init(){
   const {wsURL}=await import("./browser-net/transport.mjs");
@@ -18,7 +23,7 @@ async function init(){
   let savedRevision=0;
   const changed=()=>{
     revision++;
-    $('route-state').textContent='';
+    clearSetup();
     $('status').classList.remove('saved');
     $('status').textContent='Unsaved changes';
   };
@@ -118,12 +123,12 @@ async function init(){
       clearTimeout(timer);
       result.classList.remove("connected");
       const endpoint=selected();
-      if(!valid(endpoint)||mode.value==='custom'&&endpoint===def){input.setAttribute('aria-invalid','true');result.textContent='Enter a private wss:// URL or host:port:s.';input.focus();return}
+      if(!valid(endpoint)||mode.value==='custom'&&endpoint===def){input.setAttribute('aria-invalid','true');result.textContent=invalidEndpoint;input.focus();return}
       const request=++probe,focused=document.activeElement===button;
       const current=()=>request===probe&&selected()===endpoint;
       button.disabled=true;result.textContent='Checking…';
       try{
-        if(!await chrome.permissions.request({permissions:['unlimitedStorage']}))throw Error();
+        if(!await chrome.permissions.contains({permissions:['unlimitedStorage']}))throw Error();
         if(!current())return;
         const r=await globalThis.paperclip.dispatch({type:'wallet',op:'test',coin,endpoint});
         if(!current())return;
@@ -138,7 +143,7 @@ async function init(){
         }else {
           result.classList.toggle("connected",!!r.height);
           const reason={
-            socket:"Couldn’t open a secure WebSocket. Check the URL, certificate and listener port.",
+            socket:endpoint.startsWith("ws://")?"Couldn’t reach the local WebSocket. Check the listener and port.":"Couldn’t open a secure WebSocket. Check the URL, certificate and listener port.",
             protocol:"Electrum negotiation failed. Check the protocol and server version.",
             chain:"Couldn’t verify the "+coin+" chain. Check the network and header support.",
             headers:"Couldn’t verify the latest headers. Check server sync and connection.",
@@ -166,7 +171,7 @@ async function init(){
       const s=$(c+'-mode').value==='default'?defaults[c]:normalize($(c).value);
       if(!valid(s)||$(c+'-mode').value==='custom'&&s===defaults[c]){
         $('status').textContent='Check the '+c+' connection before saving.';
-        $(c+'-result').textContent='Enter a private wss:// URL or host:port:s.';
+        $(c+'-result').textContent=invalidEndpoint;
         $(c).setAttribute('aria-invalid','true');
         $(c).focus();
         return;
@@ -178,14 +183,14 @@ async function init(){
     $('save').disabled=true;
     $('status').textContent='Saving…';
     try{
-      if((autoRefresh||autoXmr) && !await chrome.permissions.request({permissions:['unlimitedStorage']})){
-        $('status').textContent='Allow wallet storage or turn off automatic refresh.';
+      if((autoRefresh||autoXmr) && !await chrome.permissions.contains({permissions:['unlimitedStorage']})){
+        $('status').textContent='Wallet storage is unavailable. Check extension permissions.';
         return;
       }
       await chrome.storage.local.set({servers,autoRefresh,autoXmr,xmrConfig});
       if(revision===saving){
         savedRevision=saving;
-        $('route-state').textContent='';
+        clearSetup();
         $('status').classList.add('saved');
         $('status').textContent='Connections saved on this device.';
       }
@@ -229,9 +234,10 @@ function setupCheck(savedRevision){
     pair.closest("details").open=true;
     report("Check this pair, then reopen the offer on the DEX.");
   }
-  pair.onchange=()=>report("");
+  pair.onchange=clearSetup;
   check.disabled=false;
   check.onclick=async()=>{
+    clearSetup();
     const current=savedRevision();
     if(current===null)return report("Save changes before checking this pair.","retry");
     const [pay,get]=pair.value.split("-");
@@ -241,24 +247,53 @@ function setupCheck(savedRevision){
     check.textContent="Checking…";
     report("Checking "+label(pay)+" and "+label(get)+"…");
     const coins=[pay,get].filter(c=>Object.hasOwn(defaults,c));
+    const steps=new Map();
+    const labels={waiting:"Waiting",checking:"Checking…",passed:"Passed",failed:"Failed",skipped:"Skipped",timeout:"Timed out"};
+    let finished=false;
+    const progress=(key,state)=>{
+      const badge=steps.get(key);
+      if(!badge||finished||savedRevision()!==current)return;
+      badge.dataset.state=state;
+      badge.textContent=labels[state];
+    };
+    const add=(key,name)=>{
+      const li=document.createElement("li"),badge=document.createElement("strong");
+      li.append(name,badge);
+      $("route-checks").append(li);
+      steps.set(key,badge);
+      progress(key,"waiting");
+    };
+    for(const c of coins)add(c,c+" wallet server");
+    add("backup","Local backup storage");
+    if([pay,get].includes("XMR"))add("monero","Monero nodes");
+    if(get==="ETH"||get==="USDC")add(get,get==="ETH"?"Ethereum RPCs":"Arc RPCs");
+    if(coins.includes("BTC")||coins.includes("XBT"))add("tips","BTC / XBT verification");
+    if(coins.includes("LTC"))add("litecoin","LTC verification");
     const run=async()=>{
       const {servers={}}=await chrome.storage.local.get("servers");
       const dispatch=globalThis.paperclip.dispatch;
       const [result,...checks]=await Promise.all([
-        dispatch({type:"wallet-readiness",pay,get}),
-        ...coins.map(coin=>dispatch({type:"wallet",op:"test",coin,endpoint:servers[coin]??defaults[coin]}).catch(()=>null))
+        dispatch({type:"wallet-readiness",pay,get},progress),
+        ...coins.map(async coin=>{
+          progress(coin,"checking");
+          const probe=await dispatch({type:"wallet",op:"test",coin,endpoint:servers[coin]??defaults[coin]}).catch(()=>null);
+          const ok=Number.isSafeInteger(probe?.height)&&probe.height>0&&!probe.error;
+          progress(coin,ok?"passed":"failed");
+          return ok;
+        })
       ]);
       if(!result?.ready)return result;
-      const failed=coins.filter((coin,i)=>!Number.isSafeInteger(checks[i]?.height)||checks[i].height<=0||checks[i].error);
+      const failed=coins.filter((coin,i)=>!checks[i]);
       return failed.length?{reason:"server",failed}:result;
     };
-    let timer;
+    let timer,timedOut=false;
     try{
       const timeout=[pay,get].includes("XMR")?90000:30000;
       const result=await Promise.race([run(),new Promise(resolve=>{
         timer=setTimeout(()=>resolve({reason:"timeout"}),timeout);
       })]);
       if(savedRevision()!==current)return;
+      timedOut=result?.reason==="timeout";
       if(result?.ready===true)return report("Checks passed for "+label(pay)+" ↔ "+label(get)+". The wallet checks again before signing.","ok");
       if(result?.reason==="server")return report("Check the saved "+result.failed.join(" and ")+" connection below, then retry.","retry");
       const messages={
@@ -272,6 +307,11 @@ function setupCheck(savedRevision){
     }catch{
       if(savedRevision()===current)report("Check unavailable. Reopen Connections and retry.","retry");
     }finally{
+      for(const [key,badge] of steps){
+        if(badge.dataset.state==="waiting")progress(key,"skipped");
+        if(badge.dataset.state==="checking")progress(key,timedOut?"timeout":"failed");
+      }
+      finished=true;
       clearTimeout(timer);
       check.removeAttribute("aria-busy");
       check.disabled=pair.disabled=false;

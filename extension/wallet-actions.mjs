@@ -74,7 +74,7 @@ export function coinActions(account,active,balance=()=>null){
         body.className="coin-manager";
         hint.hidden=true;
         const load=async(history=false)=>{
-          if(!await chrome.permissions.request({permissions:["unlimitedStorage"]})||!live())throw Error();
+          if(!await chrome.permissions.contains({permissions:["unlimitedStorage"]})||!live())throw Error();
           const endpoint=await connection(coin);
           const scripts=account.keys[coin].flat().map(a=>a.script);
           if(history&&endpoint!=="rpc"){
@@ -199,7 +199,7 @@ export function coinActions(account,active,balance=()=>null){
       const held=r=>"sent-"+coin+"-"+point(r);
       const spendHint=selected?"Only the selected output will be spent.":"Available after 6 confirmations. Combining inputs can link addresses.";
       async function funds(){
-        if(!await chrome.permissions.request({permissions:["unlimitedStorage"]})||!live())throw Error();
+        if(!await chrome.permissions.contains({permissions:["unlimitedStorage"]})||!live())throw Error();
         const endpoint=await connection(coin);
         if(endpoint==="rpc")throw Error("Local RPC is read only. Choose Electrum in Connections to send.");
         const snap=await query(coin,endpoint,"coins",{scripts});
