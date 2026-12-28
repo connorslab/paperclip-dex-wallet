@@ -344,7 +344,7 @@ async function localDraft(pending,event,monero) {
   const localOnly=!monero&&evm&&(!evmPair(pending.offer)||!(await import("./operator-peer.mjs")).privateEvm);
   const payingEvm=!monero&&evm&&!localOnly&&swapUtxo(pending.offer.get);
   const checkGas=payingEvm&&chrome.permissions&&await chrome.permissions.contains({permissions:["unlimitedStorage"]});
-  save.textContent=checkGas?"Check balance and gas":localOnly?"Save estimate only":payingEvm?"Continue to funding":"Review bid";
+  save.textContent=checkGas?"Check balance and gas":localOnly?"Save estimate only":payingEvm?"Continue to funding":monero?"Review swap costs":"Check funds and fees";
   save.disabled=false;
   if(evm){
     $("match-account").hidden=false;
@@ -366,6 +366,7 @@ async function localDraft(pending,event,monero) {
     if(monero&&(section.inert||section.hidden||pending.expires<=Date.now()||(evm&&!check.checked)))return;
     opening=true;
     const label=save.textContent;
+    let retry=false;
     save.disabled=true;
     save.setAttribute("aria-busy","true");
     save.textContent="Checking networks…";
@@ -399,21 +400,27 @@ async function localDraft(pending,event,monero) {
       }
       if(ready?.ready!==true){
         pass.value="";
+        retry=true;
+        const pair=[pay,get].map(c=>c==="USDC"?"USDC (Arc)":c).join(" and ");
         const tips={
-          timeout:"Network checks timed out. Try again.",
-          nodes:"Couldn’t verify the settlement networks. Retry or check Connections.",
-          backup:"Check browser storage for encrypted swap backups.",
-          xmr:"Select Public RPC with fallback in Connections. Monero swaps need two synced nodes.",
-          "xmr-nodes":"Couldn’t confirm the Monero height with two synced nodes. Retry in Connections."
+          timeout:"The "+pair+" check timed out. Retry in a moment.",
+          nodes:"Couldn’t verify "+pair+". Retry in a moment. If it fails again, test this pair in Connections.",
+          backup:"Allow wallet storage and check free space before retrying.",
+          xmr:"Choose Public RPC with fallback for Monero in Connections, then save.",
+          "xmr-nodes":"Two Monero nodes need to agree. Retry in a moment or check Connections."
         };
-        result.textContent=(Object.hasOwn(tips,ready?.reason)?tips[ready.reason]:
-          "Open Connections and check swap setup.")+" No bid or payment was sent. ";
-        const help=document.createElement("a");
-        help.textContent="Setup guide ↗";
-        help.href="https://github.com/connorslab/paperclip-dex-wallet#setup";
-        help.target="_blank";
-        help.rel="noreferrer";
-        result.append(help);
+        const title=document.createElement("strong");
+        title.textContent="No bid or payment sent";
+        const help=document.createElement("button");
+        help.type="button";
+        help.textContent="Close review and open Connections";
+        help.onclick=e=>{
+          if(!e.isTrusted||opening||document.hidden)return;
+          pass.value="";
+          location.replace("settings.html#check-"+pay+"-"+get);
+        };
+        result.replaceChildren(title,Object.hasOwn(tips,ready?.reason)?tips[ready.reason]:
+          "Retry the checks or test this pair in Connections.",help);
         save.disabled=evm&&!check.checked;
         return;
       }
@@ -479,7 +486,7 @@ async function localDraft(pending,event,monero) {
       opening=false;
       if(editor)editor.inert=false;
       save.removeAttribute("aria-busy");
-      save.textContent=label;
+      save.textContent=retry?"Retry checks":label;
       if(!section.hidden&&!save.hidden){
         save.disabled=(evm&&!check.checked)||pending.expires<=Date.now()||!hasOfferTime(pending.offer.expires);
         if(result.textContent)result.scrollIntoView({block:"nearest"});
@@ -520,8 +527,10 @@ async function operatorReview(o, event, pending) {
   const {fundedUtxo}=await import("./operator-peer.mjs");
   if(fundedUtxo){
     const capability=await import("./operator-capability.mjs");
-    $("read-only").textContent=await capability.compatible(o,event,maker,Math.floor(Date.now()/1000),false,pending.requested)
-      ?"Review checks your funds and network fees. No bid is sent."
+    const ready=await capability.compatible(o,event,maker,Math.floor(Date.now()/1000),false,pending.requested);
+    $("read-only").classList.toggle("before-approval",ready);
+    $("read-only").textContent=ready
+      ?"No bid is sent until you choose “Approve swap”."
       :"Review only · The wallet couldn’t verify this maker’s terms.";
   }
   await localDraft(pending,event);

@@ -564,6 +564,10 @@ body.popup:has(#review:not([hidden])){width:420px;max-width:100%;margin-inline:a
 .popup #match-account input{flex:none;width:17px;height:17px;margin:0}
 .popup #private-bid #bid-password{width:100%;padding:9px}
 .popup #private-bid #draft{margin-top:10px;min-height:40px}
+.popup #review #read-only.before-approval{background:#e6f2f4;color:#15465b}
+.popup #draft-result:has(strong){padding:11px 12px;background:#fff1e2;border-radius:10px;color:#723000;line-height:1.5}
+.popup #draft-result strong{display:block;font-size:13px;margin-bottom:3px}
+.popup #draft-result button{display:block;border:0;background:transparent;color:#863300;font-size:12px;text-align:left;text-decoration:underline;text-underline-offset:3px;margin:4px 0 0;padding:0;box-shadow:none}
 .popup #private-bid #draft-result:empty,.popup .swap-flow>.swap-activity>summary{display:none}
 .popup #setup.swap-flow,.popup #setup.swap-flow>.swap-activity{background:none;box-shadow:none;padding:0;border:0;margin:0}
 .popup #setup.swap-flow .swap-back{width:auto;margin-left:auto}

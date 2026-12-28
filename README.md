@@ -89,7 +89,7 @@ Custom wallet queries go directly to your endpoint. If it fails, the wallet wonâ
 | --- | --- |
 | BTC and XBT default wallet queries | dex.paperclip-xbt.xyz to bitcoin.stackwallet.com or pool.paperclip-xbt.xyz respectively |
 | LTC default wallet queries | litecoinspace.org |
-| Independent swap checks, including with custom servers | mempool.space, mempool.guide, mempool.emzy.de, mempool.kilombino.com and api.blockcypher.com |
+| Independent swap checks, including with custom servers | mempool.space, mempool.lazarus-xbt.xyz, mempool.emzy.de, mempool.kilombino.com and api.blockcypher.com |
 | Monero | us.node.monero.one and node.sethforprivacy.com. If a witness is unavailable, the two-source check can restart using xmr.marritt.ca as a replacement. Choose Public RPC with fallback for swaps. |
 | Ethereum and Arc | ethereum-rpc.publicnode.com, ethereum-rpc.polkachu.com, rpc.mainnet.arc.io and arc.drpc.org |
 | Prices | xbt.live and api.coingecko.com |

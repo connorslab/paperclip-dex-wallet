@@ -4,15 +4,20 @@ export const btcFallback = "https://mempool.emzy.de/api";
 export const origins = {
   BTC: "https://mempool.space/api",
   LTC: "https://litecoinspace.org/api",
-  XBT: "https://mempool.guide/api"
+  XBT: "https://mempool.lazarus-xbt.xyz/api"
 };
 
-// Esplora /blocks returns up to ten descending blocks. Reassemble wire
-// headers locally and authenticate them before using any field.
+// Keep the wire header intact for validation against the pinned chain.
 export function wire(b, coin) {
   check(hash(b.previousblockhash) && hash(b.merkle_root) && hash(b.id));
   const x = b.header_v2;
   const extended = coin === "XBT" && b.height >= 961640;
+  // The XBT mempool API includes the complete extended header instead of
+  // the separate header_v2 fields supplied by electrs.
+  if (extended && x === undefined && typeof b.extras?.header === "string") {
+    bytes(b.extras.header,164);
+    return b.extras.header;
+  }
   check(extended === Boolean(x));
   const version = extended ? (b.version | 0x80000000) >>> 0 : b.version >>> 0;
   const time = extended && (x.flags & 4) ? (b.timestamp - x.time_offset) >>> 0 : b.timestamp;

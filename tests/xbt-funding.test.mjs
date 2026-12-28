@@ -20,7 +20,7 @@ const anchor=(await decode("XBT",height,at(height))).digest;
 const status={confirmed:true,block_hash:anchor,block_height:height};
 
 test("XBT wallet funding checks the exact output without walking blocks or trusting old spend reports",async t=>{
-  let tip,rows,spent,lag,badProof,checks=0,opens=0,fees=0;
+  let tip,rows,spent,lag,badProof,missing,checks=0,opens=0,fees=0;
   async function head(h){
     const {time,digest}=await decode("XBT",h,at(h));
     return {height:h,id:digest,time};
@@ -32,20 +32,25 @@ test("XBT wallet funding checks the exact output without walking blocks or trust
     assert.equal(options.method,undefined);
     const {hostname,pathname}=new URL(url);
     const secondary=hostname==="mempool.kilombino.com";
-    assert.ok(secondary||hostname==="mempool.guide");
+    assert.ok(secondary||hostname==="mempool.lazarus-xbt.xyz");
     switch(pathname.slice(5)){
       case "block-height/0":return new Response(genesis.XBT);
       case "block-height/961640":return new Response(fork);
       case "block/"+fork+"/header":return new Response(split.XBT);
       case "blocks":opens++;return Response.json([tip]);
       case "blocks/tip/hash":return new Response(secondary&&lag?anchor:tip.id);
-      case "fee-estimates":fees++;return Response.json({6:1.25});
+      case "fee-estimates":assert.ok(secondary);fees++;return Response.json({6:1.25});
       case "v1/fees/recommended":return Response.json({hourFee:1,minimumFee:1});
       case "tx/"+txid+"/status":return Response.json(status);
       case "tx/"+txid+"/hex":return new Response(raw);
       case "tx/"+txid+"/merkle-proof":return Response.json(badProof?{...proof,pos:2}:proof);
       case "scripthash/"+key+"/utxo":return Response.json(rows);
+      case "tx/"+txid+"/outspends":
+        assert.ok(!secondary);
+        checks++;
+        return Response.json(Array.from({length:missing?index:index+1},(_,i)=>({spent:i!==index})));
       case "tx/"+txid+"/outspend/"+index:
+        assert.ok(secondary);
         checks++;
         return Response.json({spent:!!spent&&secondary});
       default:unexpected.push(pathname);throw Error("Unexpected read");
@@ -67,6 +72,9 @@ test("XBT wallet funding checks the exact output without walking blocks or trust
   await assert.rejects(witness(req));
   assert.equal(checks,4);
   spent=false;
+  missing=true;
+  await assert.rejects(witness(req));
+  missing=false;
   for(const candidates of [[],[match,match],[{...match,value:value+1}],[{...match,vout:index+1}],
     [{...match,status:{confirmed:false}}],[{...match,status:{...status,block_height:height-1}}]]){
     rows=candidates;
@@ -87,4 +95,49 @@ test("XBT wallet funding checks the exact output without walking blocks or trust
   await witness(req);
   assert.deepEqual([opens,fees,checks],[2,2,6]);
   assert.deepEqual(unexpected,[]);
+});
+
+test("XBT mempool pages provide full 164-byte headers and bounded batches",async t=>{
+  const {esplora}=await import("../extension/browser-net/transport.mjs");
+  const page=[];
+  for(let h=height;h>height-15;h--){
+    const s=at(h), {digest,prev,root}=await decode("XBT",h,s);
+    page.push({height:h,id:digest,previousblockhash:prev,merkle_root:root,extras:{header:s}});
+  }
+  t.mock.method(globalThis,"fetch",async (url,options)=>{
+    assert.equal(options.redirect,"error");
+    const path=new URL(url).pathname.slice(5);
+    if(path==="blocks")return Response.json(page);
+    if(path==="block-height/0")return new Response(genesis.XBT);
+    if(path==="block-height/961640")return new Response(fork);
+    if(path==="block/"+fork+"/header")return new Response(split.XBT);
+    throw Error("Unexpected read");
+  });
+  const connect=()=>esplora("XBT");
+  const net=await connect();
+  assert.deepEqual(await net.batch(height-9,10),page.slice(0,10).reverse().map(r=>r.extras.header));
+  page[0].extras.header=page[0].extras.header.slice(0,160);
+  await assert.rejects(connect().then(n=>n.batch(height,1)));
+  page.push(page[0]);
+  await assert.rejects(connect());
+});
+
+test("XBT script snapshots require both providers to account for pending transactions",async t=>{
+  const {snapshot}=await import("../extension/browser-net/xbt-index.mjs");
+  const {reverse}=await import("../extension/browser-net/bytes.mjs");
+  const pending={txid,vin:[],vout:[{scriptpubkey:script,value}],status:{confirmed:false}};
+  let omit=false;
+  t.mock.method(globalThis,"fetch",async url=>{
+    const {hostname,pathname}=new URL(url);
+    if(pathname.endsWith("/txs")){
+      const rows=[{txid:"ab".repeat(32),status:{confirmed:true}}];
+      if(!omit||hostname==="mempool.kilombino.com")rows.push(pending);
+      return Response.json(rows);
+    }
+    assert.equal(pathname,"/api/scripthash/"+key);
+    return Response.json({scripthash:reverse(key),mempool_stats:{tx_count:1}});
+  });
+  assert.equal((await snapshot(script))[0].txid,txid);
+  omit=true;
+  await assert.rejects(snapshot(script));
 });

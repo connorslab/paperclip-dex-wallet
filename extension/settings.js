@@ -222,6 +222,13 @@ function setupCheck(savedRevision){
     note.dataset.state=state;
     note.textContent=message;
   };
+  const route=Array.from(pair.options).find(({value})=>
+    location.hash==="#check-"+value||location.hash==="#check-"+value.split("-").reverse().join("-"));
+  if(route){
+    pair.value=route.value;
+    pair.closest("details").open=true;
+    report("Check this pair, then reopen the offer on the DEX.");
+  }
   pair.onchange=()=>report("");
   check.disabled=false;
   check.onclick=async()=>{

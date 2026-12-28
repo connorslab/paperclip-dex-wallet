@@ -28,19 +28,18 @@ function references(tx,script) {
 }
 
 async function list(base,key,script) {
-  // Kilombino's Electrum adapter returns a reversed hash and a combined
-  // history. Its tx_count is populated even when its TXO counters are zero.
+  // Both Electrum adapters return a reversed hash and a combined
+  // history. Use the pending count even when TXO counters are zero.
   const path=base+"scripthash/"+key;
-  const [stats,rows]=await Promise.all([json(path),json(path+(base===primary?"/txs/mempool":"/txs"))]);
-  check(stats.scripthash===(base===primary?key:reverse(key)));
+  const [stats,rows]=await Promise.all([json(path),json(path+"/txs")]);
+  check(stats.scripthash===reverse(key));
   const count=stats.mempool_stats.tx_count;
   check(integer(count,0,50)&&Array.isArray(rows)&&rows.length<=75);
   const seen=new Set(),pending=[];
   for(const row of rows){
     check(hash(row.txid)&&!seen.has(row.txid)&&typeof row.status.confirmed==="boolean");
     seen.add(row.txid);
-    if(row.status.confirmed)check(base!==primary);
-    else pending.push(references(row,script));
+    if(!row.status.confirmed)pending.push(references(row,script));
   }
   check(pending.length===count);
   return pending.sort((a,b)=>a.txid.localeCompare(b.txid));

@@ -248,7 +248,13 @@ async function scan(net,chain,{anchor,script,type},budget){
 }
 async function availability(coin,chain,txid,index,peer,at,out){
   const path='tx/'+txid+'/outspend/'+index;
-  const primary=lookup(coin,path);
+  // Lazarus reports the complete output list. Select the exact index and
+  // require the independent per-output report to agree as before.
+  const primary=coin==='BTC'?lookup(coin,path):
+    lookup(coin,'tx/'+txid+'/outspends').then(rows=>{
+      check(Array.isArray(rows)&&Object.hasOwn(rows,index));
+      return rows[index];
+    });
   const secondary=coin==='BTC'?primary.then(first=>peer.outspend(path,txid,index,at,chain,out,first)):
     read(xbtPeer+path).then(JSON.parse);
   const reports=await Promise.all([primary,secondary]);
@@ -338,7 +344,7 @@ function perKvb(rate){
 }
 async function policy(coin,peer){
   const [estimates,fees]=await Promise.all([
-    lookup(coin,'fee-estimates'),
+    coin==='BTC'?lookup(coin,'fee-estimates'):read(xbtPeer+'fee-estimates').then(JSON.parse),
     coin==='BTC'?peer.fees():lookup(coin,'v1/fees/recommended')
   ]);
   const floor=Math.max(coin==='BTC'?1000:1,perKvb(fees.minimumFee));

@@ -117,7 +117,10 @@ export async function esplora(coin,origin=origins[coin]) {
     if (coin==="XBT") check((await decode(coin,961640,s)).digest===fork);
   }
   const latest=await json("blocks");
-  check(Array.isArray(latest) && latest.length>0 && latest.length<=10);
+  // Keep ten-block requests compatible with electrs. The XBT mempool API
+  // returns up to 15 entries, of which we only consume the requested range.
+  const pageLimit=coin==="XBT"?15:10;
+  check(Array.isArray(latest) && integer(latest.length,1,pageLimit));
   const {height,id:tip}=latest[0];
   check(integer(height,1,0x7fffffff) && hash(tip));
   if (coin==="LTC") {
@@ -147,7 +150,7 @@ export async function esplora(coin,origin=origins[coin]) {
       const pages=await mapLimit(ends,async h=>{
         const page=h===height ? latest : await shared(base+"blocks/"+h,()=>json("blocks/"+h));
         const len=Math.min(10,h-lo+1);
-        check(Array.isArray(page) && integer(page.length,len,10));
+        check(Array.isArray(page) && integer(page.length,len,pageLimit));
         return page.slice(0,len).map((b,i)=>{
           check(b.height===h-i);
           return wire(b,coin);

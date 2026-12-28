@@ -634,7 +634,7 @@ export function panel(slot,account,record,visible,{el,button},directView){
         buttonQuote.setAttribute("aria-busy",String(on));
         buttonQuote.textContent=on?"Checking funds and fees…":"Review total";
       }
-      // The popup's Review bid action already requested this read. No synthetic
+      // The popup's initial check already requested this read. No synthetic
       // clicks, and never start a Litecoin lookup before its privacy notice.
       if((checkFunding||generation===1&&directView?.review)&&stage==="draft"&&![row.pay,row.asset].includes("LTC")){
         watchDraft(async(raw,live,defer)=>{

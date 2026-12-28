@@ -56,7 +56,7 @@ function replay(t){
   t.mock.method(globalThis,"fetch",async (url,options)=>{
     assert.equal(options.method,undefined);
     const {hostname,pathname}=new URL(url);
-    const coin=["mempool.guide","mempool.kilombino.com"].includes(hostname)?"XBT":"BTC";
+    const coin=["mempool.lazarus-xbt.xyz","mempool.kilombino.com"].includes(hostname)?"XBT":"BTC";
     const h=coin==="BTC"?state.height:986449;
     const path=pathname.slice(5);
     if(hostname==="mempool.emzy.de"){
