@@ -17,7 +17,7 @@ import {walletScript} from "./engine.mjs";
 import {validEntropy,layout,publicAccounts,withAddressKey} from "./vault.mjs";
 import {ed25519} from "./monero-lib.mjs";
 import {withMoneroBidKeys} from "./monero-joint.mjs";
-import {inspectMoneroNegotiation} from "./monero-negotiation.mjs";
+import {inspectMoneroNegotiation,moneroFill} from "./monero-negotiation.mjs";
 import {checkUtxoDeposit} from "./trusted-input.mjs";
 import {openXmrUtxo,xmrUtxoRate,createXmrContract,inspectXmrUtxo,signXmrLock,
   xmrFundingInputs,xmrFundingParent,xmrFundingSize,
@@ -169,6 +169,70 @@ export function planXmrLocks(coin,terms,{free,held}){
   const total=free.reduce((n,r)=>n+BigInt(r.amount),0n);
   const minimum=legs.reduce((n,l)=>n+l.amount+l.service.amount+fee(l.rate,xmrFundingSize(1,true,false)),0n);
   throw Error(total<minimum?"budget":"inputs");
+}
+
+// The site knows the budget, but only the wallet knows which outputs can
+// fund independent locks. Keep the original plan whenever possible. Otherwise
+// compare a combined fill with splits sized to disjoint groups of free coins.
+export function fitXmrBuy(coin,verified,pool){
+  const plan=rows=>planXmrLocks(coin,rows.map(({fill,feeRate})=>({send:fill.send,feeRate})),pool);
+  let failure;
+  try{return {groups:plan(verified)}}catch(e){
+    if(!["inputs","budget","reserved"].includes(e.message))throw e;
+    failure=e;
+  }
+  const gross=fill=>BigInt(fill.send)+coordination(coin,BigInt(fill.send)).amount;
+  const budget=verified.reduce((n,v)=>n+gross(v.fill),0n);
+  const target=verified.reduce((n,v)=>n+BigInt(v.fill.receive),0n);
+  const values=pool.free.map(r=>BigInt(r.amount)).sort((a,b)=>Number(b-a));
+  let best;
+  function consider(offers,buckets){
+    let left=budget,received=0n;
+    const rows=[];
+    for(const [i,{request,feeRate}] of offers.entries()){
+      const o=request.offer;
+      const limit=buckets[i];
+      const network=fee(feeRate,xmrFundingSize(limit.length,true,true));
+      const capacity=limit.reduce((n,v)=>n+v,0n)-network-546n;
+      if(network>100000n||capacity<=0n)continue;
+      const net=(capacity<left?capacity:left)*49n/50n;
+      let amount=net*BigInt(o.receive)/BigInt(o.send);
+      if(amount>BigInt(o.receive))amount=BigInt(o.receive);
+      if(amount>target-received)amount=target-received;
+      if(amount<BigInt(o.minimum)||(!o.variable&&amount!==BigInt(o.receive)))continue;
+      // Rounding at a partial-fill boundary can invalidate this candidate.
+      let fill,cost;
+      try{
+        fill=moneroFill(o,String(amount));
+        cost=gross(fill);
+      }catch{continue}
+      if(cost>left||cost>capacity)continue;
+      rows.push({fill,feeRate});
+      left-=cost;
+      received+=amount;
+    }
+    if(!rows.length||best&&(received<best.received||received===best.received&&left<=best.left))return;
+    let groups;
+    try{groups=plan(rows)}catch(e){
+      if(!["inputs","budget","reserved"].includes(e.message))throw e;
+      return;
+    }
+    best={groups,received,left,rows};
+  }
+  // Try every signed offer alone, including when there is just one input.
+  // Also try progressively wider splits. No unconfirmed change is reused.
+  if(!values.length)throw failure;
+  for(const v of verified)consider([v],[values.slice(0,32)]);
+  for(let n=2;n<=Math.min(verified.length,values.length);n++){
+    const buckets=Array.from({length:n},()=>[]);
+    values.slice(0,n*32).forEach((v,i)=>buckets[i%n].push(v));
+    const offers=verified.slice(0,n);
+    consider(offers,buckets);
+    consider(offers,buckets.reverse());
+  }
+  if(!best)throw failure;
+  return {groups:best.groups,original:{budget:String(budget),receive:String(target)},
+    requests:best.rows.map(({fill})=>({id:fill.id,requested:fill.receive}))};
 }
 async function deposit(raw,c,io,input) {
   const {coin,amount,a}=c;

@@ -37719,6 +37719,72 @@ zoo`.split("\n"));
     const minimum = legs.reduce((n2, l) => n2 + l.amount + l.service.amount + fee2(l.rate, xmrFundingSize(1, true, false)), 0n);
     throw Error(total < minimum ? "budget" : "inputs");
   }
+  function fitXmrBuy(coin, verified, pool) {
+    const plan2 = (rows) => planXmrLocks(coin, rows.map(({ fill, feeRate }) => ({ send: fill.send, feeRate })), pool);
+    let failure;
+    try {
+      return { groups: plan2(verified) };
+    } catch (e) {
+      if (!["inputs", "budget", "reserved"].includes(e.message)) throw e;
+      failure = e;
+    }
+    const gross = (fill) => BigInt(fill.send) + coordination(coin, BigInt(fill.send)).amount;
+    const budget2 = verified.reduce((n2, v) => n2 + gross(v.fill), 0n);
+    const target = verified.reduce((n2, v) => n2 + BigInt(v.fill.receive), 0n);
+    const values = pool.free.map((r) => BigInt(r.amount)).sort((a, b2) => Number(b2 - a));
+    let best;
+    function consider(offers, buckets) {
+      let left = budget2, received = 0n;
+      const rows = [];
+      for (const [i, { request, feeRate }] of offers.entries()) {
+        const o = request.offer;
+        const limit2 = buckets[i];
+        const network = fee2(feeRate, xmrFundingSize(limit2.length, true, true));
+        const capacity = limit2.reduce((n2, v) => n2 + v, 0n) - network - 546n;
+        if (network > 100000n || capacity <= 0n) continue;
+        const net = (capacity < left ? capacity : left) * 49n / 50n;
+        let amount6 = net * BigInt(o.receive) / BigInt(o.send);
+        if (amount6 > BigInt(o.receive)) amount6 = BigInt(o.receive);
+        if (amount6 > target - received) amount6 = target - received;
+        if (amount6 < BigInt(o.minimum) || !o.variable && amount6 !== BigInt(o.receive)) continue;
+        let fill, cost;
+        try {
+          fill = moneroFill(o, String(amount6));
+          cost = gross(fill);
+        } catch {
+          continue;
+        }
+        if (cost > left || cost > capacity) continue;
+        rows.push({ fill, feeRate });
+        left -= cost;
+        received += amount6;
+      }
+      if (!rows.length || best && (received < best.received || received === best.received && left <= best.left)) return;
+      let groups;
+      try {
+        groups = plan2(rows);
+      } catch (e) {
+        if (!["inputs", "budget", "reserved"].includes(e.message)) throw e;
+        return;
+      }
+      best = { groups, received, left, rows };
+    }
+    if (!values.length) throw failure;
+    for (const v of verified) consider([v], [values.slice(0, 32)]);
+    for (let n2 = 2; n2 <= Math.min(verified.length, values.length); n2++) {
+      const buckets = Array.from({ length: n2 }, () => []);
+      values.slice(0, n2 * 32).forEach((v, i) => buckets[i % n2].push(v));
+      const offers = verified.slice(0, n2);
+      consider(offers, buckets);
+      consider(offers, buckets.reverse());
+    }
+    if (!best) throw failure;
+    return {
+      groups: best.groups,
+      original: { budget: String(budget2), receive: String(target) },
+      requests: best.rows.map(({ fill }) => ({ id: fill.id, requested: fill.receive }))
+    };
+  }
   async function deposit(raw, c, io2, input) {
     const { coin, amount: amount6, a } = c;
     const rows = xmrFundingInputs(input);
@@ -41252,17 +41318,27 @@ zoo`.split("\n"));
   async function prepare5(raw, account7, state, live2) {
     const { pending: pending2, peerEvents } = state;
     const { pay, get } = pending2.offer;
-    const verified = await review3(pending2, peerEvents);
+    let verified = await review3(pending2, peerEvents);
     check41(live2());
     const ready = await native6({ type: "wallet-readiness", pay, get });
     check41(ready?.ready, "setup");
     const selected4 = /* @__PURE__ */ new Set(), legs = [], batch = /* @__PURE__ */ new Map();
-    let groups, pool;
+    let groups, pool, original;
     if (get === "XMR" && ["XBT", "BTC", "LTC"].includes(pay) && verified.length > 1) {
       const reserved = await currentReservations();
       pool = await fundingPool(pay, account7, reserved);
       check41(live2());
-      groups = planXmrLocks(pay, verified.map((v) => ({ send: v.fill.send, feeRate: v.feeRate })), pool);
+      const fit = fitXmrBuy(pay, verified, pool);
+      groups = fit.groups;
+      if (fit.requests) {
+        original = fit.original;
+        const legs2 = fit.requests.map(({ id: id5, requested }) => ({
+          offer: pending2.legs.find((l) => l.offer.id === id5).offer,
+          requested
+        }));
+        verified = await review3({ ...pending2, legs: legs2 }, peerEvents);
+        check41(live2());
+      }
     }
     let firstHeight;
     for (const { request, event: event2, xmr, fill } of verified) {
@@ -41319,7 +41395,7 @@ zoo`.split("\n"));
       check41(leg && live2());
       legs.push(leg);
     }
-    return legs;
+    return { legs, original };
   }
   async function externalFunding(raw, legs, live2, expires) {
     const calls = [];
@@ -41400,14 +41476,16 @@ zoo`.split("\n"));
         return await execute2(raw, account7, plan2, valid);
       }
       check41(message.action === "quote");
-      const legs = await prepare5(raw, account7, state, live2);
+      const { legs, original } = await prepare5(raw, account7, state, live2);
       const expires = Math.min(
         p.expires,
         state.viewUntil,
         Date.now() + 6e4,
-        ...legs.map((l, i) => Math.min(l.q.until, l.row.expires * 1e3, (p.legs[i].offer.expires - 119) * 1e3))
+        ...p.legs.map((l) => (l.offer.expires - 119) * 1e3),
+        ...legs.map((l) => Math.min(l.q.until, l.row.expires * 1e3))
       );
       const total = totals(legs), token = crypto.randomUUID();
+      if (original) check41(BigInt(total.debit) - BigInt(total.fees) <= BigInt(original.budget) && BigInt(total.receive) <= BigInt(original.receive));
       check41(live2() && expires > Date.now() + 3e3 && same14((await session7().get("pending")).pending, p));
       prepared = { pending: p, login, expires, legs, total, token };
       return {
@@ -41415,6 +41493,7 @@ zoo`.split("\n"));
         total,
         expires,
         token,
+        original,
         external: !!legs[0].deposit,
         rows: legs.map(({ row: row2, deposit: deposit2 }) => ({
           send: row2.send,

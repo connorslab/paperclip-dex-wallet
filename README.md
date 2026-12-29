@@ -61,6 +61,8 @@ Create a disposable wallet inside the extension. Choose **Create wallet** or **R
 
 Review the combined amount, fees and individual offers in the wallet. One approval covers the listed bids within the displayed limits. Each maker can accept or decline independently. A split order can fill only in part.
 
+When buying Monero with XBT, BTC or LTC, each offer needs separate confirmed inputs. If the original split doesn't fit, the wallet checks the same signed offers for a different split or a single fill within your budget. Check the revised amounts before choosing **Approve adjusted buy**. Closing the review sends no bid.
+
 When paying ETH or Arc USDC for BTC, LTC or XBT, or paying BTC, XBT or LTC for Monero, choose at least eight hours. For BTC or XBT to another Bitcoin-style coin, allow at least six hours.
 
 Keep the browser open and wallet unlocked. Follow each bid in **Swaps**. If a bid is delayed, check its saved status before starting another order. Each funded swap has its own deadlines and recovery steps.

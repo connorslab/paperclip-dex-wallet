@@ -29,7 +29,7 @@ export async function smartReview(pending,reviewKey,discard){
   const record=await storage();
   const ready=record&&await unlocked(record);
   pass.parentElement.hidden=!!ready||!record;
-  let token,timer;
+  let token,timer,count;
   const request=async action=>chrome.runtime.sendMessage({type:"smart-decision",review:pending.expires,action,token});
   function button(text,fn){
     action.disabled=false;action.textContent=text;
@@ -77,7 +77,8 @@ export async function smartReview(pending,reviewKey,discard){
     if(readingDetails)action.focus();
     watchDeadline();
   }
-  function display({total:t,rows,external}){
+  function display({total:t,rows,external,original}){
+    count=rows.length;
     const banner=el("div","","smart-amounts");
     for(const [text,c,value] of [["Maximum debit",pay,show(t.debit,pay,evm(pay))],["Receive before fees",get,show(t.receive,get)]]){
       const row=el("div"),img=el("img");img.alt="";img.src=c+".png";
@@ -89,7 +90,7 @@ export async function smartReview(pending,reviewKey,discard){
     };
     const detail=el("details");
     detail.open=!!external;
-    detail.append(el("summary",n+" offers · "+asset(pay)+" → "+asset(get)));
+    detail.append(el("summary",count+(count===1?" offer":" offers")+" · "+asset(pay)+" → "+asset(get)));
     for(const [i,r] of rows.entries()){
       detail.append(line("Swap "+(i+1),show(r.send,pay)+" → "+show(r.receive,get)));
       if(!external)detail.append(el("code",r.offer));
@@ -118,7 +119,16 @@ export async function smartReview(pending,reviewKey,discard){
       summary.append(detail,ids);
     }else summary.append(detail);
     status.textContent="";
-    $("draft-result").textContent="One approval sends encrypted bids over public Nostr and authorizes automatic locks, fees, claims and refunds. Swaps can fill separately."+
+    if(original){
+      const less=BigInt(t.receive)<BigInt(original.receive);
+      status.textContent=(count===1?"Using one offer":"Adjusted split")+" to fit your confirmed "+pay+
+        (less?". You’ll receive less XMR than requested.":". Same XMR amount.");
+      if(less)summary.prepend(line("Original receive",show(original.receive,get)));
+      summary.prepend(line("Original pay before network fees",show(original.budget,pay)));
+      detail.open=true;
+    }
+    $("draft-result").textContent="One approval sends "+(count===1?"one encrypted bid":"encrypted bids")+
+      " over public Nostr and authorizes automatic locks, fees, claims and refunds."+(count===1?"":" Swaps can fill separately.")+
       (external?" Your external wallet confirms the deposit and its network fee.":"");
   }
   async function prepare(){
@@ -139,7 +149,7 @@ export async function smartReview(pending,reviewKey,discard){
       if(Date.now()>=q.expires)return unavailable("quote");
       display(q);token=q.token;action.dataset.external=String(q.external);
       const until=Math.min(q.expires,deadline);
-      button(q.external?"Fund & approve Smart Buy":"Approve Smart Buy",()=>commit(until));
+      button(q.external?"Fund & approve Smart Buy":q.original?"Approve adjusted buy":"Approve Smart Buy",()=>commit(until));
       timer=setTimeout(()=>unavailable("quote"),until-Date.now());
     }catch{unavailable(pass.parentElement.hidden?"changed":"unlock")}
   }
@@ -161,11 +171,11 @@ export async function smartReview(pending,reviewKey,discard){
     for(const item of [...summary.children])if(item!==detail)totals.append(item);
     label.after(totals);
     const result=response?.result;
-    if(result==="processed"&&response.count===n)status.textContent=n+" bids sent. Keep the browser open for automatic settlement.";
+    if(result==="processed"&&response.count===count)status.textContent=count+(count===1?" bid":" bids")+" sent. Keep the browser open for automatic settlement.";
     else if(result==="funding")status.textContent="Waiting for confirmed deposits. The wallet will start each bid automatically.";
     else if(result==="unsupported")status.textContent="Your wallet doesn’t support atomic batch payments. No transfer requested. Choose a single offer.";
     else if(result==="connect")status.textContent="Reconnect the same account on the DEX. No deposit requested.";
-    else if(result==="processed"&&response.count>0)status.textContent=response.count+" of "+n+" bids confirmed sent. Check Swap activity before retrying.";
+    else if(result==="processed"&&response.count>0)status.textContent=response.count+" of "+count+" bids confirmed sent. Check Swap activity before retrying.";
     else if(result==="declined")status.textContent="Funding declined. No bids sent.";
     else status.textContent="Check each swap in Swap activity before retrying. Some requests may have gone through.";
     $("discard").textContent="Done";$("discard").onclick=discard;

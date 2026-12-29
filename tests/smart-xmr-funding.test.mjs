@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {planXmrLocks} from "../extension/operator-xmr-chain.mjs";
+import {planXmrLocks,fitXmrBuy} from "../extension/operator-xmr-chain.mjs";
+import {moneroFill} from "../extension/monero-negotiation.mjs";
+import {coordination} from "../extension/preflight.mjs";
 import {smartFailure} from "../extension/smart-failure.mjs";
 import {fundingPool} from "../extension/operator-settle.mjs";
 
@@ -9,6 +11,40 @@ const rows=(...values)=>values.map((n,vout)=>({txid,vout,amount:String(n)}));
 const terms=(...values)=>values.map(n=>({send:String(n),feeRate:"2000"}));
 
 for(const coin of ["XBT","BTC","LTC"]){
+  test(coin+" Smart Buy fits signed Monero offers within the original Max budget",()=>{
+    const leg=(id,send,requested,variable=true)=>{
+      const offer={id,pay:coin,get:"XMR",send:String(send),receive:String(BigInt(send)*4000n),
+        minimum:String(variable?20000000000n:BigInt(send)*4000n),variable,flexible:false};
+      const request={offer,requested:String(BigInt(requested)*4000n)};
+      return {request,fill:moneroFill(offer,request.requested),feeRate:"2000"};
+    };
+    const legs=[leg("small",10000000,10000000),leg("large",35000000,16589776)];
+    const fit=(free,held=[],order=legs)=>fitXmrBuy(coin,order,{free,held});
+    const free=rows(11636019,15498120);
+    const original=structuredClone(legs);
+    const full=fit(free);
+    assert.deepEqual(full.requests,[{id:"large",requested:String(26589776n*4000n)}]);
+    assert.deepEqual(full.groups,[[point(1),point(0)]]);
+    assert.deepEqual(fit(rows(27134139)).groups,[[point(0)]]);
+    assert.deepEqual(legs,original);
+    assert.equal(fit(rows(12000000,18000000)).requests,undefined);
+    assert.throws(()=>fit([],free),/reserved/);
+    assert.throws(()=>fit(rows(1,2)),/budget/);
+    assert.throws(()=>fit(rows(4000000,4000000),[],[
+      leg("a",10000000,10000000,false),leg("b",17000000,17000000,false)
+    ]),/budget/);
+    const smaller=fit(rows(10000000,13000000),[],[legs[0],leg("large",17000000,16589776)]);
+    assert.equal(smaller.requests.length,2);
+    assert.equal(new Set(smaller.groups.flat()).size,2);
+    let spend=0n,receive=0n;
+    for(const {id,requested} of smaller.requests){
+      const offer=legs.find(l=>l.request.offer.id===id).request.offer;
+      const net=BigInt(moneroFill(offer,requested).send);
+      spend+=net+coordination(coin,net).amount;
+      receive+=BigInt(requested);
+    }
+    assert.ok(spend<=BigInt(smaller.original.budget)&&receive<BigInt(smaller.original.receive));
+  });
   test(coin+" Smart Buy keeps each Monero lock separate, including multi-input locks",()=>{
     const plan=(terms,free,held=[])=>planXmrLocks(coin,terms,{free,held});
     const order=terms(10000000,16589776);

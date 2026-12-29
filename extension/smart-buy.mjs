@@ -17,7 +17,7 @@ import {checkListing} from "./listing.mjs";
 import {depositKey} from "./settlement-deposit.mjs";
 import {feePreview} from "./operator-fees.mjs";
 import {fundingPool} from "./operator-settle.mjs";
-import {planXmrLocks} from "./operator-xmr-chain.mjs";
+import {fitXmrBuy} from "./operator-xmr-chain.mjs";
 
 const check=(ok,reason="changed")=>{if(!ok)throw Error(reason)};
 const evm=c=>c==="ETH"||c==="USDC";
@@ -98,17 +98,26 @@ async function review(pending,events){
 async function prepare(raw,account,state,live){
   const {pending,peerEvents}=state;
   const {pay,get}=pending.offer;
-  const verified=await review(pending,peerEvents);
+  let verified=await review(pending,peerEvents);
   check(live());
   const ready=await native({type:"wallet-readiness",pay,get});
   check(ready?.ready,"setup");
   const selected=new Set(),legs=[],batch=new Map();
-  let groups,pool;
+  let groups,pool,original;
   if(get==="XMR"&&["XBT","BTC","LTC"].includes(pay)&&verified.length>1){
     const reserved=await currentReservations();
     pool=await fundingPool(pay,account,reserved);
     check(live());
-    groups=planXmrLocks(pay,verified.map(v=>({send:v.fill.send,feeRate:v.feeRate})),pool);
+    const fit=fitXmrBuy(pay,verified,pool);
+    groups=fit.groups;
+    if(fit.requests){
+      original=fit.original;
+      const legs=fit.requests.map(({id,requested})=>({
+        offer:pending.legs.find(l=>l.offer.id===id).offer,requested
+      }));
+      verified=await review({...pending,legs},peerEvents);
+      check(live());
+    }
   }
   let firstHeight;
   for(const {request,event,xmr,fill} of verified){
@@ -172,7 +181,7 @@ async function prepare(raw,account,state,live){
     });
     check(leg&&live());legs.push(leg);
   }
-  return legs;
+  return {legs,original};
 }
 
 async function externalFunding(raw,legs,live,expires){
@@ -267,13 +276,16 @@ export async function smartAction(message){
       return await execute(raw,account,plan,valid);
     }
     check(message.action==="quote");
-    const legs=await prepare(raw,account,state,live);
+    const {legs,original}=await prepare(raw,account,state,live);
     const expires=Math.min(p.expires,state.viewUntil,Date.now()+60000,
-      ...legs.map((l,i)=>Math.min(l.q.until,l.row.expires*1000,(p.legs[i].offer.expires-119)*1000)));
+      ...p.legs.map(l=>(l.offer.expires-119)*1000),
+      ...legs.map(l=>Math.min(l.q.until,l.row.expires*1000)));
     const total=totals(legs),token=crypto.randomUUID();
+    if(original)check(BigInt(total.debit)-BigInt(total.fees)<=BigInt(original.budget)&&
+      BigInt(total.receive)<=BigInt(original.receive));
     check(live()&&expires>Date.now()+3000&&same((await session().get("pending")).pending,p));
     prepared={pending:p,login,expires,legs,total,token};
-    return {result:"quote",total,expires,token,external:!!legs[0].deposit,
+    return {result:"quote",total,expires,token,original,external:!!legs[0].deposit,
       rows:legs.map(({row,deposit})=>({send:row.send,receive:row.receive,offer:row.offer,
         to:row.settlementAccount?.address,deposit:deposit?String(deposit.shortfall):undefined}))};
   }finally{chrome.storage.onChanged.removeListener(monitor);raw?.fill(0)}
