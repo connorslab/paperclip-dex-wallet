@@ -113,6 +113,63 @@ function quote(amount,total,rate,service,count) {
   if(total===amount+exact && exact<=100000n)return exact;
   if(total>=amount+withChange+546n && withChange<=100000n)return withChange;
 }
+
+// A split needs independent locks. A different offer cannot use the first
+// lock's change. Plan from verified terms before writing any drafts. These
+// are selection hints only, never a substitute for deposit() proofs.
+export function planXmrLocks(coin,terms,{free,held}){
+  const legs=terms.map(({send,feeRate},index)=>{
+    const amount=BigInt(send),service=coordination(coin,amount);
+    return {index,amount,service,rate:BigInt(feeRate)};
+  });
+  const point=r=>r.txid+":"+r.vout;
+  function choose(leg,available,bestFit){
+    const {amount,service,rate}=leg;
+    const fits=(value,count)=>quote(amount,value,rate,service,count);
+    const single=available.find(r=>fits(BigInt(r.amount),1));
+    if(single)return [point(single)];
+    let total=0n;
+    const group=[];
+    while(available.length&&group.length<32){
+      // A smaller last input can leave the next lock enough to settle.
+      // Use the same descending input order as the transaction builder.
+      if(bestFit&&group.length){
+        const last=available.find(r=>fits(total+BigInt(r.amount),group.length+1));
+        if(last)return [...group,point(last)];
+      }
+      const r=available.pop();
+      group.push(point(r));
+      total+=BigInt(r.amount);
+      if(fits(total,group.length))return group;
+    }
+  }
+  function allocate(rows){
+    if(rows.length<legs.length)return;
+    const sorted=rows.slice().sort((a,b)=>Number(BigInt(a.amount)-BigInt(b.amount))||
+      a.txid.localeCompare(b.txid)||a.vout-b.vout);
+    // Preserve the requested order in the result, even when the largest
+    // lock needs first choice to avoid stranding several smaller outputs.
+    const largest=legs.slice().sort((a,b)=>Number(b.amount-a.amount));
+    for(const [order,bestFit] of [[legs,false],[largest,true],[legs,true]]){
+      const groups=[],used=new Set();
+      for(const leg of order){
+        const available=sorted.filter(r=>!used.has(point(r)));
+        const group=choose(leg,available,bestFit);
+        if(!group)break;
+        groups[leg.index]=group;
+        for(const id of group)used.add(id);
+      }
+      if(groups.filter(Boolean).length===legs.length)return groups;
+    }
+  }
+  const groups=allocate(free);
+  if(groups)return groups;
+  // Only use held outputs to explain a shortfall. Never return them.
+  if(held.length&&(!free.length||allocate(free.concat(held))))throw Error("reserved");
+  const total=free.reduce((n,r)=>n+BigInt(r.amount),0n);
+  const minimum=legs.reduce((n,l)=>n+l.amount+l.service.amount+fee(l.rate,xmrFundingSize(1,true,false)),0n);
+  throw Error(total<minimum?"budget":"inputs");
+}
 async function deposit(raw,c,io,input) {
   const {coin,amount,a}=c;
   const rows=xmrFundingInputs(input);

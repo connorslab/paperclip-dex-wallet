@@ -434,11 +434,21 @@ async function fundingCandidates(coin,account,progress){
 
 // A read-only budget uses the same six-confirmation inventory as bidding.
 // Fetch reservation flags together instead of one storage call per output.
-export async function fundingInventory(coin,account,excluded){
+export async function fundingPool(coin,account,excluded){
   const {candidates,rate}=await fundingCandidates(coin,account);
-  const rows=[...candidates.values()].filter(r=>!excluded.has(outpoint(r)));
+  const rows=[...candidates.values()];
   const flags=await chrome.storage.local.get(rows.flatMap(r=>[reservation(coin,r),frozen(coin,r)]));
-  return {rate,values:rows.filter(r=>!flags[reservation(coin,r)]&&!flags[frozen(coin,r)]).map(r=>BigInt(r.amount))};
+  const free=[],held=[];
+  for(const r of rows){
+    if(flags[frozen(coin,r)])continue;
+    if(excluded.has(outpoint(r))||flags[reservation(coin,r)])held.push(r);
+    else free.push(r);
+  }
+  return {rate,free,held};
+}
+export async function fundingInventory(coin,account,excluded){
+  const {rate,free}=await fundingPool(coin,account,excluded);
+  return {rate,values:free.map(r=>BigInt(r.amount))};
 }
 
 // Prefer a single output, then take the largest eligible outputs first to

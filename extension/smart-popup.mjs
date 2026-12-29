@@ -47,7 +47,9 @@ export async function smartReview(pending,reviewKey,discard){
     clearTimeout(timer);token=null;summary.replaceChildren();$("draft-result").textContent="";
     if(Date.now()>=deadline)reason=Date.now()<pending.expires?"cutoff":"expired";
     const messages={
-      inputs:"Each swap needs separate confirmed inputs. Try fewer offers or a smaller amount.",
+      inputs:"Each offer needs separate confirmed "+pay+" funds. Try Single or lower the amount.",
+      budget:"Leave room for each "+pay+" lock fee and change. Lower the amount on the DEX.",
+      reserved:"Some "+pay+" is reserved for another transaction. Check Swap activity and use Max for available funds.",
       balance:"Unlocked XMR doesn’t cover the whole plan. Try a smaller amount.",
       setup:"Check both networks and your swap setup in Connections.",
       existing:"An offer already has a different saved swap. Check Swap activity.",

@@ -35914,6 +35914,7 @@ zoo`.split("\n"));
     confirmedSpend: () => confirmedSpend,
     discardUnsignedAttempt: () => discardUnsignedAttempt,
     fundingInventory: () => fundingInventory,
+    fundingPool: () => fundingPool,
     fundingTimeLeft: () => fundingTimeLeft,
     monitor: () => monitor,
     prepare: () => prepare3,
@@ -36333,11 +36334,21 @@ zoo`.split("\n"));
     }
     return { candidates, rate };
   }
-  async function fundingInventory(coin, account7, excluded) {
+  async function fundingPool(coin, account7, excluded) {
     const { candidates, rate } = await fundingCandidates(coin, account7);
-    const rows = [...candidates.values()].filter((r) => !excluded.has(outpoint(r)));
+    const rows = [...candidates.values()];
     const flags = await chrome.storage.local.get(rows.flatMap((r) => [reservation(coin, r), frozen(coin, r)]));
-    return { rate, values: rows.filter((r) => !flags[reservation(coin, r)] && !flags[frozen(coin, r)]).map((r) => BigInt(r.amount)) };
+    const free = [], held2 = [];
+    for (const r of rows) {
+      if (flags[frozen(coin, r)]) continue;
+      if (excluded.has(outpoint(r)) || flags[reservation(coin, r)]) held2.push(r);
+      else free.push(r);
+    }
+    return { rate, free, held: held2 };
+  }
+  async function fundingInventory(coin, account7, excluded) {
+    const { rate, free } = await fundingPool(coin, account7, excluded);
+    return { rate, values: free.map((r) => BigInt(r.amount)) };
   }
   async function selectInput(s, { candidates, rate }, selected4, minRate = 0) {
     const { pay: coin, send: send2 } = s.approved, amount6 = BigInt(send2);
@@ -37660,6 +37671,53 @@ zoo`.split("\n"));
     const withChange = fee2(rate, xmrFundingSize(count2, service, true));
     if (total === amount6 + exact && exact <= 100000n) return exact;
     if (total >= amount6 + withChange + 546n && withChange <= 100000n) return withChange;
+  }
+  function planXmrLocks(coin, terms9, { free, held: held2 }) {
+    const legs = terms9.map(({ send: send2, feeRate }, index) => {
+      const amount6 = BigInt(send2), service = coordination(coin, amount6);
+      return { index, amount: amount6, service, rate: BigInt(feeRate) };
+    });
+    const point4 = (r) => r.txid + ":" + r.vout;
+    function choose(leg, available3, bestFit) {
+      const { amount: amount6, service, rate } = leg;
+      const fits = (value2, count2) => quote(amount6, value2, rate, service, count2);
+      const single = available3.find((r) => fits(BigInt(r.amount), 1));
+      if (single) return [point4(single)];
+      let total2 = 0n;
+      const group = [];
+      while (available3.length && group.length < 32) {
+        if (bestFit && group.length) {
+          const last = available3.find((r2) => fits(total2 + BigInt(r2.amount), group.length + 1));
+          if (last) return [...group, point4(last)];
+        }
+        const r = available3.pop();
+        group.push(point4(r));
+        total2 += BigInt(r.amount);
+        if (fits(total2, group.length)) return group;
+      }
+    }
+    function allocate(rows) {
+      if (rows.length < legs.length) return;
+      const sorted = rows.slice().sort((a, b2) => Number(BigInt(a.amount) - BigInt(b2.amount)) || a.txid.localeCompare(b2.txid) || a.vout - b2.vout);
+      const largest = legs.slice().sort((a, b2) => Number(b2.amount - a.amount));
+      for (const [order3, bestFit] of [[legs, false], [largest, true], [legs, true]]) {
+        const groups2 = [], used = /* @__PURE__ */ new Set();
+        for (const leg of order3) {
+          const available3 = sorted.filter((r) => !used.has(point4(r)));
+          const group = choose(leg, available3, bestFit);
+          if (!group) break;
+          groups2[leg.index] = group;
+          for (const id5 of group) used.add(id5);
+        }
+        if (groups2.filter(Boolean).length === legs.length) return groups2;
+      }
+    }
+    const groups = allocate(free);
+    if (groups) return groups;
+    if (held2.length && (!free.length || allocate(free.concat(held2)))) throw Error("reserved");
+    const total = free.reduce((n2, r) => n2 + BigInt(r.amount), 0n);
+    const minimum = legs.reduce((n2, l) => n2 + l.amount + l.service.amount + fee2(l.rate, xmrFundingSize(1, true, false)), 0n);
+    throw Error(total < minimum ? "budget" : "inputs");
   }
   async function deposit(raw, c, io2, input) {
     const { coin, amount: amount6, a } = c;
@@ -41155,7 +41213,7 @@ zoo`.split("\n"));
       const result = xmr ? await reviewMoneroEntry(request, event2) : await reviewMarket(request, event2);
       check41(result.fill && !result.reason && !result.needsAccount && result.fill.receive === l.requested, "offer");
       if (!xmr) check41(await compatible(o, event2, result.maker, Math.floor(Date.now() / 1e3), true, l.requested), "offer");
-      legs.push({ request, event: event2, xmr, fill: result.fill });
+      legs.push({ request, event: event2, xmr, fill: result.fill, feeRate: result.feeRate });
     }
     return legs;
   }
@@ -41167,6 +41225,13 @@ zoo`.split("\n"));
     const ready = await native6({ type: "wallet-readiness", pay, get });
     check41(ready?.ready, "setup");
     const selected4 = /* @__PURE__ */ new Set(), legs = [], batch = /* @__PURE__ */ new Map();
+    let groups, pool;
+    if (get === "XMR" && ["XBT", "BTC", "LTC"].includes(pay) && verified.length > 1) {
+      const reserved = reservedInputs((await session7().get("lockGrants")).lockGrants);
+      pool = await fundingPool(pay, account7, reserved);
+      check41(live2());
+      groups = planXmrLocks(pay, verified.map((v) => ({ send: v.fill.send, feeRate: v.feeRate })), pool);
+    }
     let firstHeight;
     for (const { request, event: event2, xmr, fill } of verified) {
       const id5 = fill.id;
@@ -41191,6 +41256,13 @@ zoo`.split("\n"));
         check41(live2());
         const used = reservedInputs((await session7().get("lockGrants")).lockGrants);
         reserve(selected4, used);
+        if (groups) {
+          const wanted = new Set(groups[legs.length]);
+          for (const r of pool.free) {
+            const key2 = r.txid + ":" + r.vout;
+            if (!wanted.has(key2)) used.add(key2);
+          }
+        }
         const excluded = [...used];
         let q, deposit2;
         if (evm2(pay) && !xmr) {
@@ -41207,6 +41279,7 @@ zoo`.split("\n"));
           }
         } else q = await lockQuote(raw, row2, account7, void 0, void 0, used, batch);
         if (!evm2(pay) && pay !== "XMR") check41(points(q).length, "inputs");
+        if (groups) check41(same14(points(q), groups[legs.length]), "inputs");
         reserve(points(q), used);
         for (const id6 of points(q)) selected4.add(id6);
         return { row: row2, q, deposit: deposit2, excluded };
@@ -41344,6 +41417,8 @@ zoo`.split("\n"));
       init_listing();
       init_settlement_deposit();
       init_operator_fees();
+      init_operator_settle();
+      init_operator_xmr_chain();
       check41 = (ok, reason = "changed") => {
         if (!ok) throw Error(reason);
       };
@@ -41714,6 +41789,25 @@ zoo`.split("\n"));
     });
   }
 
+  // smart-failure.mjs
+  function smartFailure(error) {
+    if (["external", "setup", "inputs", "balance", "existing", "deposit", "offer", "budget", "reserved"].includes(error?.message))
+      return error.message;
+    switch (error?.code) {
+      case "NO_SPENDABLE_INPUTS":
+      case "XMR_LOCK_INPUTS":
+        return "inputs";
+      case "XMR_LOCK_BUDGET":
+        return "budget";
+      case "XMR_TIP":
+        return "setup";
+      case "SAVED_MONERO_SWAP":
+        return "existing";
+      default:
+        return "changed";
+    }
+  }
+
   // operator-watch.mjs
   chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     if (msg?.type !== "wallet-balances" || sender.id !== chrome.runtime.id || !["wallet.html", "popup.html"].some((page) => sender.url?.split("#")[0] === chrome.runtime.getURL(page)) || !msg.scanId || !["restore", "auto", "manual"].includes(msg.mode)) return;
@@ -41745,7 +41839,7 @@ zoo`.split("\n"));
       if (!lock3) return { result: "busy" };
       const { smartAction: smartAction2 } = await Promise.resolve().then(() => (init_smart_buy(), smart_buy_exports));
       return smartAction2(msg);
-    }).then(reply, (error) => reply({ result: "failed", reason: ["external", "setup", "inputs", "balance", "existing", "deposit", "offer"].includes(error.message) ? error.message : error.code === "NO_SPENDABLE_INPUTS" ? "inputs" : "changed" }));
+    }).then(reply, (error) => reply({ result: "failed", reason: smartFailure(error) }));
     return true;
   });
   var alarm = "paperclip-swap-watch";

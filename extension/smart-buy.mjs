@@ -16,6 +16,8 @@ import {compatible} from "./operator-capability.mjs";
 import {checkListing} from "./listing.mjs";
 import {depositKey} from "./settlement-deposit.mjs";
 import {feePreview} from "./operator-fees.mjs";
+import {fundingPool} from "./operator-settle.mjs";
+import {planXmrLocks} from "./operator-xmr-chain.mjs";
 
 const check=(ok,reason="changed")=>{if(!ok)throw Error(reason)};
 const evm=c=>c==="ETH"||c==="USDC";
@@ -77,7 +79,7 @@ async function review(pending,events){
     const result=xmr?await reviewMoneroEntry(request,event):await reviewMarket(request,event);
     check(result.fill&&!result.reason&&!result.needsAccount&&result.fill.receive===l.requested,"offer");
     if(!xmr)check(await compatible(o,event,result.maker,Math.floor(Date.now()/1000),true,l.requested),"offer");
-    legs.push({request,event,xmr,fill:result.fill});
+    legs.push({request,event,xmr,fill:result.fill,feeRate:result.feeRate});
   }
   return legs;
 }
@@ -89,6 +91,13 @@ async function prepare(raw,account,state,live){
   const ready=await native({type:"wallet-readiness",pay,get});
   check(ready?.ready,"setup");
   const selected=new Set(),legs=[],batch=new Map();
+  let groups,pool;
+  if(get==="XMR"&&["XBT","BTC","LTC"].includes(pay)&&verified.length>1){
+    const reserved=reservedInputs((await session().get("lockGrants")).lockGrants);
+    pool=await fundingPool(pay,account,reserved);
+    check(live());
+    groups=planXmrLocks(pay,verified.map(v=>({send:v.fill.send,feeRate:v.feeRate})),pool);
+  }
   let firstHeight;
   for(const {request,event,xmr,fill} of verified){
     const id=fill.id;
@@ -121,6 +130,13 @@ async function prepare(raw,account,state,live){
       // A retry may just have retired the previous bid's reservation.
       const used=reservedInputs((await session().get("lockGrants")).lockGrants);
       reserve(selected,used);
+      if(groups){
+        const wanted=new Set(groups[legs.length]);
+        for(const r of pool.free){
+          const key=r.txid+":"+r.vout;
+          if(!wanted.has(key))used.add(key);
+        }
+      }
       const excluded=[...used];
       let q,deposit;
       if(evm(pay)&&!xmr){
@@ -137,6 +153,7 @@ async function prepare(raw,account,state,live){
         }
       }else q=await lockQuote(raw,row,account,undefined,undefined,used,batch);
       if(!evm(pay)&&pay!=="XMR")check(points(q).length,"inputs");
+      if(groups)check(same(points(q),groups[legs.length]),"inputs");
       reserve(points(q),used);
       for(const id of points(q))selected.add(id);
       return {row,q,deposit,excluded};

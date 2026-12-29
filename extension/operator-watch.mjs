@@ -6,6 +6,7 @@ import {resumeDrafts,reader} from "./operator-peer.mjs";
 import {canPoll,pollSwap,withSwapLock} from "./operator-poll.mjs";
 
 import {dashboardBalances} from "./portfolio.mjs";
+import {smartFailure} from "./smart-failure.mjs";
 
 
 // Let a requested read finish if the user closes the popup. Resolve both the
@@ -52,8 +53,7 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
     if(!lock)return {result:"busy"};
     const {smartAction}=await import("./smart-buy.mjs");
     return smartAction(msg);
-  }).then(reply,error=>reply({result:"failed",reason:["external","setup","inputs","balance","existing","deposit","offer"].includes(error.message)?
-    error.message:error.code==="NO_SPENDABLE_INPUTS"?"inputs":"changed"}));
+  }).then(reply,error=>reply({result:"failed",reason:smartFailure(error)}));
   return true;
 });
 
