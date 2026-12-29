@@ -294,6 +294,16 @@ async function trace(c,io) {
     lockTxid:lock.txid,lockDepth:first.depth,observed:c.observed};
 }
 
+// Read-only evidence for a legacy pending lock after its funding cutoff.
+// Never authorize a late signature, release a reservation or infer finality.
+export async function pendingXmrInputs(raw,session,io){
+  const c=context(session);
+  check(c.role==="leader"&&now()>=session.deadline&&session.stage==="chain lock pending",
+    "not an expired funding check");
+  const result=await deposit(raw,c,io,session.funding);
+  return result.observed;
+}
+
 export async function readXmrChain(raw,session,io) {
   const c=context(session);
   await bind(raw,c,io);
@@ -401,6 +411,20 @@ async function sign(raw,c,plan,keys) {
   check(signed.txid===expectedTxid&&transaction(unhex(signed.raw)).id===expectedTxid,"signed txid");
   return signed;
 }
+// On an automatic first funding attempt the user already approved the
+// exact inputs, fee and terms. Build one verified plan immediately before
+// signing and require the caller to match it to that approval. The worker
+// independently rebuilds the plan again after the encrypted backup.
+export async function prepareXmrFunding(raw,session,io,approve){
+  const c=context(session);
+  const plan=await prepare(raw,c,"lock",io);
+  const guard=await approve(structuredClone(plan));
+  await current(c,"lock",guard,"sign");
+  const signed=await usingKeys(raw,c,keys=>sign(raw,c,plan,keys));
+  await current(c,"lock",guard,"after");
+  return {plan,signed};
+}
+
 export async function signXmrChain(raw,session,review,io,recheck) {
   const c=context(session), approved=structuredClone(review), {kind}=approved;
   check(kind!=="xmrLock","XMR lock is read only");

@@ -141,6 +141,8 @@ async function wallet(msg) {
     }
     if (op==="swap-history") return {rows:await history(net,await keyFor(script),128)};
     if (submit) {
+      // Connecting and verifying headers can use up the remaining bid time.
+      if(msg.sendBy!==undefined)check(Number.isSafeInteger(msg.sendBy)&&Date.now()<msg.sendBy*1000);
       check(await broadcast(msg.raw)===expected);
       return {txid:expected};
     }

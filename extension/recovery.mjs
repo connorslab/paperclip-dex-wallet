@@ -234,7 +234,7 @@ async function readOperators(entropy,project,onUnreadable) {
 // The only public marker is a boolean. Never put swap IDs, deadlines or
 // decryption keys in browser storage for the toolbar or a background task.
 const reminderLock="paperclip-swap-attention";
-const needsAttention=stage=>!["draft","draft cancelled","owner refunded","recovered","BTC received","XBT received","LTC received","ETH received","USDC received","XMR received"].includes(stage);
+const needsAttention=stage=>!["draft","funding expired","draft cancelled","owner refunded","recovered","BTC received","XBT received","LTC received","ETH received","USDC received","XMR received"].includes(stage);
 async function reconcileReminder(entropy,network){
   const storage=globalThis.chrome?.storage?.local;
   if(!storage)return;

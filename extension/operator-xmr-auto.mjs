@@ -15,7 +15,7 @@ import {quoteXmrEvm,advanceXmrEvm,expiredXmrEvmBid} from "./operator-xmr-evm-ste
 const check=ok=>{if(!ok)throw Error("Monero settlement unavailable")};
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const session=()=>chrome.storage.session;
-const finished=s=>s.stage==="draft cancelled"||s.stage==="counterparty swipe"||
+const finished=s=>s.stage==="funding expired"||s.stage==="draft cancelled"||s.stage==="counterparty swipe"||
   (s.approved.kind===7?s.evmComplete===true:s.stage==="recovered"||s.stage===s.approved.get+" received");
 const returnOnly=s=>s?.approved?.kind===7&&(s.xmrEvm?.expiredBid===true||expiredXmrEvmBid(s));
 async function authorized(id,until,before){

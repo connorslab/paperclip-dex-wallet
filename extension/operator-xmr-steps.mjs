@@ -14,7 +14,7 @@ import {coordination} from "./preflight.mjs";
 import {feePreview} from "./operator-fees.mjs";
 import {observeMonero,moneroStatus} from "./operator-xmr-wallet.mjs";
 import {xmrUtxoRate,xmrFundingInputs,xmrFundingSize} from "./operator-xmr-utxo.mjs";
-import {selectXmrFunding,planXmrChain,signXmrChain,readXmrChain,recoverXmrChainShare}
+import {selectXmrFunding,prepareXmrFunding,pendingXmrInputs,planXmrChain,signXmrChain,readXmrChain,recoverXmrChainShare}
   from "./operator-xmr-chain.mjs";
 
 const check=(ok,reason)=>{if(!ok)throw Error("Monero settlement: "+reason)};
@@ -231,21 +231,35 @@ export async function advanceXmrChain(raw,session,grant,live) {
   async function submit(kind) {
     const funding=kind==="lock", old=s.chainTx?.[kind];
     if(old?.state==="acknowledged")return s;
-    if(old&&await seen(q,old.plan.destination,old.txid))return s;
-    const p=await plan(kind);
+    // Funding history was just checked under the offer lock. Other spends
+    // have their own history and remain eligible after the bid deadline.
+    if(!funding&&old&&await seen(q,old.plan.destination,old.txid))return s;
     const guard=async()=>{
-      if(funding)check(await available(coin,q.input,p.expectedTxid),"reserved or frozen input");
+      if(funding)check(await available(coin,q.input,s.chainTx?.lock?.txid),"reserved or frozen input");
       return current();
     };
     await guard();
-    const signed=await signXmrChain(raw,s,p,io,guard);
+    let p,signed;
+    if(funding){
+      ({plan:p,signed}=await prepareXmrFunding(raw,s,io,review=>{
+        checkPlan(review,q);
+        if(old)check(same({...old.plan,revision:s.revision},review),"changed funding plan");
+        return guard;
+      }));
+    }else{
+      p=await plan(kind);
+      signed=await signXmrChain(raw,s,p,io,guard);
+    }
     check(transaction(unhex(signed.raw)).id===p.expectedTxid && signed.txid===p.expectedTxid,
       "signed transaction mismatch");
-    if(old)check(old.state==="uncertain" && old.raw===signed.raw && old.txid===signed.txid &&
+    const prepared=funding&&(!old||old.state==="prepared");
+    if(old)check((prepared||old.state==="uncertain") && old.raw===signed.raw && old.txid===signed.txid &&
       same({...old.plan,revision:p.revision},p),"different retry transaction");
-    const record={...signed,plan:p,state:"uncertain"};
-    await save({chainTx:{...s.chainTx,[kind]:record},stage:"chain "+kind+" pending",
-      receipt:"Submission uncertain",...(funding?{lock:signed.txid}:{})});
+    const record={...signed,plan:p,state:prepared?"prepared":"uncertain"};
+    // A signed backup is not evidence of a broadcast. Never downgrade a
+    // previous attempt, including journals from before the prepared state.
+    if(!old||!funding)await save({chainTx:{...s.chainTx,[kind]:record},stage:"chain "+kind+" pending",
+      receipt:prepared?"Signed locally":"Submission uncertain",...(funding?{lock:signed.txid}:{})});
     const {backup}=await import("./operator-auto.mjs");
     const file=await backup(raw);
     await verifyOperatorBackup(raw,file,s);
@@ -255,12 +269,19 @@ export async function advanceXmrChain(raw,session,grant,live) {
     check(same({...p,revision:s.revision},fresh),"changed chain after backup");
     if(funding) {
       await guard();
+      check(seconds()<s.deadline,"funding deadline");
+      if(prepared){
+        await save({chainTx:{...s.chainTx,lock:{...record,state:"uncertain"}},receipt:"Submission uncertain"});
+        await guard();
+        check(seconds()<s.deadline,"funding deadline");
+      }
       const reservations=xmrFundingInputs(q.input).map(i=>[sent(coin,i),signed.txid]);
       await local().set(Object.fromEntries(reservations));
     }
     await guard();
+    if(funding)check(seconds()<s.deadline,"funding deadline");
     const result=await native({type:"wallet",op:"swap-broadcast",coin,endpoint:q.server,
-      txid:signed.txid,raw:signed.raw});
+      txid:signed.txid,raw:signed.raw,...(funding?{sendBy:s.deadline}:{})});
     check(!result?.error && result?.txid===signed.txid,"missing broadcast acknowledgement");
     return save({chainTx:{...s.chainTx,[kind]:{...record,state:"acknowledged"}},
       stage:"chain "+kind+" submitted",receipt:"Electrum acknowledged"});
@@ -281,7 +302,7 @@ export async function advanceXmrChain(raw,session,grant,live) {
     return save({...next,revision:s.revision,funding:q.input});
   }
   check(s.acceptedAt && (!leader||s.funding),"missing contract or input");
-  if(["monero sweep submitted","XMR received","recovered",coin+" received","counterparty swipe"].includes(s.stage))return s;
+  if(["funding expired","monero sweep submitted","XMR received","recovered",coin+" received","counterparty swipe"].includes(s.stage))return s;
   if(s.stage==="monero sweep prepared" && s.sweep && await moneroStatus(s.sweep.txid))
     return save({stage:"monero sweep submitted",receipt:"Monero sweep observed"});
   const {plan:t,payloads}=await verifyContract(s);
@@ -293,11 +314,37 @@ export async function advanceXmrChain(raw,session,grant,live) {
       check(record.txid===t.lock.txid && s.lock===record.txid,"wrong acknowledged lock");
       return message("claimNotice");
     }
+    if(record)check(record.txid===t.lock.txid&&s.lock===record.txid&&
+      record.plan.destination===t.lock.script,"wrong pending lock");
     if(record && await seen(q,t.lock.script,t.lock.txid)) {
+      // A history match is display evidence only. Never turn it into an
+      // acknowledgement or send a notice without the verified contract.
+      if(s.receipt!=="Lock seen")await save({receipt:"Lock seen",inputsUnspentAt:null,chainTx:{...s.chainTx,
+        lock:{...record,state:"uncertain"}}});
       const proof=await readXmrChain(raw,s,io);
       check(proof.lockTxid===record.txid,"wrong recovered lock");
       if(proof.status==="lock"&&proof.available&&proof.remaining>0)return message("claimNotice");
-    } else return navigator.locks.request("addresses-"+q.fingerprint,()=>submit("lock"));
+    } else {
+      // No new funding after expiry. Keep watching any possible submission
+      // so a late lock still takes the normal proof and recovery path.
+      if(record&&s.receipt==="Lock seen")await save({receipt:"Submission uncertain"});
+      if(seconds()>=s.deadline){
+        // Only the new pre-handoff state proves that this wallet never
+        // attempted a broadcast. Absence alone cannot close an older bid.
+        if(record?.state==="prepared"&&s.receipt==="Signed locally"&&
+          s.stage==="chain lock pending"&&!s.xmrTxid&&!s.payment&&!s.lockDepth&&
+          Object.keys(s.chainTx).length===1&&await available(coin,q.input)){
+          return save({stage:"funding expired",receipt:"Lock not sent"});
+        }
+        if(record?.state==="uncertain"&&!s.inputsUnspentAt&&s.receipt==="Submission uncertain"&&
+          await available(coin,q.input)){
+          const observed=await pendingXmrInputs(raw,s,io);
+          if(await available(coin,q.input))return save({inputsUnspentAt:observed});
+        }
+        return s;
+      }
+      return navigator.locks.request("addresses-"+q.fingerprint,()=>submit("lock"));
+    }
   }
   const rows=await scriptHistory(q,t.lock.script);
   if(!rows.some(row=>row.txid===t.lock.txid))return s;

@@ -1,4 +1,4 @@
-import {refundNotice,renderProgress,stageTitle} from "./operator-progress.mjs";
+import {moneroFundingStatus,refundNotice,renderProgress,stageTitle} from "./operator-progress.mjs";
 import {depositKey,depositPending} from "./settlement-deposit.mjs";
 import {getAddress} from "./evidence/ethers.js";
 import {feePreview} from "./operator-fees.mjs";
@@ -24,9 +24,11 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
   const badge=returning&&network?network:"Monero";
   const inFlight=returning&&["evm withdraw pending","evm withdraw submitted"].includes(stage);
   const settled=stage==="recovered"||stage===asset+" received"||stage==="owner refunded";
-  const finished=stage==="draft cancelled"||returning&&row.evmComplete===true||settled&&(!network||row.evmComplete!==false);
+  const finished=stage==="funding expired"||stage==="draft cancelled"||returning&&row.evmComplete===true||settled&&(!network||row.evmComplete!==false);
   const attention=stage==="counterparty swipe";
   const active=!historyOnly&&!finished&&!attention&&row.autoUntil>Date.now();
+  const fundingStatus=moneroFundingStatus(row);
+  const watchingLate=fundingStatus?.watching===true;
   const xmrDraft=draft&&payer&&!returning&&!active&&!historyOnly&&enabled;
   const beforeAcceptance=!returning&&(draft||stage==="awaiting maker");
   const pastDeadline=()=>beforeAcceptance&&!(row.expires*1000>Date.now());
@@ -87,19 +89,21 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
   else if(attention)body.append(note("The counterparty spent the timed-out lock. Check both chains and your latest backup before taking further action.",true));
   else if(active){
     const live=el("section","","swap-live");
-    live.append(el("strong",returning?"Automatic return approved":"Automatic settlement approved"),
-      el("p",inFlight?"The wallet checks for confirmation automatically.":
+    live.append(el("strong",watchingLate?"Monitoring for a late lock":returning?"Automatic return approved":"Automatic settlement approved"),
+      el("p",watchingLate?"Keep the browser open and wallet unlocked. No new lock will be sent.":inFlight?"The wallet checks for confirmation automatically.":
         returning?"The wallet automatically returns any balance left after the network fee.":
         "Keep the browser open and the wallet unlocked for settlement or recovery."),
       el("small","Approved until "+new Date(row.autoUntil).toLocaleString()));
     const scope=el("section","","swap-active");
     const cutoff=refundNotice(row);
     if(cutoff)live.append(note(cutoff,true));
-    else if(asset==="XMR"&&!returning)live.append(note("Keep this device awake. A missed refund deadline can cost you funds."));
+    else if(asset==="XMR"&&!returning&&!watchingLate)live.append(note("Keep this device awake. A missed refund deadline can cost you funds."));
     scope.append(live);
     body.append(scope);
   }else if(!finished&&!expired&&!enabled)body.append(note("Review only. Swap approvals are off.",true));
-  if(row.receipt&&(returning?inFlight:compact||row.receipt.endsWith("uncertain")))body.append(note(row.receipt.replace(/^EVM /,network+" "),row.receipt.endsWith("uncertain")));
+  if(stage==="funding expired"&&!historyOnly)body.append(note("The bid expired before the wallet sent the "+pay+" lock. No swap fee was paid."));
+  else if(fundingStatus&&!historyOnly)body.append(note(fundingStatus.note,row.receipt==="Submission uncertain"));
+  else if(row.receipt&&(returning?inFlight:compact||row.receipt.endsWith("uncertain")))body.append(note(row.receipt.replace(/^EVM /,network+" "),row.receipt.endsWith("uncertain")));
   const info=network&&menu("Settlement account · "+network);
   function accountDetails(d){
     if(d.chain!==(other==="ETH"?1:5042))return;
@@ -111,7 +115,7 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
     if(wallet)accountDetails(wallet);
   }
   const records=menu("Swap details and recovery");
-  if(row.receipt&&!compact&&!row.receipt.endsWith("uncertain"))records.append(note(row.receipt));
+  if(stage!=="funding expired"&&!fundingStatus&&row.receipt&&!compact&&!row.receipt.endsWith("uncertain"))records.append(note(row.receipt));
   for(const [label,value] of [["Bid ID",row.bid],["Offer ID",row.offer]]){
     if(value)field(label,value,records);
   }

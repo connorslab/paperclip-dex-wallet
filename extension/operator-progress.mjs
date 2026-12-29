@@ -21,6 +21,7 @@ export function automation(row,now=Date.now()){
 // Presentation only. Never retire a journal, release an input or stop a
 // recovery check based on a bid deadline or a locally signed transaction.
 export function inactiveBid(row,now=Date.now()){
+  if(row.monero&&row.stage==="funding expired"&&!row.historyOnly)return "Funding window closed";
   if(row.archived&&["draft","awaiting maker"].includes(row.stage))return row.stage==="draft"?"Draft expired":"Bid expired";
   if(row.historyOnly||row.transfer||row.ownerPending||row.pendingAction||
      row.disclosed||row.fundingProof||row.xmrTxid||row.lock||row.settlement||row.txid||
@@ -123,7 +124,29 @@ export function stageTitle(stage,coin){
     .replace("swipe","timeout payout").replace("withdraw ","withdrawal ").replace(/^./,c=>c.toUpperCase());
 }
 
-function moneroProgress(row){
+export function moneroFundingStatus(row,now=Date.now()){
+  if(!row.monero||row.asset!=="XMR"||!utxo(row.pay)||row.stage!=="chain lock pending"||
+    !txid(row.lock)||row.lock!==row.chainIds?.lock||row.xmrTxid||row.lockDepth>=6)return;
+  const closed=Number.isSafeInteger(row.expires)&&row.expires>0&&now>=row.expires*1000;
+  if(row.receipt==="Lock seen")return {title:"Verifying the "+row.pay+" lock",status:"Seen on network",
+    note:"Waiting for the wallet to verify the lock. Don’t send another payment."};
+  if(row.receipt==="Signed locally")return {title:closed?"Funding window closed":"Preparing the "+row.pay+" lock",
+    status:"Signed locally",local:true,
+    note:closed?"The wallet signed the lock but did not submit it before the deadline.":
+      "Checking the backup and funds before sending. No payment has been submitted."};
+  if(closed&&row.receipt==="Submission uncertain"&&Number.isSafeInteger(row.inputsUnspentAt)&&
+    row.inputsUnspentAt>=row.expires*1000&&row.inputsUnspentAt<=now)return {
+    title:"Funding window closed",status:"Watching for lock",watching:true,
+    note:row.pay+" inputs verified unspent · "+new Date(row.inputsUnspentAt).toLocaleString()+". Don’t resend."};
+  if(row.receipt==="Submission uncertain")return {
+    title:closed?"Funding window closed":"Checking the "+row.pay+" lock",status:"Unverified",watching:closed,
+    note:closed?"The wallet couldn’t confirm whether the lock reached the network. Don’t resend.":
+      "The wallet is checking whether the lock reached the network. Don’t resend."};
+}
+
+function moneroProgress(row,now){
+  if(row.stage==="funding expired")return {names:["Closed"],title:"Funding window closed",index:0,
+    complete:true,warning:false,locks:[],checked:[true]};
   const {stage,pay,asset,xmrTxid,xmrDepth,confirmations,chainIds={},evmIds={}}=row;
   const first=pay==="XMR"?asset:pay;
   const chain=utxo(first),lock=row.lock??chainIds.lock??evmIds.lock??row.evmLockPending;
@@ -147,7 +170,9 @@ function moneroProgress(row){
     firstDone||stage==="awaiting monero lock"||stage.startsWith("monero lock")?2:1;
   const uncertain=row.receipt?.endsWith("uncertain")&&!complete;
   let title=stageTitle(stage,first);
-  if(uncertain)title=row.receipt;
+  const funding=moneroFundingStatus(row,now);
+  if(funding)title=funding.title;
+  else if(uncertain)title=row.receipt;
   else if(!complete&&!refund){
     if(index===1&&txid(lock))title="Verifying the "+first+" lock";
     else if(index===1&&row.noticeCount===1&&!row.noticePending&&pay==="XMR")title="Waiting for the "+first+" lock";
@@ -167,7 +192,7 @@ function moneroProgress(row){
   const count=n=>n+(n===1?" confirmation":" confirmations");
   const vout=chain?(pay==="XMR"?row.lockIndex:0):undefined;
   add(first+" lock",lock,lockVerified?(chain?count(row.lockDepth):"Finalized"):
-    stage==="chain lock pending"?"Check submission":"Awaiting confirmation",vout);
+    funding?.status??(stage==="chain lock pending"?"Check submission":"Awaiting confirmation"),vout);
   if(evmDepth)locks[0].proof=row.makerProof;
   add("XMR lock",xmrTxid,Number.isSafeInteger(xmrDepth)?count(xmrDepth):"Awaiting confirmation");
   if(claim)add(first+" claim",claim,verified?"Confirmed":"Awaiting confirmation",0);
@@ -186,7 +211,7 @@ function moneroProgress(row){
   const meter=!complete&&Number.isSafeInteger(depth)&&depth>=0&&depth<10?
     {label:index===2?"XMR lock confirmations":"XMR transfer confirmations",depth}:undefined;
   const target=index===3&&claim&&!verified?{coin:first,txid:claim,index:0}:
-    chain&&index===1&&!firstDone&&txid(lock)?{coin:first,txid:lock,index:vout}:
+    chain&&index===1&&!firstDone&&!funding?.local&&txid(lock)?{coin:first,txid:lock,index:vout}:
     chain&&/^chain (claim|refund|refundSpend|swipe) submitted$/.test(stage)?
       {coin:first,txid:chainIds[stage.split(" ")[1]],index:0}:undefined;
   return {names,title,index,complete,warning:swiped||!!uncertain||refund&&!complete,locks,meter,target,
@@ -204,7 +229,7 @@ export function progress(row,now=Date.now()){
     return {names:[ended?"Closed":"Return"],title:ended||(mode==="active"?"Checking return":"Check balance"),
       index:0,complete:!!ended,warning:!ended&&!mode,locks:[],checked:[!!ended]};
   }
-  if(row.monero)return moneroProgress(row);
+  if(row.monero)return moneroProgress(row,now);
   const payingEvm=pay==="ETH"||pay==="USDC";
   if(stage==="awaiting maker"&&inactiveBid(row,now)==="Bid expired")
     return {names:["Closed"],title:"Bid expired",index:0,complete:true,warning:false,locks:[],checked:[true],
@@ -454,7 +479,7 @@ export function confirmationReader(card,row,live){
     if(!live()||!card.isConnected)return;
     bar.hidden=count===undefined;
     if(count===undefined){
-      value.textContent="Retrying…";
+      value.textContent=moneroFundingStatus(row)?"Not verified":"Retrying…";
       if(status)status.textContent=row.makerProof?.txid===target.txid||original==="Awaiting confirmation"?"Rechecking":original;
       return;
     }

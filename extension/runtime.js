@@ -12642,6 +12642,7 @@ zoo`.split("\n"));
       }
       if (op === "swap-history") return { rows: await history(net, await keyFor(script), 128) };
       if (submit) {
+        if (msg.sendBy !== void 0) check(Number.isSafeInteger(msg.sendBy) && Date.now() < msg.sendBy * 1e3);
         check(await broadcast(msg.raw) === expected);
         return { txid: expected };
       }

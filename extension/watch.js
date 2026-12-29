@@ -8204,7 +8204,7 @@ zoo`.split("\n"));
       hex = (b2) => Array.from(b2, (n2) => n2.toString(16).padStart(2, "0")).join("");
       random2 = (n2) => crypto.getRandomValues(new Uint8Array(n2));
       reminderLock = "paperclip-swap-attention";
-      needsAttention = (stage) => !["draft", "draft cancelled", "owner refunded", "recovered", "BTC received", "XBT received", "LTC received", "ETH received", "USDC received", "XMR received"].includes(stage);
+      needsAttention = (stage) => !["draft", "funding expired", "draft cancelled", "owner refunded", "recovered", "BTC received", "XBT received", "LTC received", "ETH received", "USDC received", "XMR received"].includes(stage);
       backupLimit = 16 * 1024 * 1024;
       archiveKey = (entropy2, salt, network) => keyFor(entropy2, "archive/v1/" + layout(entropy2), salt, network);
     }
@@ -37856,6 +37856,15 @@ zoo`.split("\n"));
       observed: c.observed
     };
   }
+  async function pendingXmrInputs(raw, session9, io2) {
+    const c = context(session9);
+    check33(
+      c.role === "leader" && now2() >= session9.deadline && session9.stage === "chain lock pending",
+      "not an expired funding check"
+    );
+    const result = await deposit(raw, c, io2, session9.funding);
+    return result.observed;
+  }
   async function readXmrChain(raw, session9, io2) {
     const c = context(session9);
     await bind(raw, c, io2);
@@ -37988,6 +37997,15 @@ zoo`.split("\n"));
     } }) : await xmrSpend(a, payloads, kind, keys);
     check33(signed2.txid === expectedTxid && transaction(unhex(signed2.raw)).id === expectedTxid, "signed txid");
     return signed2;
+  }
+  async function prepareXmrFunding(raw, session9, io2, approve) {
+    const c = context(session9);
+    const plan2 = await prepare4(raw, c, "lock", io2);
+    const guard = await approve(structuredClone(plan2));
+    await current6(c, "lock", guard, "sign");
+    const signed2 = await usingKeys2(raw, c, (keys) => sign2(raw, c, plan2, keys));
+    await current6(c, "lock", guard, "after");
+    return { plan: plan2, signed: signed2 };
   }
   async function signXmrChain(raw, session9, review4, io2, recheck) {
     const c = context(session9), approved2 = structuredClone(review4), { kind } = approved2;
@@ -38266,24 +38284,34 @@ zoo`.split("\n"));
     async function submit(kind) {
       const funding4 = kind === "lock", old = s.chainTx?.[kind];
       if (old?.state === "acknowledged") return s;
-      if (old && await seen(q, old.plan.destination, old.txid)) return s;
-      const p = await plan2(kind);
+      if (!funding4 && old && await seen(q, old.plan.destination, old.txid)) return s;
       const guard = async () => {
-        if (funding4) check34(await available2(coin, q.input, p.expectedTxid), "reserved or frozen input");
+        if (funding4) check34(await available2(coin, q.input, s.chainTx?.lock?.txid), "reserved or frozen input");
         return current7();
       };
       await guard();
-      const signed2 = await signXmrChain(raw, s, p, io2, guard);
+      let p, signed2;
+      if (funding4) {
+        ({ plan: p, signed: signed2 } = await prepareXmrFunding(raw, s, io2, (review4) => {
+          checkPlan(review4, q);
+          if (old) check34(same10({ ...old.plan, revision: s.revision }, review4), "changed funding plan");
+          return guard;
+        }));
+      } else {
+        p = await plan2(kind);
+        signed2 = await signXmrChain(raw, s, p, io2, guard);
+      }
       check34(
         transaction(unhex(signed2.raw)).id === p.expectedTxid && signed2.txid === p.expectedTxid,
         "signed transaction mismatch"
       );
-      if (old) check34(old.state === "uncertain" && old.raw === signed2.raw && old.txid === signed2.txid && same10({ ...old.plan, revision: p.revision }, p), "different retry transaction");
-      const record = { ...signed2, plan: p, state: "uncertain" };
-      await save2({
+      const prepared2 = funding4 && (!old || old.state === "prepared");
+      if (old) check34((prepared2 || old.state === "uncertain") && old.raw === signed2.raw && old.txid === signed2.txid && same10({ ...old.plan, revision: p.revision }, p), "different retry transaction");
+      const record = { ...signed2, plan: p, state: prepared2 ? "prepared" : "uncertain" };
+      if (!old || !funding4) await save2({
         chainTx: { ...s.chainTx, [kind]: record },
         stage: "chain " + kind + " pending",
-        receipt: "Submission uncertain",
+        receipt: prepared2 ? "Signed locally" : "Submission uncertain",
         ...funding4 ? { lock: signed2.txid } : {}
       });
       const { backup: backup2 } = await Promise.resolve().then(() => (init_operator_auto(), operator_auto_exports));
@@ -38295,17 +38323,25 @@ zoo`.split("\n"));
       check34(same10({ ...p, revision: s.revision }, fresh6), "changed chain after backup");
       if (funding4) {
         await guard();
+        check34(seconds() < s.deadline, "funding deadline");
+        if (prepared2) {
+          await save2({ chainTx: { ...s.chainTx, lock: { ...record, state: "uncertain" } }, receipt: "Submission uncertain" });
+          await guard();
+          check34(seconds() < s.deadline, "funding deadline");
+        }
         const reservations = xmrFundingInputs(q.input).map((i) => [sent(coin, i), signed2.txid]);
         await local4().set(Object.fromEntries(reservations));
       }
       await guard();
+      if (funding4) check34(seconds() < s.deadline, "funding deadline");
       const result = await native3({
         type: "wallet",
         op: "swap-broadcast",
         coin,
         endpoint: q.server,
         txid: signed2.txid,
-        raw: signed2.raw
+        raw: signed2.raw,
+        ...funding4 ? { sendBy: s.deadline } : {}
       });
       check34(!result?.error && result?.txid === signed2.txid, "missing broadcast acknowledgement");
       return save2({
@@ -38333,7 +38369,7 @@ zoo`.split("\n"));
       return save2({ ...next, revision: s.revision, funding: q.input });
     }
     check34(s.acceptedAt && (!leader || s.funding), "missing contract or input");
-    if (["monero sweep submitted", "XMR received", "recovered", coin + " received", "counterparty swipe"].includes(s.stage)) return s;
+    if (["funding expired", "monero sweep submitted", "XMR received", "recovered", coin + " received", "counterparty swipe"].includes(s.stage)) return s;
     if (s.stage === "monero sweep prepared" && s.sweep && await moneroStatus(s.sweep.txid))
       return save2({ stage: "monero sweep submitted", receipt: "Monero sweep observed" });
     const { plan: t2, payloads } = await verifyContract2(s);
@@ -38345,11 +38381,29 @@ zoo`.split("\n"));
         check34(record.txid === t2.lock.txid && s.lock === record.txid, "wrong acknowledged lock");
         return message("claimNotice");
       }
+      if (record) check34(record.txid === t2.lock.txid && s.lock === record.txid && record.plan.destination === t2.lock.script, "wrong pending lock");
       if (record && await seen(q, t2.lock.script, t2.lock.txid)) {
+        if (s.receipt !== "Lock seen") await save2({ receipt: "Lock seen", inputsUnspentAt: null, chainTx: {
+          ...s.chainTx,
+          lock: { ...record, state: "uncertain" }
+        } });
         const proof = await readXmrChain(raw, s, io2);
         check34(proof.lockTxid === record.txid, "wrong recovered lock");
         if (proof.status === "lock" && proof.available && proof.remaining > 0) return message("claimNotice");
-      } else return navigator.locks.request("addresses-" + q.fingerprint, () => submit("lock"));
+      } else {
+        if (record && s.receipt === "Lock seen") await save2({ receipt: "Submission uncertain" });
+        if (seconds() >= s.deadline) {
+          if (record?.state === "prepared" && s.receipt === "Signed locally" && s.stage === "chain lock pending" && !s.xmrTxid && !s.payment && !s.lockDepth && Object.keys(s.chainTx).length === 1 && await available2(coin, q.input)) {
+            return save2({ stage: "funding expired", receipt: "Lock not sent" });
+          }
+          if (record?.state === "uncertain" && !s.inputsUnspentAt && s.receipt === "Submission uncertain" && await available2(coin, q.input)) {
+            const observed = await pendingXmrInputs(raw, s, io2);
+            if (await available2(coin, q.input)) return save2({ inputsUnspentAt: observed });
+          }
+          return s;
+        }
+        return navigator.locks.request("addresses-" + q.fingerprint, () => submit("lock"));
+      }
     }
     const rows = await scriptHistory(q, t2.lock.script);
     if (!rows.some((row2) => row2.txid === t2.lock.txid)) return s;
@@ -39811,7 +39865,7 @@ zoo`.split("\n"));
       };
       same12 = (a, b2) => JSON.stringify(a) === JSON.stringify(b2);
       session6 = () => chrome.storage.session;
-      finished = (s) => s.stage === "draft cancelled" || s.stage === "counterparty swipe" || (s.approved.kind === 7 ? s.evmComplete === true : s.stage === "recovered" || s.stage === s.approved.get + " received");
+      finished = (s) => s.stage === "funding expired" || s.stage === "draft cancelled" || s.stage === "counterparty swipe" || (s.approved.kind === 7 ? s.evmComplete === true : s.stage === "recovered" || s.stage === s.approved.get + " received");
       returnOnly = (s) => s?.approved?.kind === 7 && (s.xmrEvm?.expiredBid === true || expiredXmrEvmBid(s));
     }
   });
@@ -39862,6 +39916,7 @@ zoo`.split("\n"));
       evmLockPending: s.xmrEvm?.attempt?.action === "lock" ? s.xmrEvm.attempt.hash : void 0,
       lockIndex: s.peerLock?.vout,
       lockDepth: s.lockDepth,
+      inputsUnspentAt: s.inputsUnspentAt,
       observedClaim: s.observedClaim,
       verifiedClaim: s.verifiedClaim,
       xmrTxid: s.xmrTxid,
@@ -41478,6 +41533,7 @@ zoo`.split("\n"));
     return row2.autoUntil > now5 ? "active" : "paused";
   }
   function inactiveBid(row2, now5 = Date.now()) {
+    if (row2.monero && row2.stage === "funding expired" && !row2.historyOnly) return "Funding window closed";
     if (row2.archived && ["draft", "awaiting maker"].includes(row2.stage)) return row2.stage === "draft" ? "Draft expired" : "Bid expired";
     if (row2.historyOnly || row2.transfer || row2.ownerPending || row2.pendingAction || row2.disclosed || row2.fundingProof || row2.xmrTxid || row2.lock || row2.settlement || row2.txid || row2.receipt === "Submission uncertain" || row2.receipt === "Electrum acknowledged" || row2.funding && !row2.localFundingOnly) return "";
     if (row2.returnOnly) return row2.monero && row2.emptyReturnUntil > now5 && !row2.autoId && !row2.autoPaused && !row2.evmPending && ["draft", "awaiting maker", "evm unused deposit"].includes(row2.stage) ? "Bid expired" : "";
