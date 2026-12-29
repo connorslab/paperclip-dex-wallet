@@ -72,7 +72,7 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
       inFlight?"The bid expired. The wallet prepared a return of the unused "+coin+" to the saved address.":
       "This bid expired without a swap. Any unused "+coin+" can go back to the saved address.";
     body.append(note(explanation));
-  }else if(!expired&&!row.makerRefund&&row.receipt!=="Unfunded swap refunded"){
+  }else if(!expired&&stage!=="funding expired"&&!row.makerRefund&&row.receipt!=="Unfunded swap refunded"){
     for(const [caption,quantity,coin] of [["You pay",row.send,pay],["Receive before fees",row.receive,asset]]){
       const leg=el("div","","token-leg"),token=el("span","","token-label"),icon=el("img");
       icon.src=coin+".png";icon.alt="";
@@ -101,7 +101,9 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
     scope.append(live);
     body.append(scope);
   }else if(!finished&&!expired&&!enabled)body.append(note("Review only. Swap approvals are off.",true));
-  if(stage==="funding expired"&&!historyOnly)body.append(note("The bid expired before the wallet sent the "+pay+" lock. No swap fee was paid."));
+  if(stage==="funding expired"&&!historyOnly)body.append(note(row.conflictTxid?
+    "Another confirmed "+pay+" transaction spent funds needed for this lock. The swap can no longer start.":
+    "The bid expired before the wallet sent the "+pay+" lock. No swap fee was paid."));
   else if(fundingStatus&&!historyOnly)body.append(note(fundingStatus.note,row.receipt==="Submission uncertain"));
   else if(row.receipt&&(returning?inFlight:compact||row.receipt.endsWith("uncertain")))body.append(note(row.receipt.replace(/^EVM /,network+" "),row.receipt.endsWith("uncertain")));
   const info=network&&menu("Settlement account · "+network);
@@ -115,6 +117,10 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
     if(wallet)accountDetails(wallet);
   }
   const records=menu("Swap details and recovery");
+  if(row.conflictTxid){
+    field("Unfunded lock ID",row.lock,records);
+    field("Confirmed "+pay+" spend ID",row.conflictTxid,records);
+  }
   if(stage!=="funding expired"&&!fundingStatus&&row.receipt&&!compact&&!row.receipt.endsWith("uncertain"))records.append(note(row.receipt));
   for(const [label,value] of [["Bid ID",row.bid],["Offer ID",row.offer]]){
     if(value)field(label,value,records);
