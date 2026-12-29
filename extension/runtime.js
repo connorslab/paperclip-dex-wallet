@@ -12988,9 +12988,17 @@ zoo`.split("\n"));
     const data = packed([0, e.pubkey, e.created_at, e.kind, e.tags, e.content]);
     return hex4(new Uint8Array(await crypto.subtle.digest("SHA-256", data))) === e.id;
   }
-  function relay(host, now, req, found) {
+  function releaseSize(content) {
+    try {
+      return atob(content).length === 444;
+    } catch {
+      return false;
+    }
+  }
+  function relay(host, now, req, found, replay) {
     return new Promise((resolve) => {
       let socket, sub, oldest, received, until = now + 60, limit2 = 128, frames = 2048, bytes5 = 4194304, pages = 10, attempt = 0, done = false;
+      let resume = replay?.[host];
       const timer = setTimeout(() => finish(false), 9e3);
       function finish(ok) {
         if (done) return;
@@ -13023,12 +13031,17 @@ zoo`.split("\n"));
         if (id !== sub) return;
         if (kind === "CLOSED") return finish(false);
         if (kind === "EOSE" && row.length === 2) {
-          if (received < limit2) return finish(true);
+          if (received < limit2) {
+            if (replay) delete replay[host];
+            return finish(true);
+          }
           if (until === oldest) {
             if (limit2 >= 512) return finish(false);
             limit2 *= 2;
           } else {
-            until = oldest;
+            until = Number.isSafeInteger(resume) && resume >= req.since ? Math.min(oldest, resume) : oldest;
+            resume = void 0;
+            if (replay) replay[host] = until;
             limit2 = 128;
           }
           socket.send(JSON.stringify(["CLOSE", sub]));
@@ -13038,6 +13051,7 @@ zoo`.split("\n"));
         if (++received > limit2) return finish(false);
         if (row.length !== 3 || !await envelope(e, 73728) || done || e.created_at < req.since || e.created_at > until) return;
         oldest = Math.min(oldest, e.created_at);
+        if (replay && !releaseSize(e.content)) return;
         const expiry = e.tags.filter((t2) => Array.isArray(t2) && t2[0] === "expiration");
         if (expiry.length === 1 && typeof expiry[0][1] === "string" && /^[0-9]{1,16}$/.test(expiry[0][1]) && Number(expiry[0][1]) > now) found.set(e.id, e);
       }
@@ -13079,8 +13093,20 @@ zoo`.split("\n"));
     const now = Math.floor(Date.now() / 1e3), { event, since } = req, found = /* @__PURE__ */ new Map();
     if (event) {
       if (Object.keys(req).sort().join() !== "approval,event,type" || !await envelope(event, 16e3) || event.id !== req.approval || event.created_at <= now - 600 || event.created_at > now + 60 || JSON.stringify(event.tags) !== JSON.stringify([["t", "bsx"], ["expiration", String(event.created_at + 3600)]])) throw Error("Invalid event");
-    } else if (Object.keys(req).sort().join() !== "since,type" || !Number.isSafeInteger(since) || since < now - 172860 || since > now + 60) throw Error("Invalid interval");
-    const accepted = (await Promise.all(relays.map((h) => relay(h, now, req, found)))).filter(Boolean).length;
+    } else if (Object.keys(req).sort().join() !== (req.release === true ? "release,since,type" : "since,type") || !Number.isSafeInteger(since) || since < now - 172860 || since > now + 60) throw Error("Invalid interval");
+    let replay;
+    if (req.release === true) {
+      replay = {};
+      try {
+        Object.assign(replay, (await chrome.storage.session.get("releaseReplay")).releaseReplay);
+      } catch {
+      }
+    }
+    const accepted = (await Promise.all(relays.map((h) => relay(h, now, req, found, replay)))).filter(Boolean).length;
+    if (replay) try {
+      await chrome.storage.session.set({ releaseReplay: replay });
+    } catch {
+    }
     if (event) return { accepted, ack: accepted ? event.id : null };
     const order2 = (a, b) => a.created_at - b.created_at || a.id.localeCompare(b.id);
     const items = [...found.values()].sort(order2), events = [];
@@ -13099,7 +13125,7 @@ zoo`.split("\n"));
         size += cost;
       }
     }
-    return { events: events.sort(order2), complete: accepted === relays.length && events.length === found.size };
+    return { events: events.sort(order2), complete: !replay && accepted === relays.length && events.length === found.size };
   }
 
   // browser-net/xbt-index.mjs

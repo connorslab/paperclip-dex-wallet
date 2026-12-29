@@ -39883,6 +39883,17 @@ zoo`.split("\n"));
         return navigator.locks.request("addresses-" + q.fingerprint, () => submit("lock"));
       }
     }
+    let releaseError;
+    if (!leader && payloads.length === 2 && s.stage === "monero lock submitted" && s.xmrTxid) {
+      check37(s.payment?.txid === s.xmrTxid, "unbound Monero payment");
+      try {
+        const next = await receiveMoneroNotice2(raw, s, 10, live2);
+        if (next.settlement.length === 3) return next;
+      } catch (error) {
+        await current7();
+        releaseError = error;
+      }
+    }
     const rows = await scriptHistory(q, t2.lock.script);
     if (!rows.some((row2) => row2.txid === t2.lock.txid)) return s;
     if (leader && payloads.length === 3) {
@@ -39940,7 +39951,10 @@ zoo`.split("\n"));
       return pay("lock");
     }
     check37(s.payment?.txid === s.xmrTxid, "unbound Monero payment");
-    if (payloads.length === 2) return receiveMoneroNotice2(raw, s, 10, live2);
+    if (payloads.length === 2) {
+      if (releaseError) throw releaseError;
+      return s.stage === "monero lock submitted" ? s : receiveMoneroNotice2(raw, s, 10, live2);
+    }
     if (state.remaining <= 3720) return s;
     if (!(await scanMoneroLock2(raw, s, live2))?.ready) return s;
     return submit("claim");
@@ -40470,8 +40484,9 @@ zoo`.split("\n"));
     check39(s.acceptedAt && await alive(raw, s, live2));
     if (a.kind === 5) check39(type === (await verifyContract(s)).plan.next);
     else check39(type === 19 && a.pay === "XMR" && !s.notice);
-    const { events } = await native4({ type: "nostr-peer", since: Math.max(seconds() - 172800, s.messages[0].sent - 60) });
-    check39(Array.isArray(events) && events.length <= 256);
+    const since = Math.max(seconds() - 172800, s.messages[0].sent - 60);
+    const { events } = await native4({ type: "nostr-peer", since, ...type === 10 ? { release: true } : {} });
+    check39(live2() && Array.isArray(events) && events.length <= 256);
     const row2 = await withMoneroBidKeys(raw, s.nonce, s.offer, async (keys) => {
       let found;
       for (const event2 of events) {
@@ -40479,22 +40494,24 @@ zoo`.split("\n"));
         if (!m || m.signer !== a.maker || m.sent < s.messages[0].sent - 60 || !m.payload.startsWith(type.toString(16).padStart(2, "0") + "0a1c" + a.bid)) continue;
         const row3 = { ...m, src: a.maker, dst: a.taker, ...!m.bound ? { received: seconds() } : {} };
         if (!moneroEnvelope(a, row3)) continue;
-        check39(!found || found.id === m.id, "Conflicting maker replies");
+        check39(!found || found.id === m.id || type === 10 && found.payload === row3.payload, "Conflicting maker replies");
         found = row3;
       }
       return found;
     });
     if (!row2) return s;
+    const next = { ...s };
     if (type === 19) {
       const { readNotice: readNotice2 } = await Promise.resolve().then(() => (init_operator_xmr_evm(), operator_xmr_evm_exports));
-      s.reportedEvmLock = readNotice2(row2, a.maker, a.taker, a).lock;
-      s.notice = row2;
+      next.reportedEvmLock = readNotice2(row2, a.maker, a.taker, a).lock;
+      next.notice = row2;
     } else {
-      (s.settlement ??= []).push(row2);
-      const { plan: plan2 } = await verifyContract(s);
-      if (type === 9) s.peerLock = { txid: plan2.lock.txid, vout: plan2.lock.vout };
+      next.settlement = [...s.settlement ?? [], row2];
+      const { plan: plan2 } = await verifyContract(next);
+      if (type === 9) next.peerLock = { txid: plan2.lock.txid, vout: plan2.lock.vout };
     }
-    return save(raw, s, live2);
+    check39(await alive(raw, s, live2));
+    return save(raw, next, live2);
   }
   async function scanMoneroLock(raw, s, live2) {
     check39(s.acceptedAt && await alive(raw, s, live2));

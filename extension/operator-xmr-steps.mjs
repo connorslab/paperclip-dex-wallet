@@ -436,6 +436,21 @@ export async function advanceXmrChain(raw,session,grant,live) {
       return navigator.locks.request("addresses-"+q.fingerprint,()=>submit("lock"));
     }
   }
+  // Collect the signed release even if Electrum or a proof service is down.
+  // Only the inbox writes here. The next pass must still prove both locks
+  // and check the remaining time before it can sign a claim.
+  let releaseError;
+  if(!leader&&payloads.length===2&&s.stage==="monero lock submitted"&&s.xmrTxid){
+    check(s.payment?.txid===s.xmrTxid,"unbound Monero payment");
+    try{
+      const next=await receiveMoneroNotice(raw,s,10,live);
+      if(next.settlement.length===3)return next;
+    }catch(error){
+      // A failed inbox read must not prevent a timeout refund or recovery.
+      await current();
+      releaseError=error;
+    }
+  }
   const rows=await scriptHistory(q,t.lock.script);
   if(!rows.some(row=>row.txid===t.lock.txid))return s;
   // Display only the exact contract spend. A history hit never authorizes
@@ -491,7 +506,10 @@ export async function advanceXmrChain(raw,session,grant,live) {
     return pay("lock");
   }
   check(s.payment?.txid===s.xmrTxid,"unbound Monero payment");
-  if(payloads.length===2)return receiveMoneroNotice(raw,s,10,live);
+  if(payloads.length===2){
+    if(releaseError)throw releaseError;
+    return s.stage==="monero lock submitted"?s:receiveMoneroNotice(raw,s,10,live);
+  }
   if(state.remaining<=3720)return s;
   if(!(await scanMoneroLock(raw,s,live))?.ready)return s;
   return submit("claim");

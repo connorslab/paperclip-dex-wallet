@@ -206,8 +206,9 @@ export async function receiveMoneroNotice(raw,s,type,live){
   check(s.acceptedAt&&await alive(raw,s,live));
   if(a.kind===5)check(type===(await verifyContract(s)).plan.next);
   else check(type===19&&a.pay==="XMR"&&!s.notice);
-  const {events}=await native({type:"nostr-peer",since:Math.max(seconds()-172800,s.messages[0].sent-60)});
-  check(Array.isArray(events)&&events.length<=256);
+  const since=Math.max(seconds()-172800,s.messages[0].sent-60);
+  const {events}=await native({type:"nostr-peer",since,...(type===10?{release:true}:{})});
+  check(live()&&Array.isArray(events)&&events.length<=256);
   const row=await withMoneroBidKeys(raw,s.nonce,s.offer,async keys=>{
     let found;
     for(const event of events){
@@ -216,23 +217,27 @@ export async function receiveMoneroNotice(raw,s,type,live){
         !m.payload.startsWith(type.toString(16).padStart(2,"0")+"0a1c"+a.bid))continue;
       const row={...m,src:a.maker,dst:a.taker,...(!m.bound?{received:seconds()}:{})};
       if(!moneroEnvelope(a,row))continue;
-      check(!found||found.id===m.id,"Conflicting maker replies");
+      // BasicSwap can re-envelope the same release with a new message ID.
+      // Never resolve conflicting instructions by arrival order.
+      check(!found||found.id===m.id||type===10&&found.payload===row.payload,"Conflicting maker replies");
       found=row;
     }
     return found;
   });
   if(!row)return s;
+  const next={...s};
   if(type===19){
     const {readNotice}=await import("./operator-xmr-evm.mjs");
-    s.reportedEvmLock=readNotice(row,a.maker,a.taker,a).lock;
-    s.notice=row;
+    next.reportedEvmLock=readNotice(row,a.maker,a.taker,a).lock;
+    next.notice=row;
   }
   else{
-    (s.settlement??=[]).push(row);
-    const {plan}=await verifyContract(s);
-    if(type===9)s.peerLock={txid:plan.lock.txid,vout:plan.lock.vout};
+    next.settlement=[...(s.settlement??[]),row];
+    const {plan}=await verifyContract(next);
+    if(type===9)next.peerLock={txid:plan.lock.txid,vout:plan.lock.vout};
   }
-  return save(raw,s,live);
+  check(await alive(raw,s,live));
+  return save(raw,next,live);
 }
 
 export async function scanMoneroLock(raw,s,live){
