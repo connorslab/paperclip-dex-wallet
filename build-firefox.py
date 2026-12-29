@@ -5,6 +5,7 @@ import json
 import re
 import sys
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
+from check_version import check_version
 
 APP = "wallet@dex.paperclip-xbt.xyz"
 SCRIPTS = ["runtime.js", "calc.js", "offer.js", "recipient.js", "worker.js",
@@ -48,6 +49,7 @@ def convert(name, data):
     return re.sub(r'\bchrome(?=\??\.)', 'browser', s).encode()
 
 def build(src, dest):
+    check_version(src)
     assert all((src / item).is_file() for item in SCRIPTS)
     with ZipFile(dest, "w") as z:
         for p in sorted(src.rglob("*"), key=lambda path: tuple(part.lower() for part in path.parts)):

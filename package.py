@@ -2,8 +2,10 @@
 from pathlib import Path
 from zipfile import ZipFile,ZipInfo,ZIP_DEFLATED
 import hashlib,subprocess,sys
+from check_version import check_version
 root=Path(__file__).resolve().parent
 src=root/'extension'
+check_version(src)
 out=root/'dist'
 out.mkdir(exist_ok=True)
 first=out/'paperclip-dex-wallet-chromium.zip'

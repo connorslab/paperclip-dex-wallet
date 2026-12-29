@@ -474,31 +474,43 @@ async () => {
       await rejects(()=>vault.switchWallet(rotated,saved.slot));
       await chrome.storage.local.set({swapAttention:false});
       check((await vault.walletList()).active===before);
-      stage="additional wallet session and journal";
+      // The synthetic grants above wake the background watcher. Wait for its
+      // check to finish and verify switching is blocked while it owns the lock.
+      stage="switch during a swap check";
+      await navigator.locks.request("paperclip-swap-watch",async()=>{
+        await rejects(()=>vault.switchWallet(rotated,saved.slot));
+        check(await vault.unlocked(rotated));
+      });
+      stage="switch to additional wallet";
       await vault.switchWallet(rotated,saved.slot);
       check(!await vault.unlocked(rotated) && !await vault.unlocked(saved));
       await rejects(()=>vault.sessionRaw(rotated));
       await rejects(()=>vault.remember(rotated,same,()=>true));
       await rejects(()=>vault.open({...saved,slot:undefined},otherPass));
       const otherRecord=await vault.storage();
+      stage="additional wallet key isolation";
       check(otherRecord.slot===saved.slot);
       await rejects(()=>vault.open(otherRecord,replacement));
       const raw2=await vault.open(otherRecord,otherPass);
       check(await compare(raw2)===await compare(vault.recover(vault.words(long))));
       check(await compare(raw2)!==await compare(same));
+      stage="additional wallet session";
       await vault.remember(otherRecord,raw2,()=>true);
       const session2=await vault.sessionRaw(otherRecord);
       check(vault.backupKey(session2)!==vault.backupKey(same) && (await operatorOffers(session2)).length===0);
+      stage="additional wallet journal";
       await journal(session2,offer,{offer,network:"main-v1-2",revision:0,stage:"draft",test:true});
       check((await journal(raw2,offer)).test && !(await journal(same,offer)).test);
       const file2=await exportJournal(raw2,true);
       const state2=await journal(raw2,offer);
       await verifyOperatorBackup(session2,file2,state2);
       await rejects(()=>verifyOperatorBackup(same,file2,state2));
+      stage="additional wallet password change";
       const fresh=crypto.randomUUID();
       await vault.changePassword(otherRecord,otherPass,fresh,()=>true);
       const changed=await vault.storage();
       check(changed.slot===saved.slot && (await journal(await vault.open(changed,fresh),offer)).test);
+      stage="switch back to original wallet";
       await vault.switchWallet(changed,"root");
       check(!await vault.unlocked(changed) && (await vault.walletList()).active==="root");
       check((await vault.open(await vault.storage(),replacement)).every((n,i)=>n===same[i]));
@@ -526,6 +538,32 @@ async () => {
     let failed=false;
     try{await copies.latestSnapshot(group,async()=>false)}catch{failed=true}
     check(failed);
+
+    // Calling remember() directly bypasses the release-specific UI switch.
+    // Prove the packaged button creates a usable session for the original
+    // wallet, including after switching back and changing its password.
+    stage="unlock through the wallet screen";
+    const waitFor=async selector=>{
+      for(let i=0;i<200;i++){
+        const node=document.querySelector(selector);
+        if(node)return node;
+        await new Promise(resolve=>setTimeout(resolve,50));
+      }
+      throw Error(stage);
+    };
+    globalThis.paperclip={dispatch:async()=>{throw Error("Offline test")}};
+    try{
+      document.querySelector("#wallet-home").click();
+      (await waitFor('main[data-screen="locked"] #pass')).value=replacement;
+      document.querySelector("main .actions .primary").click();
+      await waitFor('main[data-screen="unlocked"] .wallet-dock');
+      check(await vault.unlocked(rotated) && await vault.canSend(rotated));
+      const key=await vault.sessionRaw(rotated);
+      try{check((await journal(key,offer)).offer===offer)}finally{key.fill(0)}
+      document.querySelector("#lock-now").click();
+      await waitFor('main[data-screen="locked"] #pass');
+      check(!await vault.unlocked(rotated));
+    }finally{globalThis.paperclip=originalApi}
     return "passed";
   } catch (error) {
     return stage + " (" + error.name + ")";
