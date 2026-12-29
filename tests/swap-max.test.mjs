@@ -87,6 +87,13 @@ test("Max and Smart Buy reuse only verified, expired watch inputs, never a live 
       stage:"chain lock pending",receipt:"Submission uncertain",lock,
       chainTx:{lock:{state:"uncertain",txid:lock}}};
     const unused=checkedUnusedFunding(state,grant);
+    // Chromium sorts nested storage keys. The original journal retains
+    // insertion order. Only key order may differ, never a value or array.
+    const reordered=input.inputs.map(i=>Object.fromEntries(Object.entries(i).reverse()));
+    const reloaded={...state,funding:{inputs:reordered}};
+    assert.deepEqual(checkedUnusedFunding(reloaded,grant),unused);
+    reordered[0].amount="1";
+    assert.equal(checkedUnusedFunding(reloaded,grant),undefined);
     for(const change of [{fundingClosed:false},{imported:true},{lockObserved:true},{lockDepth:1},
       {inputsUnspentAt:now-300000},{inputsUnspentAt:now+1},{deadline:now},{funding:tx(4)},
       {receipt:"Lock seen"},{chainTx:{lock:{state:"acknowledged",txid:lock}}}]){

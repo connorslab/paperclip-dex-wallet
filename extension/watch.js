@@ -38274,6 +38274,12 @@ zoo`.split("\n"));
   async function seen(q, script, txid2) {
     return (await scriptHistory(q, script)).some((row2) => row2.txid === txid2);
   }
+  function checkedUnusedFunding(s, grant, now5 = Date.now()) {
+    const at = s?.inputsUnspentAt, a = s?.approved, q = grant?.chain;
+    if (s?.fundingClosed !== true || s.lockObserved || s.historyOnly || s.imported || s.pending || s.stage !== "chain lock pending" || s.route !== "nostr-peer" || s.receipt !== "Submission uncertain" || s.chainTx?.lock?.state !== "uncertain" || !s.lock || s.chainTx.lock.txid !== s.lock || Object.keys(s.chainTx).length !== 1 || s.lockDepth || s.xmrTxid || s.payment || s.outbox?.length || a?.kind !== 5 || a.get !== "XMR" || !["BTC", "XBT", "LTC"].includes(a.pay) || !s.funding || !q || q.bid !== a.bid || q.offer !== s.offer || q.pay !== a.pay || !same10(q.input, s.funding) || !Number.isSafeInteger(s.deadline) || s.deadline <= 0 || !Number.isSafeInteger(at) || at < s.deadline * 1e3 || at > now5 || now5 - at >= 3e5) return;
+    const points2 = (q.input.inputs ?? [q.input]).map((i) => i.txid + ":" + i.vout);
+    return { bid: a.bid, offer: s.offer, pay: a.pay, at, until: grant.until, points: points2 };
+  }
   async function advanceXmrChain(raw, session9, grant, live2) {
     let s = structuredClone(session9);
     const { chain: q, xmrFee } = structuredClone(grant);
@@ -39711,12 +39717,6 @@ zoo`.split("\n"));
   function matches2(raw, s, r) {
     check38(eligible2(s) && s.network === "main-v1-" + layout(raw) && s.offer === r.offer && s.revision === r.revision && s.stage === r.stage && s.approved.bid === r.bid && s.approved.pay === r.pay && s.approved.get === r.asset && s.approved.send === r.send && s.approved.receive === r.receive && !r.historyOnly);
   }
-  function checkedUnusedFunding(s, grant, now5 = Date.now()) {
-    const at = s?.inputsUnspentAt, a = s?.approved, q = grant?.chain;
-    if (s?.fundingClosed !== true || s.lockObserved || s.historyOnly || s.imported || s.pending || s.stage !== "chain lock pending" || s.route !== "nostr-peer" || s.receipt !== "Submission uncertain" || s.chainTx?.lock?.state !== "uncertain" || !s.lock || s.chainTx.lock.txid !== s.lock || Object.keys(s.chainTx).length !== 1 || s.lockDepth || s.xmrTxid || s.payment || s.outbox?.length || a?.kind !== 5 || a.get !== "XMR" || !["BTC", "XBT", "LTC"].includes(a.pay) || !s.funding || !q || q.bid !== a.bid || q.offer !== s.offer || q.pay !== a.pay || !same12(q.input, s.funding) || !Number.isSafeInteger(s.deadline) || s.deadline <= 0 || !Number.isSafeInteger(at) || at < s.deadline * 1e3 || at > now5 || now5 - at >= 3e5) return;
-    const points2 = (q.input.inputs ?? [q.input]).map((i) => i.txid + ":" + i.vout);
-    return { bid: a.bid, offer: s.offer, pay: a.pay, at, until: grant.until, points: points2 };
-  }
   async function moneroRow(s) {
     const row2 = moneroSummary(s);
     if (returnOnly(s)) row2.returnOnly = true;
@@ -39934,6 +39934,7 @@ zoo`.split("\n"));
       init_operator_peer();
       init_operator_xmr();
       init_operator_xmr_wallet();
+      init_operator_xmr_steps();
       init_operator_xmr_steps();
       init_operator_xmr_evm_steps();
       check38 = (ok) => {

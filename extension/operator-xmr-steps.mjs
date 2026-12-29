@@ -166,6 +166,22 @@ async function seen(q,script,txid) {
   return (await scriptHistory(q,script)).some(row=>row.txid===txid);
 }
 
+// Only the authenticated background poll can distinguish a monitoring
+// grant from a funding reservation. Never infer this from a hidden alert.
+export function checkedUnusedFunding(s,grant,now=Date.now()){
+  const at=s?.inputsUnspentAt,a=s?.approved,q=grant?.chain;
+  if(s?.fundingClosed!==true||s.lockObserved||s.historyOnly||s.imported||s.pending||
+     s.stage!=="chain lock pending"||s.route!=="nostr-peer"||s.receipt!=="Submission uncertain"||
+     s.chainTx?.lock?.state!=="uncertain"||!s.lock||s.chainTx.lock.txid!==s.lock||
+     Object.keys(s.chainTx).length!==1||s.lockDepth||s.xmrTxid||s.payment||s.outbox?.length||
+     a?.kind!==5||a.get!=="XMR"||!["BTC","XBT","LTC"].includes(a.pay)||
+     !s.funding||!q||q.bid!==a.bid||q.offer!==s.offer||q.pay!==a.pay||!same(q.input,s.funding)||
+     !Number.isSafeInteger(s.deadline)||s.deadline<=0||!Number.isSafeInteger(at)||
+     at<s.deadline*1000||at>now||now-at>=300000)return;
+  const points=(q.input.inputs??[q.input]).map(i=>i.txid+":"+i.vout);
+  return {bid:a.bid,offer:s.offer,pay:a.pay,at,until:grant.until,points};
+}
+
 export async function advanceXmrChain(raw,session,grant,live) {
   let s=structuredClone(session);
   const {chain:q,xmrFee}=structuredClone(grant);

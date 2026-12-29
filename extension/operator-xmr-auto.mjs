@@ -9,6 +9,7 @@ import {hex} from "./transaction.mjs";
 import {armed,fundedUtxo,privateEvm} from "./operator-peer.mjs";
 import {moneroSummary,publishMonero,checkMoneroPeer,confirmMoneroSweep} from "./operator-xmr.mjs";
 import {xmrFunding} from "./operator-xmr-wallet.mjs";
+export {checkedUnusedFunding} from "./operator-xmr-steps.mjs";
 import {quoteXmrChain,advanceXmrChain,pinnedLock,priorLockQuote} from "./operator-xmr-steps.mjs";
 import {quoteXmrEvm,advanceXmrEvm,expiredXmrEvmBid} from "./operator-xmr-evm-steps.mjs";
 
@@ -40,21 +41,6 @@ function matches(raw,s,r){
   check(eligible(s)&&s.network==="main-v1-"+layout(raw)&&s.offer===r.offer&&s.revision===r.revision&&
     s.stage===r.stage&&s.approved.bid===r.bid&&s.approved.pay===r.pay&&s.approved.get===r.asset&&
     s.approved.send===r.send&&s.approved.receive===r.receive&&!r.historyOnly);
-}
-// Only the authenticated background poll can distinguish a monitoring
-// grant from a funding reservation. Never infer this from a hidden alert.
-export function checkedUnusedFunding(s,grant,now=Date.now()){
-  const at=s?.inputsUnspentAt,a=s?.approved,q=grant?.chain;
-  if(s?.fundingClosed!==true||s.lockObserved||s.historyOnly||s.imported||s.pending||
-     s.stage!=="chain lock pending"||s.route!=="nostr-peer"||s.receipt!=="Submission uncertain"||
-     s.chainTx?.lock?.state!=="uncertain"||!s.lock||s.chainTx.lock.txid!==s.lock||
-     Object.keys(s.chainTx).length!==1||s.lockDepth||s.xmrTxid||s.payment||s.outbox?.length||
-     a?.kind!==5||a.get!=="XMR"||!["BTC","XBT","LTC"].includes(a.pay)||
-     !s.funding||!q||q.bid!==a.bid||q.offer!==s.offer||q.pay!==a.pay||!same(q.input,s.funding)||
-     !Number.isSafeInteger(s.deadline)||s.deadline<=0||!Number.isSafeInteger(at)||
-     at<s.deadline*1000||at>now||now-at>=300000)return;
-  const points=(q.input.inputs??[q.input]).map(i=>i.txid+":"+i.vout);
-  return {bid:a.bid,offer:s.offer,pay:a.pay,at,until:grant.until,points};
 }
 export async function moneroRow(s){
   const row=moneroSummary(s);
