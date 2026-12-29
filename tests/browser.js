@@ -6,6 +6,24 @@ async () => {
     const api = globalThis.browser ?? chrome;
     check(api.runtime.id && !api.runtime.getManifest().permissions.includes("nativeMessaging"));
     check(typeof globalThis.paperclip?.dispatch === "function");
+    {
+      const {panel}=await import("./operator-panel.mjs");
+      const controls=await import("./controls.mjs");
+      const coins=["XBT","BTC","LTC"];
+      for(const pay of coins)for(const asset of coins){
+        if(pay===asset)continue;
+        stage="draft review "+pay+" to "+asset;
+        const row={offer:"aa".repeat(28),bid:"bb".repeat(28),event:"cc".repeat(32),
+          revision:1,stage:"draft",route:"nostr-peer",approvals:true,
+          expires:Math.floor(Date.now()/1000)+600,pay,asset,send:"23414950",
+          receive:"85063",destination:"dd".repeat(20)};
+        const slot=document.createElement("section");
+        panel(slot,{},null,()=>true,controls,{row,leave:()=>{},review:false});
+        const costs=Array.from(slot.querySelectorAll(".approval-line b"),b=>b.textContent);
+        check(costs.includes("0.00477857 "+pay) && costs.includes("0.23892807 "+pay));
+        check(Array.from(slot.querySelectorAll("button:enabled")).some(b=>b.textContent==="Review total"));
+      }
+    }
     stage = "wallet setup help";
     {
       const help=document.querySelector("#setup details.wallet-help");

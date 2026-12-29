@@ -486,8 +486,8 @@ export function panel(slot,account,record,visible,{el,button},directView){
       field("Settlement account",row.settlementAccount.address,identifiers);
       field(payingEvm?"External funding account":"Payout address",row.settlementAccount.external,identifiers);
     }else identifiers.append(el("span",["ETH","USDC"].includes(row.pay)?"EVM paying account":["ETH","USDC"].includes(row.asset)?"EVM receiving account":row.asset+" witness program","approval-caption"),el("code",row.destination,"receive-address"));
+    const fee=feePreview(row.pay,row.send);
     if(!row.makerRefund){
-      const fee=feePreview(row.pay,row.send);
       const network=fee.chain===5042?" on Arc":fee.chain===1?" on Ethereum":"";
       field("2% fee estimate · "+compact(fee.amount,row.pay)+" "+row.pay+network,fee.address,identifiers);
       identifiers.append(el("small","For verification only. Never send a separate payment."));
