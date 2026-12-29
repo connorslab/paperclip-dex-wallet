@@ -4,6 +4,8 @@ import {maxEstimate,utxoBudgets,moneroBudgets,evmBudgets,connectedBalance,monero
 import {feePreview} from "../extension/operator-fees.mjs";
 import {payerFunding} from "../extension/operator-evm-gas.mjs";
 import {canResizeMoneroDraft} from "../extension/operator-xmr.mjs";
+import {checkedUnusedFunding} from "../extension/operator-xmr-auto.mjs";
+import {reservedInputs} from "../extension/smart-buy.mjs";
 import ads from "./xmr-lock-ads.json" with {type:"json"};
 const coins=["BTC","XBT","LTC","XMR","ETH","USDC"];
 const script="0014"+"01".repeat(20);
@@ -72,6 +74,45 @@ test("UTXO Max excludes young, immature, frozen, spent and both approved grant f
   assert.equal((await maxEstimate("XBT","BTC",7)).error,"empty");
   assert.equal(utxoBudgets({values:Array(35).fill(10000n),rate:1000},"BTC")[0],String(320000-172-31*69));
   assert.equal(utxoBudgets({values:[500n,1n],rate:1000},"LTC")[0],"328");
+});
+test("Max and Smart Buy reuse only verified, expired watch inputs, never a live or sent reservation",async()=>{
+  for(const pay of ["XBT","BTC","LTC"]){
+    const {data,inventory,local}=setup();
+    const now=Date.now(),id="watch",lock="e".repeat(64),offer="f".repeat(56),bid="1".repeat(56);
+    const input={inputs:inventory.rows};
+    const chain={bid,offer,pay,get:"XMR",input,role:"leader"};
+    const grant={id,mode:"completion",until:now+60000,chain};
+    const state={fundingClosed:true,funding:input,offer,deadline:Math.floor(now/1000)-60,
+      approved:{kind:5,bid,pay,get:"XMR"},inputsUnspentAt:now,route:"nostr-peer",
+      stage:"chain lock pending",receipt:"Submission uncertain",lock,
+      chainTx:{lock:{state:"uncertain",txid:lock}}};
+    const unused=checkedUnusedFunding(state,grant);
+    for(const change of [{fundingClosed:false},{imported:true},{lockObserved:true},{lockDepth:1},
+      {inputsUnspentAt:now-300000},{inputsUnspentAt:now+1},{deadline:now},{funding:tx(4)},
+      {receipt:"Lock seen"},{chainTx:{lock:{state:"acknowledged",txid:lock}}}]){
+      assert.equal(checkedUnusedFunding({...state,...change},grant,now),undefined);
+    }
+    const before=await maxEstimate(pay,"XMR",7);
+    data.lockGrants={watch:grant};
+    assert.deepEqual(await maxEstimate(pay,"XMR",7),{error:"reserved"});
+    const result={verified:true,unused};
+    const last=data.lastSwapCheck={complete:true,locked:false,activity:{watch:result}};
+    assert.deepEqual(await maxEstimate(pay,"XMR",7),before);
+    assert.equal(reservedInputs(data.lockGrants,last).size,0);
+    for(const update of [{verified:false},{unused:{...unused,bid:"new"}},{unused:{...unused,points:[]}},
+      {unused:{...unused,at:now-300000}},{unused:{...unused,until:now}}]){
+      last.activity.watch={...result,...update};
+      assert.equal((await maxEstimate(pay,"XMR",7)).error,"reserved");
+    }
+    last.activity.watch=result;
+    last.complete=false;
+    assert.equal((await maxEstimate(pay,"XMR",7)).error,"reserved");
+    last.complete=true;
+    data.lockGrants.other={until:grant.until,outpoints:[unused.points[0]]};
+    assert.equal((await maxEstimate(pay,"XMR",7)).amounts[1],"0");
+    local["sent-"+pay+"-"+unused.points[1]]=lock;
+    assert.equal((await maxEstimate(pay,"XMR",7)).error,"reserved");
+  }
 });
 test("stale or unavailable Monero balances and active Monero spends are never reused",async()=>{
   const {data}=setup();

@@ -319,7 +319,7 @@ export async function advanceXmrChain(raw,session,grant,live) {
     if(record && await seen(q,t.lock.script,t.lock.txid)) {
       // A history match is display evidence only. Never turn it into an
       // acknowledgement or send a notice without the verified contract.
-      if(s.receipt!=="Lock seen")await save({receipt:"Lock seen",inputsUnspentAt:null,chainTx:{...s.chainTx,
+      if(s.receipt!=="Lock seen")await save({receipt:"Lock seen",lockObserved:true,inputsUnspentAt:null,chainTx:{...s.chainTx,
         lock:{...record,state:"uncertain"}}});
       const proof=await readXmrChain(raw,s,io);
       check(proof.lockTxid===record.txid,"wrong recovered lock");
@@ -327,8 +327,10 @@ export async function advanceXmrChain(raw,session,grant,live) {
     } else {
       // No new funding after expiry. Keep watching any possible submission
       // so a late lock still takes the normal proof and recovery path.
-      if(record&&s.receipt==="Lock seen")await save({receipt:"Submission uncertain"});
-      if(seconds()>=s.deadline){
+      if(record&&s.receipt==="Lock seen")await save({receipt:"Submission uncertain",lockObserved:true});
+      // Once inputs can be selected again, even a clock rollback must not
+      // let this grant submit its old lock. Continue checking for a late lock.
+      if(s.fundingClosed||seconds()>=s.deadline){
         // Only the new pre-handoff state proves that this wallet never
         // attempted a broadcast. Absence alone cannot close an older bid.
         if(record?.state==="prepared"&&s.receipt==="Signed locally"&&
@@ -336,19 +338,19 @@ export async function advanceXmrChain(raw,session,grant,live) {
           Object.keys(s.chainTx).length===1&&await available(coin,q.input)){
           return save({stage:"funding expired",receipt:"Lock not sent"});
         }
-        if(record?.state==="uncertain"&&s.receipt==="Submission uncertain"){
+        if(record?.state==="uncertain"&&!s.lockObserved&&s.receipt==="Submission uncertain"){
           if(await available(coin,q.input)){
             // Check lock history every tick. Refresh the more expensive
             // input proofs before their ten-minute display window expires.
             const at=s.inputsUnspentAt;
-            if(Number.isSafeInteger(at)&&at>=s.deadline*1000&&at<=Date.now()&&Date.now()-at<300000)return s;
+            if(s.fundingClosed&&Number.isSafeInteger(at)&&at>=s.deadline*1000&&at<=Date.now()&&Date.now()-at<300000)return s;
             let observed;
             try{observed=await pendingXmrInputs(raw,s,io)}
             catch(error){
               if(at)await save({inputsUnspentAt:null});
               throw error;
             }
-            if(await available(coin,q.input))return save({inputsUnspentAt:observed});
+            if(await available(coin,q.input))return save({fundingClosed:true,inputsUnspentAt:observed});
           }
           if(s.inputsUnspentAt)return save({inputsUnspentAt:null});
         }

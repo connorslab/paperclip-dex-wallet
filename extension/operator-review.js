@@ -130,6 +130,7 @@ function installPayMax(){
           connect:"Connect your "+(pay==="ETH"?"Ethereum":"Arc")+" wallet, then choose Max.",
           sync:"Sync XMR in Paperclip and wait for any XMR payments to finish.",
           empty:"No spendable "+pay+" after network fees.",
+          reserved:pay+" is reserved. Check Swaps or wait for the next wallet check.",
           offers:"Refresh the DEX to check current Monero offer fees, then choose Max.",
           pair:"Max is unavailable for this pair."
         };

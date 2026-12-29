@@ -258,6 +258,7 @@ async function checkSwaps(){
       const status=await pollSwap(raw,row,current,true).catch(()=>null);
       if(!current())continue;
       if(id)activity[id]={at:Date.now(),verified:!!status?.checked};
+      if(id&&complete&&status?.unused&&status.row.autoId===id)activity[id].unused=status.unused;
       if(status?.checked)checked++;
       if(status?.row&&status.row.revision!==row.revision){
         Object.assign(row,status.row);

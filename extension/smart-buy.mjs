@@ -28,11 +28,23 @@ const outpoints=input=>input?(input.inputs??[input]).map(r=>r.txid+":"+r.vout):[
 const points=q=>q.outpoints??outpoints(q.chain?.input);
 // Active Monero grants pin the selected UTXOs in chain.input. Other
 // grants store their outpoints directly. Reserve both before each phase.
-export function reservedInputs(grants={}){
+export function reservedInputs(grants={},last){
   const used=new Set();
-  for(const grant of Object.values(grants))if(grant.until>Date.now())
+  const now=Date.now();
+  for(const [id,grant] of Object.entries(grants))if(grant.until>now){
+    const check=last?.activity?.[id],unused=check?.unused,q=grant.chain;
+    if(last?.complete===true&&last.locked===false&&check?.verified===true&&unused&&
+       grant.id===id&&grant.mode==="completion"&&!grant.outpoints&&q?.role==="leader"&&
+       q.get==="XMR"&&q.pay===unused.pay&&q.bid===unused.bid&&q.offer===unused.offer&&
+       grant.until===unused.until&&Number.isSafeInteger(unused.at)&&
+       unused.at<=now&&now-unused.at<300000&&same(points(grant),unused.points))continue;
     for(const id of points(grant))used.add(id);
+  }
   return used;
+}
+async function currentReservations(){
+  const {lockGrants,lastSwapCheck}=await session().get(["lockGrants","lastSwapCheck"]);
+  return reservedInputs(lockGrants,lastSwapCheck);
 }
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const unit=10000000000n;
@@ -93,7 +105,7 @@ async function prepare(raw,account,state,live){
   const selected=new Set(),legs=[],batch=new Map();
   let groups,pool;
   if(get==="XMR"&&["XBT","BTC","LTC"].includes(pay)&&verified.length>1){
-    const reserved=reservedInputs((await session().get("lockGrants")).lockGrants);
+    const reserved=await currentReservations();
     pool=await fundingPool(pay,account,reserved);
     check(live());
     groups=planXmrLocks(pay,verified.map(v=>({send:v.fill.send,feeRate:v.feeRate})),pool);
@@ -128,7 +140,7 @@ async function prepare(raw,account,state,live){
         row.offer===id&&(!request.recipient||row.settlementAccount?.external===request.recipient.address),"existing");
       check(live());
       // A retry may just have retired the previous bid's reservation.
-      const used=reservedInputs((await session().get("lockGrants")).lockGrants);
+      const used=await currentReservations();
       reserve(selected,used);
       if(groups){
         const wanted=new Set(groups[legs.length]);
@@ -211,8 +223,7 @@ export async function approveFundedMonero(raw,row,consent,live){
 async function execute(raw,account,plan,live){
   const {legs,expires}=plan;
   check(live()&&same(totals(legs),plan.total));
-  const {lockGrants={}}=await session().get("lockGrants");
-  const used=reservedInputs(lockGrants);
+  const used=await currentReservations();
   for(const l of legs)reserve(points(l.q),used);
   // Check the entire set before any leg is handed to the existing approver.
   for(const {row} of legs){

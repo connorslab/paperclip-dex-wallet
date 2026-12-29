@@ -488,7 +488,7 @@ export async function remember(record,raw,live,view){
     await wrappingKey(key);
     if(!live())throw Error("Unlock cancelled");
     const viewUntil=Date.now()+lifetime;
-    await chrome.storage.session.remove(["lockGrants","swapHold","xmrSync","walletPortfolio","depositBids","returnChecks","swapIndicator"]);
+    await chrome.storage.session.remove(["lockGrants","swapHold","xmrSync","walletPortfolio","depositBids","returnChecks","swapIndicator","lastSwapCheck"]);
     await chrome.storage.session.set({swapUnlock:{id,manualUntil:viewUntil,iv:[...iv],data:[...new Uint8Array(bytes)]},
       viewUntil,...(view?{walletView:view}:{})});
     return viewUntil;

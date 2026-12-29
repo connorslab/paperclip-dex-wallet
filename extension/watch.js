@@ -36347,8 +36347,8 @@ zoo`.split("\n"));
     return { rate, free, held: held2 };
   }
   async function fundingInventory(coin, account7, excluded) {
-    const { rate, free } = await fundingPool(coin, account7, excluded);
-    return { rate, values: free.map((r) => BigInt(r.amount)) };
+    const { rate, free, held: held2 } = await fundingPool(coin, account7, excluded);
+    return { rate, values: free.map((r) => BigInt(r.amount)), held: held2.length };
   }
   async function selectInput(s, { candidates, rate }, selected4, minRate = 0) {
     const { pay: coin, send: send2 } = s.approved, amount6 = BigInt(send2);
@@ -38441,7 +38441,7 @@ zoo`.split("\n"));
       }
       if (record) check34(record.txid === t2.lock.txid && s.lock === record.txid && record.plan.destination === t2.lock.script, "wrong pending lock");
       if (record && await seen(q, t2.lock.script, t2.lock.txid)) {
-        if (s.receipt !== "Lock seen") await save2({ receipt: "Lock seen", inputsUnspentAt: null, chainTx: {
+        if (s.receipt !== "Lock seen") await save2({ receipt: "Lock seen", lockObserved: true, inputsUnspentAt: null, chainTx: {
           ...s.chainTx,
           lock: { ...record, state: "uncertain" }
         } });
@@ -38449,15 +38449,15 @@ zoo`.split("\n"));
         check34(proof.lockTxid === record.txid, "wrong recovered lock");
         if (proof.status === "lock" && proof.available && proof.remaining > 0) return message("claimNotice");
       } else {
-        if (record && s.receipt === "Lock seen") await save2({ receipt: "Submission uncertain" });
-        if (seconds() >= s.deadline) {
+        if (record && s.receipt === "Lock seen") await save2({ receipt: "Submission uncertain", lockObserved: true });
+        if (s.fundingClosed || seconds() >= s.deadline) {
           if (record?.state === "prepared" && s.receipt === "Signed locally" && s.stage === "chain lock pending" && !s.xmrTxid && !s.payment && !s.lockDepth && Object.keys(s.chainTx).length === 1 && await available2(coin, q.input)) {
             return save2({ stage: "funding expired", receipt: "Lock not sent" });
           }
-          if (record?.state === "uncertain" && s.receipt === "Submission uncertain") {
+          if (record?.state === "uncertain" && !s.lockObserved && s.receipt === "Submission uncertain") {
             if (await available2(coin, q.input)) {
               const at = s.inputsUnspentAt;
-              if (Number.isSafeInteger(at) && at >= s.deadline * 1e3 && at <= Date.now() && Date.now() - at < 3e5) return s;
+              if (s.fundingClosed && Number.isSafeInteger(at) && at >= s.deadline * 1e3 && at <= Date.now() && Date.now() - at < 3e5) return s;
               let observed;
               try {
                 observed = await pendingXmrInputs(raw, s, io2);
@@ -38465,7 +38465,7 @@ zoo`.split("\n"));
                 if (at) await save2({ inputsUnspentAt: null });
                 throw error;
               }
-              if (await available2(coin, q.input)) return save2({ inputsUnspentAt: observed });
+              if (await available2(coin, q.input)) return save2({ fundingClosed: true, inputsUnspentAt: observed });
             }
             if (s.inputsUnspentAt) return save2({ inputsUnspentAt: null });
           }
@@ -39668,6 +39668,7 @@ zoo`.split("\n"));
     approveMonero: () => approveMonero,
     checkReturn: () => checkReturn,
     checkableReturn: () => checkableReturn,
+    checkedUnusedFunding: () => checkedUnusedFunding,
     fundMonero: () => fundMonero,
     identity: () => identity2,
     moneroFundingConsent: () => moneroFundingConsent,
@@ -39709,6 +39710,12 @@ zoo`.split("\n"));
   }
   function matches2(raw, s, r) {
     check38(eligible2(s) && s.network === "main-v1-" + layout(raw) && s.offer === r.offer && s.revision === r.revision && s.stage === r.stage && s.approved.bid === r.bid && s.approved.pay === r.pay && s.approved.get === r.asset && s.approved.send === r.send && s.approved.receive === r.receive && !r.historyOnly);
+  }
+  function checkedUnusedFunding(s, grant, now5 = Date.now()) {
+    const at = s?.inputsUnspentAt, a = s?.approved, q = grant?.chain;
+    if (s?.fundingClosed !== true || s.lockObserved || s.historyOnly || s.imported || s.pending || s.stage !== "chain lock pending" || s.route !== "nostr-peer" || s.receipt !== "Submission uncertain" || s.chainTx?.lock?.state !== "uncertain" || !s.lock || s.chainTx.lock.txid !== s.lock || Object.keys(s.chainTx).length !== 1 || s.lockDepth || s.xmrTxid || s.payment || s.outbox?.length || a?.kind !== 5 || a.get !== "XMR" || !["BTC", "XBT", "LTC"].includes(a.pay) || !s.funding || !q || q.bid !== a.bid || q.offer !== s.offer || q.pay !== a.pay || !same12(q.input, s.funding) || !Number.isSafeInteger(s.deadline) || s.deadline <= 0 || !Number.isSafeInteger(at) || at < s.deadline * 1e3 || at > now5 || now5 - at >= 3e5) return;
+    const points2 = (q.input.inputs ?? [q.input]).map((i) => i.txid + ":" + i.vout);
+    return { bid: a.bid, offer: s.offer, pay: a.pay, at, until: grant.until, points: points2 };
   }
   async function moneroRow(s) {
     const row2 = moneroSummary(s);
@@ -40958,14 +40965,19 @@ zoo`.split("\n"));
       const s = await operatorSession(raw, offer);
       if (!live2()) return;
       if (row2.monero) {
-        const { advanceMonero: advanceMonero2, moneroRow: moneroRow2 } = await Promise.resolve().then(() => (init_operator_xmr_auto(), operator_xmr_auto_exports));
-        let checked2 = false;
+        const { advanceMonero: advanceMonero2, moneroRow: moneroRow2, checkedUnusedFunding: checkedUnusedFunding2 } = await Promise.resolve().then(() => (init_operator_xmr_auto(), operator_xmr_auto_exports));
+        let advanced;
         try {
-          checked2 = !!await advanceMonero2(raw, row2, live2);
+          advanced = await advanceMonero2(raw, row2, live2);
         } catch {
         }
         if (!live2()) return;
-        return { row: await moneroRow2(await operatorSession(raw, offer)), checked: checked2 };
+        const latest2 = await operatorSession(raw, offer);
+        const result = { row: await moneroRow2(latest2), checked: !!advanced };
+        if (background && advanced?.fundingClosed && advanced.revision === latest2.revision) {
+          result.unused = checkedUnusedFunding2(latest2, latest2.resumeApproval);
+        }
+        return result;
       }
       let checked = false, replyAvailable = false;
       const current7 = (state) => state.offer === offer && state.revision === revision && state.stage === stage && state.route === row2.route && state.messages[1].id === row2.bid && !state.historyOnly;
@@ -41170,11 +41182,19 @@ zoo`.split("\n"));
     smartAction: () => smartAction,
     totals: () => totals
   });
-  function reservedInputs(grants = {}) {
+  function reservedInputs(grants = {}, last) {
     const used = /* @__PURE__ */ new Set();
-    for (const grant of Object.values(grants)) if (grant.until > Date.now())
-      for (const id5 of points(grant)) used.add(id5);
+    const now5 = Date.now();
+    for (const [id5, grant] of Object.entries(grants)) if (grant.until > now5) {
+      const check42 = last?.activity?.[id5], unused2 = check42?.unused, q = grant.chain;
+      if (last?.complete === true && last.locked === false && check42?.verified === true && unused2 && grant.id === id5 && grant.mode === "completion" && !grant.outpoints && q?.role === "leader" && q.get === "XMR" && q.pay === unused2.pay && q.bid === unused2.bid && q.offer === unused2.offer && grant.until === unused2.until && Number.isSafeInteger(unused2.at) && unused2.at <= now5 && now5 - unused2.at < 3e5 && same14(points(grant), unused2.points)) continue;
+      for (const id6 of points(grant)) used.add(id6);
+    }
     return used;
+  }
+  async function currentReservations() {
+    const { lockGrants, lastSwapCheck } = await session7().get(["lockGrants", "lastSwapCheck"]);
+    return reservedInputs(lockGrants, lastSwapCheck);
   }
   function reserve(points2, used) {
     for (const id5 of points2) {
@@ -41238,7 +41258,7 @@ zoo`.split("\n"));
     const selected4 = /* @__PURE__ */ new Set(), legs = [], batch = /* @__PURE__ */ new Map();
     let groups, pool;
     if (get === "XMR" && ["XBT", "BTC", "LTC"].includes(pay) && verified.length > 1) {
-      const reserved = reservedInputs((await session7().get("lockGrants")).lockGrants);
+      const reserved = await currentReservations();
       pool = await fundingPool(pay, account7, reserved);
       check41(live2());
       groups = planXmrLocks(pay, verified.map((v) => ({ send: v.fill.send, feeRate: v.feeRate })), pool);
@@ -41265,7 +41285,7 @@ zoo`.split("\n"));
         }
         check41(row2?.approvals && row2.stage === "draft" && !row2.route && !row2.autoId && !row2.historyOnly && row2.send === fill.send && row2.receive === fill.receive && row2.asset === get && row2.pay === pay && row2.offer === id5 && (!request.recipient || row2.settlementAccount?.external === request.recipient.address), "existing");
         check41(live2());
-        const used = reservedInputs((await session7().get("lockGrants")).lockGrants);
+        const used = await currentReservations();
         reserve(selected4, used);
         if (groups) {
           const wanted = new Set(groups[legs.length]);
@@ -41338,8 +41358,7 @@ zoo`.split("\n"));
   async function execute2(raw, account7, plan2, live2) {
     const { legs, expires } = plan2;
     check41(live2() && same14(totals(legs), plan2.total));
-    const { lockGrants = {} } = await session7().get("lockGrants");
-    const used = reservedInputs(lockGrants);
+    const used = await currentReservations();
     for (const l of legs) reserve(points(l.q), used);
     for (const { row: row2 } of legs) {
       const s = await operatorSession(raw, row2.offer);
@@ -41552,9 +41571,9 @@ zoo`.split("\n"));
   async function maxEstimate(pay, get, tab) {
     if (!assets2.includes(pay) || !assets2.includes(get) || pay === get || evm3(pay) && evm3(get)) return { error: "pair" };
     const session9 = chrome.storage.session;
-    const { walletView: view2, viewUntil, lockGrants = {}, xmrSync } = await session9.get(["walletView", "viewUntil", "lockGrants", "xmrSync"]);
+    const { walletView: view2, viewUntil, lockGrants = {}, xmrSync, lastSwapCheck } = await session9.get(["walletView", "viewUntil", "lockGrants", "xmrSync", "lastSwapCheck"]);
     if (!view2?.scanId || !(viewUntil > Date.now())) return { error: "locked" };
-    let amounts;
+    let amounts, reserved;
     if (evm3(pay)) {
       const chain2 = pay === "ETH" ? 1 : 5042;
       const market = await gasMarket(chain2, [reader2(0, chain2), reader2(1, chain2)]);
@@ -41570,7 +41589,9 @@ zoo`.split("\n"));
       amounts = moneroBudgets(xmrSync, view2, lockGrants, Date.now());
       if (!amounts) return { error: "sync" };
     } else {
-      const inventory = await fundingInventory(pay, view2.account, reservedInputs(lockGrants));
+      reserved = reservedInputs(lockGrants, lastSwapCheck);
+      const inventory = await fundingInventory(pay, view2.account, reserved);
+      if (!inventory.values.length && inventory.held) return { error: "reserved" };
       if (get === "XMR" && inventory.values.length) {
         const rate = await moneroLockRate(pay, tab);
         if (rate === void 0) return { error: "offers" };
@@ -41578,9 +41599,10 @@ zoo`.split("\n"));
       }
       amounts = utxoBudgets(inventory, get);
     }
-    const after = await session9.get(["walletView", "viewUntil", "lockGrants"]);
+    const after = await session9.get(["walletView", "viewUntil", "lockGrants", "lastSwapCheck"]);
     if (after.walletView?.scanId !== view2.scanId || !(after.viewUntil > Date.now())) return { error: "locked" };
     if (JSON.stringify(after.lockGrants ?? {}) !== JSON.stringify(lockGrants)) return { error: "retry" };
+    if (reserved && [...reservedInputs(lockGrants, after.lastSwapCheck)].some((id5) => !reserved.has(id5))) return { error: "retry" };
     return amounts[0] === "0" ? { error: "empty" } : { amounts };
   }
   var evm3, assets2, min2, budgets;
@@ -42072,6 +42094,7 @@ zoo`.split("\n"));
         const status = await pollSwap(raw, row2, current7, true).catch(() => null);
         if (!current7()) continue;
         if (id5) activity[id5] = { at: Date.now(), verified: !!status?.checked };
+        if (id5 && complete && status?.unused && status.row.autoId === id5) activity[id5].unused = status.unused;
         if (status?.checked) checked++;
         if (status?.row && status.row.revision !== row2.revision) {
           Object.assign(row2, status.row);

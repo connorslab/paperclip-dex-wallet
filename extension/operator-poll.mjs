@@ -71,11 +71,16 @@ export async function pollSwap(raw,row,live,background=false){
     const s=await operatorSession(raw,offer);
     if(!live())return;
     if(row.monero){
-      const {advanceMonero,moneroRow}=await import("./operator-xmr-auto.mjs");
-      let checked=false;
-      try{checked=!!await advanceMonero(raw,row,live)}catch{}
+      const {advanceMonero,moneroRow,checkedUnusedFunding}=await import("./operator-xmr-auto.mjs");
+      let advanced;
+      try{advanced=await advanceMonero(raw,row,live)}catch{}
       if(!live())return;
-      return {row:await moneroRow(await operatorSession(raw,offer)),checked};
+      const latest=await operatorSession(raw,offer);
+      const result={row:await moneroRow(latest),checked:!!advanced};
+      if(background&&advanced?.fundingClosed&&advanced.revision===latest.revision){
+        result.unused=checkedUnusedFunding(latest,latest.resumeApproval);
+      }
+      return result;
     }
     let checked=false,replyAvailable=false;
     const current=state=>state.offer===offer&&state.revision===revision&&state.stage===stage&&

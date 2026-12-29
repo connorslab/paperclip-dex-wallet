@@ -129,9 +129,9 @@ export async function connectedBalance(asset){
 export async function maxEstimate(pay,get,tab){
   if(!assets.includes(pay)||!assets.includes(get)||pay===get||evm(pay)&&evm(get))return {error:"pair"};
   const session=chrome.storage.session;
-  const {walletView:view,viewUntil,lockGrants={},xmrSync}=await session.get(["walletView","viewUntil","lockGrants","xmrSync"]);
+  const {walletView:view,viewUntil,lockGrants={},xmrSync,lastSwapCheck}=await session.get(["walletView","viewUntil","lockGrants","xmrSync","lastSwapCheck"]);
   if(!view?.scanId||!(viewUntil>Date.now()))return {error:"locked"};
-  let amounts;
+  let amounts,reserved;
   if(evm(pay)){
     const chain=pay==="ETH"?1:5042;
     const market=await gasMarket(chain,[reader(0,chain),reader(1,chain)]);
@@ -143,7 +143,9 @@ export async function maxEstimate(pay,get,tab){
     amounts=moneroBudgets(xmrSync,view,lockGrants,Date.now());
     if(!amounts)return {error:"sync"};
   }else{
-    const inventory=await fundingInventory(pay,view.account,reservedInputs(lockGrants));
+    reserved=reservedInputs(lockGrants,lastSwapCheck);
+    const inventory=await fundingInventory(pay,view.account,reserved);
+    if(!inventory.values.length&&inventory.held)return {error:"reserved"};
     if(get==="XMR"&&inventory.values.length){
       // Each potential fill uses its own signed lock rate. Reserve the higher
       // rate up front. Review still selects and proves the actual inputs.
@@ -153,8 +155,9 @@ export async function maxEstimate(pay,get,tab){
     }
     amounts=utxoBudgets(inventory,get);
   }
-  const after=await session.get(["walletView","viewUntil","lockGrants"]);
+  const after=await session.get(["walletView","viewUntil","lockGrants","lastSwapCheck"]);
   if(after.walletView?.scanId!==view.scanId||!(after.viewUntil>Date.now()))return {error:"locked"};
   if(JSON.stringify(after.lockGrants??{})!==JSON.stringify(lockGrants))return {error:"retry"};
+  if(reserved&&[...reservedInputs(lockGrants,after.lastSwapCheck)].some(id=>!reserved.has(id)))return {error:"retry"};
   return amounts[0]==="0"?{error:"empty"}:{amounts};
 }

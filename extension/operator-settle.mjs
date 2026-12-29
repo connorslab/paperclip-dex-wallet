@@ -447,8 +447,8 @@ export async function fundingPool(coin,account,excluded){
   return {rate,free,held};
 }
 export async function fundingInventory(coin,account,excluded){
-  const {rate,free}=await fundingPool(coin,account,excluded);
-  return {rate,values:free.map(r=>BigInt(r.amount))};
+  const {rate,free,held}=await fundingPool(coin,account,excluded);
+  return {rate,values:free.map(r=>BigInt(r.amount)),held:held.length};
 }
 
 // Prefer a single output, then take the largest eligible outputs first to
