@@ -1,8 +1,37 @@
 "use strict";
 // Some browser profiles do not expose chrome.runtime to web pages.
-// Limit responses to review status and a receiving-account proof nonce.
+// Keep per-review Smart Buy preferences separate from account proofs.
 if (window === top && location.origin === "https://dex.paperclip-xbt.xyz") {
   const documentKey=crypto.randomUUID();
+  // Separate from the external API. Grant a single request per real review
+  // gesture, bound to the visible pair. No automatic lookups on page load.
+  function preferences(){
+    const review=document.getElementById("review");
+    if(!review||!["/","/dex/","/dex/index.html"].includes(location.pathname))return;
+    const symbol=id=>document.getElementById(id)?.textContent.trim().split(" ")[0];
+    review.dataset.localOffers="1";
+    let permit;
+    review.addEventListener("click",e=>{
+      if(e.isTrusted&&!document.hidden&&document.getElementById("smartMode")?.getAttribute("aria-pressed")==="true")
+        permit={until:performance.now()+600,pay:symbol("pay"),get:symbol("get")};
+    },true);
+    window.addEventListener("message",async e=>{
+      if(e.source!==window||e.origin!==location.origin||e.data?.type!=="paperclip-smart-preferences"||
+          e.ports.length!==1||!permit||performance.now()>permit.until)return;
+      const {pay,get}=permit;
+      permit=null;
+      const port=e.ports[0],offers=e.data.offers;
+      try{
+        if(!pay||!get||pay===get||!Array.isArray(offers)||offers.length>128||
+          !offers.every(o=>o?.offer?.pay===pay&&o.offer.get===get&&o.event?.kind===4859)||
+          JSON.stringify(offers).length>524288)return;
+        const result=await chrome.runtime.sendMessage({type:"smart-preferences",offers});
+        port.postMessage(result?{skip:result.skip,preferLast:result.preferLast}:null);
+      }catch{}finally{port.close()}
+    });
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",preferences,{once:true});
+  else preferences();
   chrome.runtime.onMessage.addListener((message,sender,respond)=>{
     if(sender.id!==chrome.runtime.id||message?.type!=="paperclip-budget")return;
     const symbol=id=>document.getElementById(id)?.textContent.trim().split(" ")[0];

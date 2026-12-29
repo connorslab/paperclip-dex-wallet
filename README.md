@@ -1,4 +1,4 @@
-# Paperclip DEX Wallet · Browser beta 0.8.85
+# Paperclip DEX Wallet · Browser beta 0.8.86
 
 **For testing in a fresh, empty browser profile only. This build can sign and broadcast on mainnet. Do not import an existing wallet, deposit funds or use it to manage an active swap.** The invite-only [Paperclip DEX](https://dex.paperclip-xbt.xyz/) uses BasicSwap-compatible orders advertised over Nostr.
 
@@ -44,7 +44,7 @@ If a transfer is interrupted, reopen the same file in the destination if it is s
 
 ## Setup
 
-Download the browser ZIP and SHA256SUMS from the [0.8.85 release](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.85). Compare the SHA-256 digest for your file before loading it.
+Download the browser ZIP and SHA256SUMS from the [0.8.86 release](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.86). Compare the SHA-256 digest for your file before loading it.
 
 - **Chromium-based desktop browsers** · Extract paperclip-dex-wallet-chromium.zip to a permanent folder. Open the browser's Extensions manager, enable developer mode, select Load unpacked and choose the folder containing manifest.json. Use a new profile. The Chromium extension ID matches the older desktop build.
 - **Firefox desktop** · In a new test profile, open about:debugging, choose This Firefox, then Load Temporary Add-on and select paperclip-dex-wallet-firefox.zip. This build is unsigned. [Mozilla signing](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/) is required for normal installation. Temporary installations can disappear on restart.
@@ -60,6 +60,10 @@ The dashboard reuses confirmed balances and prices for up to one minute within a
 Create a disposable wallet inside the extension. Choose **Create wallet** or **Restore wallet** to open a dedicated extension tab. Give the wallet a nickname if you like. Once the words appear, setup is encrypted on this device. Reopen the wallet and choose Resume setup to continue with the same words and password. New wallets default to 12 words. You can select 24 before saving. Write down the whole phrase in order and retype it to activate the wallet. Suggestions use the built-in English BIP39 list and stay on your device. Typed words are visible by default. Choose **Hide typed words** for privacy or wait 30 seconds without typing. Space confirms short words that can also start a longer word. To restore a previous wallet, select its original word count and enter every word. Existing 24-word wallets and unfinished setups keep their original phrase. Choose a unique wallet password of at least 12 characters. Leading and trailing spaces do not count toward the minimum. Keep the recovery words private. Never type them on the website. Open Connections → Check swap setup for a read-only check. Offer review and a successful setup check do not establish that a funded swap will settle.
 
 ## Smart Buy
+
+**Prefer responsive makers** is on by default in Smart Buy settings. At review, an unanswered bid can put that offer on cooldown for one hour. Two misses from the same verified signing key in seven days put its offers last for 24 hours. Three or more skip them for 72 hours. A completed swap with that key clears its history. New signing keys start fresh. Choose **Include skipped offers** for a one-time override or use Single. Your price limit still applies.
+
+Only bids acknowledged promptly by multiple relays and monitored through expiry qualify. Incomplete relay reads, interrupted monitoring and uncertain delivery do not count. This is a local preference, not proof a maker ignored a bid. Each wallet keeps up to 128 observations encrypted on this device. They age out of scoring after seven days and are excluded from swap backups. When you click Review, the unlocked extension returns only matching positions in the current offer list to the DEX tab. It does not publish ratings or share your bid records.
 
 Review the combined amount, fees and individual offers in the wallet. One approval covers the listed bids within the displayed limits. Each maker can accept or decline independently. A split order can fill only in part.
 

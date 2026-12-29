@@ -242,7 +242,7 @@ export async function stopMonero(raw,row){
     await session().set({lockGrants});
   });
 }
-export async function advanceMonero(raw,row,live){
+export async function advanceMonero(raw,row,live,onInbox){
   const s=await operatorSession(raw,row.offer);
   matches(raw,s,row);
   const {autoId,autoUntil}=await moneroRow(s);
@@ -272,7 +272,7 @@ export async function advanceMonero(raw,row,live){
     }
     return publishMonero(raw,s,valid,permitted);
   }
-  if(s.stage==="awaiting maker")return checkMoneroPeer(raw,s,valid);
+  if(s.stage==="awaiting maker")return checkMoneroPeer(raw,s,valid,onInbox);
   if(s.stage==="monero sweep submitted")return confirmMoneroSweep(raw,s,valid);
   const advance=s.approved.kind===5?advanceXmrChain:advanceXmrEvm;
   return advance(raw,s,grant,valid);

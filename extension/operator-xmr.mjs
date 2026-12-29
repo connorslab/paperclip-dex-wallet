@@ -125,6 +125,7 @@ export async function draftMonero(raw,terms,event,maker,external,live,firstHeigh
 }
 export async function publishMonero(raw,s,live,permitted,onQueued,consent){
   check(s.outbox.length>0&&s.outbox.length<=5&&await alive(raw,s,live));
+  let witnessed=s.stage==="draft";
   if(s.stage==="draft"){
     await checkListing(s,native);
     s.initialEvent=s.outbox[0].id;
@@ -157,19 +158,24 @@ export async function publishMonero(raw,s,live,permitted,onQueued,consent){
     check(await permitted()&&live());
     const reply=await native({type:"nostr-peer",approval:event.id,event});
     check(reply.ack===event.id&&live(),"Missing Monero peer acknowledgement");
+    witnessed=witnessed&&reply.accepted>=2;
     s.outbox.shift();
     delete s.relayRetry;
     if(s.outbox.length)await save(raw,s,live);
   }
+  if(witnessed)s.bidAckAt=seconds();
   s.receipt="Relay acknowledged";
   return save(raw,s,live);
 }
-export async function checkMoneroPeer(raw,s,live){
+export async function checkMoneroPeer(raw,s,live,onInbox){
   check(s.stage==="awaiting maker"&&s.route==="nostr-peer"&&seconds()<s.deadline&&await alive(raw,s,live));
-  const {events}=await native({type:"nostr-peer",since:s.messages[0].sent-60});
+  const {events,complete}=await native({type:"nostr-peer",since:s.messages[0].sent-60});
   check(live()&&Array.isArray(events)&&events.length<=256);
   const next=await receiveMoneroSession(raw,s,events,io());
-  if(next.revision===s.revision)return s;
+  if(next.revision===s.revision){
+    if(complete===true&&!s.fragments?.length&&events.some(e=>e.id===s.initialEvent))onInbox?.();
+    return s;
+  }
   if(next.acceptedAt&&next.approved.kind===5)await verifyContract(next);
   next.revision=s.revision;
   return save(raw,next,live);

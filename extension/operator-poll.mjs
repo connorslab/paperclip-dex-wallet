@@ -89,6 +89,11 @@ export async function pollSwap(raw,row,live,background=false){
     if(!live())return;
     const s=await operatorSession(raw,offer);
     if(!live())return;
+    let inbox=false;
+    const readInbox=()=>{
+      if(background&&stage==="awaiting maker"&&row.autoId&&s.bidAckAt>=s.deadline-600&&
+        s.bidAckAt<=s.deadline-540&&s.receipt==="Relay acknowledged"&&live())inbox=true;
+    };
     if(background&&refundDue(row)&&s.revision===revision&&s.stage===stage&&
        (row.monero?s.approved.bid:s.messages[1].id)===row.bid){
       if(await checkUnfundedRefund(raw,s,live)){
@@ -101,7 +106,7 @@ export async function pollSwap(raw,row,live,background=false){
     if(row.monero){
       const {advanceMonero,moneroRow,checkedUnusedFunding}=await import("./operator-xmr-auto.mjs");
       let advanced;
-      if(row.autoUntil)try{advanced=await advanceMonero(raw,row,live)}catch{}
+      if(row.autoUntil)try{advanced=await advanceMonero(raw,row,live,readInbox)}catch{}
       if(!live())return;
       if(background&&conflictDue(row)&&!advanced?.inputsUnspentAt&&s.revision===revision&&
         s.approved.bid===row.bid&&(!advanced||advanced.revision===revision)){
@@ -112,6 +117,7 @@ export async function pollSwap(raw,row,live,background=false){
       }
       const latest=await operatorSession(raw,offer);
       const result={row:await moneroRow(latest),checked:!!advanced};
+      if(inbox&&advanced&&latest.revision===revision)result.inbox=true;
       if(background&&advanced?.fundingClosed&&advanced.revision===latest.revision){
         result.unused=checkedUnusedFunding(latest,latest.resumeApproval);
       }
@@ -160,7 +166,7 @@ export async function pollSwap(raw,row,live,background=false){
             if(!active&&utxoProtocol(s.approved.get,s.approved.pay)!==null&&s.messages.length===2)
               replyAvailable=await hasReply(raw,s,live);
             else {
-              await refreshPeer(raw,offer,s.route);
+              await refreshPeer(raw,offer,s.route,active?readInbox:undefined);
               if(active&&permit.envelope&&live()&&current(await operatorSession(raw,offer)))
                 await auto.advanceSwap(raw,row,live);
             }
@@ -180,7 +186,7 @@ export async function pollSwap(raw,row,live,background=false){
     if(!live())return;
     const saved=await operatorSession(raw,offer);
     if(!live())return;
-    if(current(saved))return {row,checked,replyAvailable};
+    if(current(saved))return {row,checked,replyAvailable,...(checked&&inbox?{inbox:true}:{})};
     const [latest]=await resumeDrafts(raw,offer);
     if(!latest||latest.offer!==offer||latest.revision<revision)throw Error("Swap journal changed");
     if(live())return {row:latest,checked,replyAvailable:replyAvailable&&latest.revision===revision};

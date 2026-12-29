@@ -435,6 +435,10 @@ export async function changePassword(record,oldPass,newPass,live){
 // ciphertext it opens lives in extension-only, memory-backed session storage.
 // Never store the password or a password-derived key here.
 const lifetime=20*60*1000;
+// Background holds can extend viewUntil, but never change the initial unlock.
+export function unlockedAt(unlock){
+  return Number.isSafeInteger(unlock?.manualUntil)?unlock.manualUntil-lifetime:Infinity;
+}
 const locked=fn=>navigator.locks.request("paperclip-wallet-view",fn);
 const binding=r=>(r.slot ? r.slot + "." : "") + [r.version,...r.salt,...r.iv,...new Uint8Array(r.data)].join(".");
 function wrappingKey(key,name="session-wrap"){

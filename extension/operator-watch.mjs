@@ -1,5 +1,5 @@
 // The alarm can advance session-authorized swaps, never create a new bid.
-import {sessionRaw,storage,unlocked,watchTargets,sessionFields,sessionDeadline} from "./vault.mjs";
+import {sessionRaw,storage,unlocked,unlockedAt,watchTargets,sessionFields,sessionDeadline} from "./vault.mjs";
 import {swapIndicator,watchingUnspent} from "./operator-progress.mjs";
 import {operatorOffers} from "./recovery.mjs";
 import {resumeDrafts,reader} from "./operator-peer.mjs";
@@ -7,6 +7,30 @@ import {canPoll,pollSwap,withSwapLock} from "./operator-poll.mjs";
 
 import {dashboardBalances} from "./portfolio.mjs";
 import {smartFailure} from "./smart-failure.mjs";
+import {finishResponses,observe,rankOffers} from "./maker-responses.mjs";
+
+// Only the isolated script on a real Smart Buy review click can ask. A
+// document gets positions in its own public candidate list, never identities,
+// outcomes, balances, deadlines or a reason for an empty result.
+chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
+  if(msg?.type!=="smart-preferences"||sender.id!==chrome.runtime.id||sender.frameId!==0||
+     !Number.isSafeInteger(sender.tab?.id)||!sender.url)return;
+  const url=new URL(sender.url);
+  if(url.origin!=="https://dex.paperclip-xbt.xyz"||!["/","/dex/","/dex/index.html"].includes(url.pathname)||
+    !Array.isArray(msg.offers)||!msg.offers.length||msg.offers.length>128||
+    JSON.stringify(msg.offers).length>524288)return;
+  async function read(){
+    const record=await storage();
+    if(!record||!await unlocked(record))return null;
+    const raw=await sessionRaw(record);
+    try{
+      const result=await rankOffers(raw,msg.offers);
+      return await unlocked(record)?result:null;
+    }finally{raw.fill(0)}
+  }
+  read().then(reply,()=>reply(null));
+  return true;
+});
 
 
 // Let a requested read finish if the user closes the popup. Resolve both the
@@ -184,12 +208,15 @@ async function fundedDrafts(raw,rows,before,live,complete){
     });
   }
 }
+let lastOffline=0;
+globalThis.addEventListener?.("offline",()=>{lastOffline=Date.now()});
 async function checkSwaps(){
+  const cutoff=Math.floor(Date.now()/1000);
   if(!await needed())return schedule();
   const native=await chrome.permissions.contains({permissions:["unlimitedStorage"]});
   const record=await storage();
   if(!record||!await unlocked(record))return native?publicCheck():undefined;
-  const before=await session.get(["swapUnlock","lockGrants","viewUntil","swapHold","depositBids"]);
+  const before=await session.get(["swapUnlock","lockGrants","viewUntil","swapHold","depositBids","lastSwapCheck"]);
   let {viewUntil}=before, cancelled=false,raw;
   const revoked=new Set();
   const changed=(changes,area)=>{
@@ -245,6 +272,9 @@ async function checkSwaps(){
     await updateTargets(rows,complete,live).catch(()=>{});
     let checked=0,changedRows=false;
     const activity={};
+    const samples={};
+    const prior=before.lastSwapCheck?.samples;
+    const online=()=>live()&&navigator.onLine!==false&&lastOffline<=cutoff*1000;
     for(const [index,previous] of rows.entries()){
       if(!live())return;
       let row=previous;
@@ -258,6 +288,11 @@ async function checkSwaps(){
       if(!current())continue;
       const status=await pollSwap(raw,row,current,true).catch(()=>null);
       if(!current())continue;
+      if(row.stage==="awaiting maker"){
+        const start=(row.expires-600)*1000;
+        observe(row,prior,samples,complete&&status?.inbox===true&&online()&&
+          lastOffline<start&&unlockedAt(before.swapUnlock)<start);
+      }
       if(id)activity[id]={at:Date.now(),verified:!!status?.checked};
       if(id&&complete&&status?.unused&&status.row.autoId===id)activity[id].unused=status.unused;
       if(status?.checked)checked++;
@@ -276,7 +311,7 @@ async function checkSwaps(){
       await publish().catch(()=>{});
       await updateTargets(rows,complete,live).catch(()=>{});
     }
-    if(live())await session.set({lastSwapCheck:{at:Date.now(),locked:false,checked,activity,complete}});
+    if(live())await session.set({lastSwapCheck:{at:Date.now(),locked:false,checked,activity,complete,samples}});
     // Prioritize active settlement. Revisit at most one expired account per
     // idle tick, oldest first, without acquiring a signing grant.
     if(live()&&complete&&!rows.some(r=>r.autoId&&!watchingUnspent(r))&&!Object.keys(before.depositBids??{}).length&&
@@ -291,6 +326,10 @@ async function checkSwaps(){
           finally{await publish()}
         }).catch(()=>{});
       }
+    }
+    if(complete&&prior&&online()){
+      const ended=rows.filter(r=>lastOffline<(r.expires-600)*1000);
+      await finishResponses(raw,ended,prior,before.lockGrants,cutoff,online).catch(()=>{});
     }
   }finally{
     cancelled=true;

@@ -4,7 +4,7 @@ Paperclip DEX Wallet runs in normal browser profiles. The DEX requires an invita
 
 | Permission | Purpose | Code in extension/ |
 | --- | --- | --- |
-| storage | Save encrypted wallet data, preferences and swap state and keep approvals in session storage | vault.mjs, operator-auto.mjs |
+| storage | Save encrypted wallet data, preferences and swap state and keep approvals in session storage | vault.mjs, operator-auto.mjs, maker-responses.mjs, recovery.mjs |
 | unlimitedStorage | Keep local encrypted recovery records and Monero scan progress beyond the standard quota | recovery.mjs, browser-xmr/cache.mjs |
 | alarms | Schedule swap checks, retries, wallet locking and background sync | worker.js, operator-watch.mjs |
 | scripting | Request a balance or a single or batched transfer through the selected EVM provider on the DEX | swap-max.mjs, operator-deposit.js |
@@ -13,6 +13,8 @@ Paperclip DEX Wallet runs in normal browser profiles. The DEX requires an invita
 ## Destinations
 
 Only the Paperclip exchange has a content script. Other host grants support network requests. The exchange can see version and fee information. Choosing Max puts an estimated spendable amount in its form. While Max is active, the exchange sees updated amounts when you change settings, choose another paying asset, flip the pair or the number of offers changes. Edit or clear the amount to stop. A connected external wallet can see account, signature and transfer requests.
+
+With **Prefer responsive makers** on, clicking Smart Buy review lets the DEX tab learn which positions in its list of signed offers to skip or prioritize last. This can reveal that this wallet had unanswered bids for a particular offer or maker. The extension keeps the underlying bid records encrypted on the device. It uses the last seven days of observations without publishing reports. Turn the preference off in Smart Buy settings to review all eligible offers.
 
 | Hosts | Requests | Implementation |
 | --- | --- | --- |

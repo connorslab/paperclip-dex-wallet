@@ -422,8 +422,10 @@ export async function deliver(raw,id,approval,live){
   await operatorSession(raw,id,s);
   if(approval?.onQueued)await approval.onQueued(s);
   check(live()&&seconds()<deadline&&(route==="private-peer"||approval.expires>Date.now()));
-  const {ack}=await native({type:route,event:s.outbox,...(route==="nostr-peer"?{approval:s.outbox.id}:{})});
+  const {ack,accepted}=await native({type:route,event:s.outbox,...(route==="nostr-peer"?{approval:s.outbox.id}:{})});
   check(ack===s.outbox.id);
+  // One relay still suffices for delivery. A local cooldown needs stronger evidence.
+  if(route==="nostr-peer"&&s.stage==="awaiting maker"&&accepted>=2)s.bidAckAt=seconds();
   s.receipt="Relay acknowledged";
   await operatorSession(raw,id,s);
   return summary(s);
@@ -444,7 +446,7 @@ export async function retryEnvelope(raw,s,event,live){
 }
 // Never take evidence URLs or RPC methods from a Nostr envelope or the site.
 const native=msg=>globalThis.paperclip.dispatch(msg);
-export async function refreshPeer(raw,id,route="private-peer"){
+export async function refreshPeer(raw,id,route="private-peer",onInbox){
   const s=await operatorSession(raw,id);
   check(["awaiting maker","awaiting claim","awaiting escrow","awaiting release"].includes(s?.stage));
   check(["nostr-peer","private-peer"].includes(route)&&(s.route??"private-peer")===route);
@@ -453,10 +455,12 @@ export async function refreshPeer(raw,id,route="private-peer"){
   check(Array.isArray(events)&&events.length<=(route==="nostr-peer"?256:96));
   const expected=expectedType(s);
   check(expected);
+  let makerSeen=false;
   const found=await usingKeys(raw,s,async k=>{
     for(const event of events){
       try{
         const m=await openEvent(event,k.identity,seconds());
+        if(m.signer===s.approved.maker)makerSeen=true;
         // Every reply starts with field 1, the exact 28-byte bid ID.
         if(matchesReply(s,m))return event;
       }catch{}
@@ -464,6 +468,7 @@ export async function refreshPeer(raw,id,route="private-peer"){
   });
   if(found)return receivePeer(raw,id,found);
   check(route!=="nostr-peer"||complete===true);
+  if(onInbox&&!makerSeen&&complete===true&&events.some(e=>e.id===s.outbox?.id))onInbox();
   return summary(s);
 }
 export function reader(source,chain=5042){

@@ -206,7 +206,43 @@ export async function session(entropy, offer, state) {
 // Operator offers use their own database, index and keys. They can never
 // appear in the test-network recovery list or its portable backup.
 export async function operatorSession(entropy, offer, state) {
-  return storeSession(entropy, offer, state, "main-v1-"+layout(entropy));
+  const result=await storeSession(entropy, offer, state, "main-v1-"+layout(entropy));
+  // Reset on durable success from either the popup or the background watcher.
+  // Cache failures must never turn a successful journal commit into an error.
+  if(state?.approved&&state.stage===state.approved.get+" received"&&
+     state.route==="nostr-peer"&&!state.imported&&!state.historyOnly){
+    const maker=state.approved.maker;
+    await updateResponses(entropy,entries=>entries.some(e=>e.maker===maker)?
+      entries.filter(e=>e.maker!==maker):entries).catch(()=>{});
+  }
+  return result;
+}
+
+// Disposable preferences, separate from the signing journal and swap backups.
+// Serialize the watcher's expiry and the popup's completion without holding
+// a journal or wallet lock during network requests.
+export async function updateResponses(raw,project){
+  await navigator.locks.request("paperclip-smart-responses",async()=>{
+    const entries=await localResponses(raw);
+    const updated=project(entries);
+    if(updated!==entries)await localResponses(raw,updated);
+  });
+}
+export async function localResponses(raw,rows){
+  const name="smart-responses-"+backupKey(raw),local=chrome.storage.local;
+  const cached=rows?null:(await local.get(name))[name];
+  if(!rows&&!cached)return [];
+  if(rows?.length===0)return local.remove(name);
+  const salt=rows?random(32):bytes(cached.salt,32);
+  const iv=rows?random(12):bytes(cached.iv,12);
+  const key=await keyFor(raw,"smart-responses/v1/"+layout(raw)+"/"+name,salt,"main");
+  if(rows){
+    const data=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,encode(JSON.stringify(rows)));
+    return local.set({[name]:{iv:hex(iv),salt:hex(salt),data:hex(new Uint8Array(data))}});
+  }
+  if(typeof cached.data!=="string"||cached.data.length>100000)throw Error("Invalid response cache");
+  const data=await crypto.subtle.decrypt({name:"AES-GCM",iv},key,bytes(cached.data,cached.data.length/2));
+  return JSON.parse(new TextDecoder().decode(data));
 }
 export function operatorOffers(entropy,onUnreadable) {
   return readOperators(entropy,s=>s.offer,onUnreadable);
