@@ -1,6 +1,6 @@
 import {refundWarning,refundPrivacy} from "./refund-warning.mjs";
 import {sessionRaw,unlocked} from "./vault.mjs";
-import {canPoll,pollSwap,withSwapLock,peerStages,settlementStages} from "./operator-poll.mjs";
+import {canPoll,refundDue,pollSwap,withSwapLock,peerStages,settlementStages} from "./operator-poll.mjs";
 import {feePreview} from "./operator-fees.mjs";
 import {refundNotice,renderProgress,progress,automation,inactiveBid,missedFunding,confirmationTarget,confirmationReader,previewLock,previewCandidate} from "./operator-progress.mjs";
 import {armed,fundedUtxo,privateEvm,resumeDrafts,deliver,refreshPeer,checkPayerBalance} from "./operator-peer.mjs";
@@ -381,7 +381,7 @@ export function panel(slot,account,record,visible,{el,button},directView){
         }
         if(!live())return;
         refreshCount?.();
-        if(row.autoUntil||row.autoPaused||row.resumePending){
+        if(row.autoUntil||row.autoPaused||row.resumePending||refundDue(row)&&!canPoll(row)){
           // The alarm worker owns this approval even when the popup closes.
           // Read its journal here instead of racing it with a second request.
           raw=await sessionRaw(record);
@@ -462,7 +462,7 @@ export function panel(slot,account,record,visible,{el,button},directView){
     }
     if(row.monero){
       body.append(header);
-      const watchProgress=card=>{if(row.autoUntil)watch(row,returnToList,lastCheck,card)};
+      const watchProgress=card=>{if(row.autoUntil||refundDue(row))watch(row,returnToList,lastCheck,card)};
       const gen=generation;
       import("./operator-xmr-panel.mjs").then(({renderMonero})=>{
         if(gen===generation)renderMonero({row,account,body,controls,status,run,act,el,field,button,watchDraft,watchProgress,detail,returnToList,enabled});
@@ -471,7 +471,7 @@ export function panel(slot,account,record,visible,{el,button},directView){
     }
     const card=renderProgress(row,{el,button});
     body.append(header,card);
-    if(mode||row.resumePending||confirmationTarget(row)||!row.historyOnly&&canPoll(row))watch(row,returnToList,lastCheck,card);
+    if(mode||row.resumePending||refundDue(row)||confirmationTarget(row)||!row.historyOnly&&canPoll(row))watch(row,returnToList,lastCheck,card);
     else if(!mode&&lastCheck)body.append(el("small",lastCheck,"swap-refresh"));
     function exchange(lockAmount){
       const card=el("div","","swap-values");
@@ -489,7 +489,7 @@ export function panel(slot,account,record,visible,{el,button},directView){
     if(row.historyOnly){
       line("Pay amount",compact(row.send,row.pay)+" "+label(row.pay));
       line("Receive before fees",compact(row.receive,row.asset)+" "+label(row.asset));
-    }else body.append(exchange());
+    }else if(!row.makerRefund)body.append(exchange());
     const identifiers=el("details","","swap-menu");
     identifiers.append(el("summary","Offer and account"),el("span","Offer ID","approval-caption"),el("code",offer,"receive-address"));
     if(row.bid)identifiers.append(el("span","Bid ID","approval-caption"),el("code",row.bid,"receive-address"));
@@ -497,16 +497,19 @@ export function panel(slot,account,record,visible,{el,button},directView){
       field("Settlement account",row.settlementAccount.address,identifiers);
       field(payingEvm?"External funding account":"Payout address",row.settlementAccount.external,identifiers);
     }else identifiers.append(el("span",["ETH","USDC"].includes(row.pay)?"EVM paying account":["ETH","USDC"].includes(row.asset)?"EVM receiving account":row.asset+" witness program","approval-caption"),el("code",row.destination,"receive-address"));
-    const fee=feePreview(row.pay,row.send);
-    const network=fee.chain===5042?" on Arc":fee.chain===1?" on Ethereum":"";
-    field("2% fee estimate · "+compact(fee.amount,row.pay)+" "+row.pay+network,fee.address,identifiers);
-    identifiers.append(el("small","For verification only. Never send a separate payment."));
+    if(!row.makerRefund){
+      const fee=feePreview(row.pay,row.send);
+      const network=fee.chain===5042?" on Arc":fee.chain===1?" on Ethereum":"";
+      field("2% fee estimate · "+compact(fee.amount,row.pay)+" "+row.pay+network,fee.address,identifiers);
+      identifiers.append(el("small","For verification only. Never send a separate payment."));
+    }
     body.append(identifiers);
     if(row.receipt)identifiers.append(el("p",row.receipt));
     if(row.historyOnly){
       body.append(el("p","View only. This backup may omit later activity. Verify both chains and the latest swap records before taking any action. Do not resend a payment.","approval-warning"));
       return;
     }
+    if(row.makerRefund&&stage==="recovered")return;
     function fundingTime(){
       if(!Number.isSafeInteger(row.sendBy)||!["lock evidence","funding signed","funding submitted"].includes(stage))return;
       const cutoff=stamp(row.sendBy);

@@ -27,13 +27,14 @@ export function moneroSummary(s){
   check(s.xmrVersion===1&&s.offer===a.offer&&s.local===a.taker&&s.messages[0].id===a.bid);
   return {offer:s.offer,bid:a.bid,revision:s.revision,pay:a.pay,asset:a.get,send:a.send,receive:a.receive,
     stage:s.stage,route:s.route,expires:s.deadline,historyOnly:s.historyOnly,monero:true,
-    monitorUntil:(s.deadline+4*a.lock+86400)*1000,approvals:false,
+    monitorUntil:(s.deadline+4*a.lock+86400)*1000,lockDuration:a.lock,approvals:false,
     settlementAccount:s.settlementAccount,evmComplete:!!s.evmComplete,
     // Keep signed messages and raw transactions out of the view. Relay IDs
     // are not transaction hashes, even when both are 32 bytes long.
     settlement:typeof s.settlement==="string"?s.settlement:undefined,
     noticePending:!!s.outbox?.length,noticeCount:Array.isArray(s.settlement)?s.settlement.length:0,
     lock:s.lock??s.peerLock?.txid??s.observedEvmLock??s.makerProof?.txid??s.reportedEvmLock,
+    makerRefund:s.stage==="recovered"?s.makerRefund:undefined,
     makerProof:s.makerProof,evmLockPending:s.xmrEvm?.attempt?.action==="lock"?s.xmrEvm.attempt.hash:undefined,
     lockIndex:s.peerLock?.vout,lockDepth:s.lockDepth,inputsUnspentAt:s.inputsUnspentAt,
     observedClaim:s.observedClaim,verifiedClaim:s.verifiedClaim,

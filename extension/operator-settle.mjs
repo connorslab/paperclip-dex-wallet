@@ -9,7 +9,7 @@ import {isUtxoChain,confirmationAllowance,verifySpend,verifyPayment,verifyDeposi
 import {recover} from "./adaptor.mjs";
 import {jointPayment,recoverJoint,scriptFor} from "./joint-payment.mjs";
 import {lockProof} from "./evm-lock-proof.mjs";
-import {armed,fundedUtxo,canApprove,checkMakerLock,checkArcGas,usingKeys,fundingCutoff,sendBy} from "./operator-peer.mjs";
+import {armed,fundedUtxo,canApprove,checkMakerLock,checkEmptySettlement,checkArcGas,usingKeys,fundingCutoff,sendBy} from "./operator-peer.mjs";
 import {checkUtxoDeposit,feeBudget} from "./trusted-input.mjs";
 import {walletScript} from "./engine.mjs";
 import {verifyRecipient} from "./recipient.mjs";
@@ -151,6 +151,77 @@ async function refundShare(raw,s,t,hash){
   }
   const {recoverBtcRefundShare}=await import("./operator-btc-refund.mjs");
   return recoverBtcRefundShare(t,lockSources(s.approved.get));
+}
+// A refund can close a bid only before any local payment was prepared.
+// Signed or uncertain submissions must stay on the full recovery path.
+export function unfundedFollower(s){
+  const a=s.approved;
+  // A follower can relay the maker's pre-agreed refund. This is never
+  // evidence of a local payment. Require that exact refund ID below.
+  const refundOnly=a.pay==="XMR"&&a.kind===5&&s.chainTx?.refund?.txid&&
+    Object.keys(s.chainTx).length===1&&["chain refund pending","chain refund submitted"].includes(s.stage);
+  if(s.route!=="nostr-peer"||s.historyOnly||s.imported||s.pending||s.pendingTx||s.funding||
+     s.fundingInput||s.payout||s.verifiedClaim||s.observedClaim||s.ownerSettlement||
+     s.fundingProof||s.payment||s.xmrTxid||s.sweep||s.readySigned||s.ready||s.disclosed||
+     s.transferPending||s.transferHistory||s.ownerPending||s.ownerHistory||s.refundHash||
+     s.resumeApproval?.fundingStarted||s.resumeApproval?.wire||s.makerRefund||
+     !refundOnly&&(s.receipt==="Submission uncertain"||s.receipt==="Electrum acknowledged"||
+       Object.keys(s.chainTx??{}).length))return false;
+  if(a.pay==="XMR"){
+    if(s.xmrVersion!==1||!(s.acceptedAt>0)||s.pending!==false)return false;
+    if(a.kind===7)return ["ETH","USDC"].includes(a.get)&&s.stage==="negotiated"&&
+      !!s.notice&&!!s.settlementAccount&&!s.settlement&&!s.xmrEvm?.attempt&&!s.xmrEvm?.outcome&&
+      !Object.keys(s.xmrEvm?.history??{}).length;
+    return a.kind===5&&isUtxoChain(a.get)&&(s.stage==="contract notice"||!!refundOnly)&&
+      Array.isArray(s.settlement)&&[1,2].includes(s.settlement.length);
+  }
+  return isUtxoChain(a.pay)&&!s.settlement&&(
+    a.kind===5&&isUtxoChain(a.get)&&!!s.btcLock&&["refund reply","awaiting claim","lock evidence"].includes(s.stage)||
+    a.kind===7&&["ETH","USDC"].includes(a.get)&&!!s.lock&&s.stage==="lock evidence");
+}
+export async function checkUnfundedRefund(raw,s,live){
+  if(!unfundedFollower(s)||!live())return false;
+  const {get:coin,pay}=s.approved;
+  let proof;
+  if(isUtxoChain(coin)){
+    let t;
+    if(pay==="XMR"){
+      const {verifyContract}=await import("./operator-xmr.mjs");
+      const {plan,a}=await verifyContract(s);
+      t={...plan,leader:unhex(a.leader.lockKey,33),follower:unhex(a.follower.lockKey,33)};
+      check(plan.chain===coin&&(!s.lock||s.lock===t.lock.txid)&&
+        (!s.peerLock||s.peerLock.txid===t.lock.txid&&s.peerLock.vout===t.lock.vout)&&
+        (!s.chainTx?.refund||s.chainTx.refund.txid===plan.refund.id));
+    }else{
+      t=await terms(s);
+      check(t.a===coin&&t.lock.txid===s.btcLock.txid&&t.lock.vout===s.btcLock.vout);
+    }
+    const history=await lockSources(coin).history(t.lock.script).catch(()=>null);
+    if(!live())return false;
+    const {confirmedMakerRefund}=await import("./operator-btc-refund.mjs");
+    proof=await confirmedMakerRefund(coin,t,history===null?null:history.rows,native);
+    if(!proof)return false;
+    proof.lock=t.lock.txid;
+    proof.vout=t.lock.vout;
+  }else if(pay==="XMR"){
+    const {inspectXmrMaker}=await import("./operator-xmr-evm-steps.mjs");
+    const e=await inspectXmrMaker(raw,s,live);
+    if(e.outcome!=="refunded")return false;
+    await checkEmptySettlement(s);
+    proof={txid:e.settlement,lock:e.lock,block:e.block,height:e.height};
+  }else{
+    const e=await checkMakerLock(raw,s.offer);
+    if(e.outcome!=="refunded")return false;
+    check(e.asset===coin&&e.refundReveal&&e.settlement);
+    if(s.settlementAccount)await checkEmptySettlement(s);
+    proof={txid:e.settlement,lock:s.lock,block:e.block,height:e.height};
+  }
+  check(live()&&(await operatorSession(raw,s.offer)).revision===s.revision&&live());
+  // Retain the exact lock and refund for history without inventing a payout.
+  await operatorSession(raw,s.offer,{...s,stage:"recovered",makerRefund:proof,
+    ...(pay==="XMR"&&!isUtxoChain(coin)?{evmComplete:true,lock:proof.lock,settlement:proof.txid}:{}),
+    receipt:"Maker refund confirmed",resumeApproval:false});
+  return true;
 }
 export async function monitor(raw,id,hash){
   const s=await operatorSession(raw,id),t=await terms(s);

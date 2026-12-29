@@ -192,6 +192,16 @@ async function mined(d,readers){
   return result;
 }
 
+// A read-only check after a restart has no signing grant. Bind the account
+// and replay the same negotiation and finalized escrow as normal settlement.
+export async function inspectXmrMaker(raw,s,live){
+  const b=await binding(raw,s);
+  check(!b.owner&&live(),"unexpected owner");
+  const api=await openXmrEvm(s,{readers:await xmrEvmReaders(b.chain),
+    verifyProof:verifyLocalProof,current:live});
+  return api.inspect();
+}
+
 async function run(raw,input,grant,live){
   const s=await operatorSession(raw,input.offer);
   check(s&&same(s,input)&&live()===true,"stale session");
@@ -364,6 +374,8 @@ async function run(raw,input,grant,live){
         (await open(row)).withRevealed(bytes=>consume(bytes)),live);
     }
     if(!e.terminal){
+      if(!b.owner&&state.outcome==="refunded"&&!s.payment&&!s.xmrTxid&&!s.sweep)
+        s.makerRefund={txid:state.settlement,lock:state.lock,height:state.height,block:state.block};
       e.terminal=claimed?b.get+" received":b.owner?"owner refunded":"recovered";
       return save("evm payout");
     }

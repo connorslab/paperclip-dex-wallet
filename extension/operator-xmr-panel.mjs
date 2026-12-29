@@ -72,7 +72,7 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
       inFlight?"The bid expired. The wallet prepared a return of the unused "+coin+" to the saved address.":
       "This bid expired without a swap. Any unused "+coin+" can go back to the saved address.";
     body.append(note(explanation));
-  }else if(!expired){
+  }else if(!expired&&!row.makerRefund&&row.receipt!=="Unfunded swap refunded"){
     for(const [caption,quantity,coin] of [["You pay",row.send,pay],["Receive before fees",row.receive,asset]]){
       const leg=el("div","","token-leg"),token=el("span","","token-label"),icon=el("img");
       icon.src=coin+".png";icon.alt="";

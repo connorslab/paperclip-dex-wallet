@@ -59,7 +59,7 @@ function btcPeer(until){
       const head=await cypher('',until,'btc');
       check(head.name==='BTC.main'&&head.hash===row.hash&&head.height===row.height);
       check(integer(head.low_fee_per_kb,1,1000000));
-      row.rate=Math.max(row.rate,head.low_fee_per_kb);
+      if(row.rate!==undefined)row.rate=Math.max(row.rate,head.low_fee_per_kb);
     }
   };
 }
@@ -472,10 +472,38 @@ async function explorerCount(msg,base){
   check(await net.latestTip()===chain.tip&&integer(Date.now()-observed,0,25000));
   return {observed,...result};
 }
+// A mined refund is conclusive for a taker who never funded. Its output may
+// already have been spent. This read cannot authorize a payment or recovery.
+async function refundProof(msg){
+  const {coin,txid,height}=msg;
+  exact(msg,['type','coin','txid','height']);
+  check(hash(txid)&&['BTC','XBT','LTC'].includes(coin));
+  if(coin==='LTC')return ltc(msg);
+  const observed=Date.now(),peer=coin==='BTC'?btcPeer(performance.now()+24000):null;
+  const net=await esplora(coin);
+  try{
+    // A failed Electrum history request leaves no height hint. Look up only
+    // the known refund ID, then bind the block to the verified header chain.
+    const status=height===0?await net.txStatus(txid):null;
+    const at=status?.block_height??height;
+    check(integer(at,minimum[coin],net.height-5));
+    const chain=await verify(net,coin);
+    check(!status||status.confirmed===true&&status.block_hash===chain.blocks.get(at)?.digest);
+    check(Math.abs(observed/1000-chain.blocks.get(chain.height).time)<7200);
+    const [raw,origin,path]=await Promise.all([net.raw(txid),net.header(at),proof(net,chain,coin,txid,at)]);
+    const block=chain.blocks.get(at).digest;
+    check(path.pos>0&&(await decode(coin,at,origin)).digest===block);
+    const tip={chain:coin,height:chain.height,hash:chain.tip};
+    await currentTip(tip,peer,false);
+    check(integer(Date.now()-observed,0,24000));
+    return {observed,[coin]:{...tip,at,headerVerified:true,raw,origin,block,pos:path.pos,branch:path.branch}};
+  }finally{net.close()}
+}
 export async function witness(request){
   const msg=structuredClone(request);
   check(typeof msg.type==='string');
   if(/^(btc|ltc)-lock-(scan|anchor)$/.test(msg.type))return payerWitness(msg,msg.type.slice(0,3).toUpperCase());
+  if(msg.type==='maker-refund')return refundProof(msg);
   if(msg.type==='ltc-ready')return ltcReady();
   const count=msg.type==='swap-confirmations',preview=msg.type==='xbt-lock-preview';
   check(count||preview||msg.type==='xbt-funding'||msg.type==='tips'||msg.type==='xbt-lock-scan'||/^(btc|xbt|ltc)-(output|spend)$/.test(msg.type));

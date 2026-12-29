@@ -112,7 +112,7 @@ export const summary=s=>({offer:s.offer,pay:s.approved.pay,asset:s.approved.get,
   fundingVout:s.funding?.vout,fundingProof:s.fundingProof,makerProof:s.makerProof,refund:s.refundHash,
   ownerProof:s.ownerHistory?.lock&&ownerLockProof(s.approved.pay,s.ownerHistory.lock),
   txid:s.settlement||(["claim","recovery","refund","swipe"].includes(s.pendingTx?.plan?.kind)?s.pendingTx.txid:undefined),
-  receipt:s.receipt});
+  receipt:s.receipt,makerRefund:s.makerRefund});
 export async function usingKeys(raw,s,fn){
   const keys=await deriveOperatorKeys(raw,s.nonce,s.offer);
   try{return await fn(keys)}finally{for(const key of Object.values(keys))key.fill(0)}
@@ -181,6 +181,11 @@ async function requireEmptyAccount(s,external){
   const nonce=returned?"0x"+(returned.nonce+1).toString(16):"0x0";
   const {depositKey}=await import("./settlement-deposit.mjs");
   const key=depositKey(d);
+  await checkEmptySettlement(s,nonce);
+  check(!(await chrome.storage.local.get(key))[key]&&!(await chrome.storage.session.get("depositBids")).depositBids?.[s.offer]);
+}
+export async function checkEmptySettlement(s,nonce="0x0"){
+  const d=s.settlementAccount;
   const {finalizedSnapshot}=await import("./evidence/finalized.mjs");
   const readers=[reader(0,d.chain),reader(1,d.chain)];
   await finalizedSnapshot(d.chain,readers,async(provider,{head})=>{
@@ -196,7 +201,6 @@ async function requireEmptyAccount(s,external){
       check(await read("eth_getBalance",d.address,tag)==="0x0"&&await read("eth_getTransactionCount",d.address,tag)===nonce);
     }));
   }));
-  check(!(await chrome.storage.local.get(key))[key]&&!(await chrome.storage.session.get("depositBids")).depositBids?.[s.offer]);
 }
 export async function draftBid(raw,pending,event,replaceRevision){
   if(privateEvm&&settlementPair(pending.offer)){

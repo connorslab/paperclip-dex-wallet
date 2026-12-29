@@ -23980,6 +23980,10 @@ zoo`.split("\n"));
   }
   function validate2(m) {
     const display = m.type === "swap-confirmations", spend = m.type === "ltc-spend";
+    if (m.type === "maker-refund") {
+      check(m.coin === "LTC" && Object.keys(m).length === 4 && hash(m.txid) && (m.height === 0 || integer(m.height, START, END)));
+      return false;
+    }
     check(display || spend || m.type === "ltc-output");
     const names = ["type", "txid", "index"];
     if (display) {
@@ -23994,7 +23998,7 @@ zoo`.split("\n"));
     return display;
   }
   async function observe(m, observed, until) {
-    const display = validate2(m), { txid, index } = m;
+    const display = validate2(m), { txid, index = 0 } = m;
     const { net, finish, floor, rate } = await open(until, display);
     const { height, tip } = net;
     const [raw, status, tx] = await Promise.all([
@@ -24014,7 +24018,7 @@ zoo`.split("\n"));
       await finish();
       return { observed, coin: "LTC", txid, index, count: depth2 };
     }
-    check(depth2 >= 6 && (m.type === "ltc-output" || m.height === at));
+    check(depth2 >= 6 && (m.type === "ltc-output" || m.height === at || m.type === "maker-refund" && m.height === 0));
     const [chain, proof2] = await Promise.all([
       verifiedChain(net, at),
       net.proof(txid, at)
@@ -24024,10 +24028,22 @@ zoo`.split("\n"));
     await inclusion(txid, proof2.merkle, proof2.pos, origin.root);
     const [branch, available] = await Promise.all([
       secondBranch(origin, at, txid, proof2.pos, until),
-      availability(net, chain, m, at, output3, other)
+      m.type === "maker-refund" ? null : availability(net, chain, m, at, output3, other)
     ]);
     check(branch.length === proof2.merkle.length && branch.every((s, i) => s === proof2.merkle[i]));
     await finish();
+    if (m.type === "maker-refund") return { observed, LTC: {
+      chain: "LTC",
+      hash: tip,
+      height,
+      at,
+      block: origin.digest,
+      origin: origin.raw,
+      raw,
+      branch,
+      pos: proof2.pos,
+      headerVerified: true
+    } };
     return { observed, LTC: {
       chain: "LTC",
       hash: tip,
@@ -24134,7 +24150,7 @@ zoo`.split("\n"));
         const head = await cypher("", until, "btc");
         check(head.name === "BTC.main" && head.hash === row.hash && head.height === row.height);
         check(integer(head.low_fee_per_kb, 1, 1e6));
-        row.rate = Math.max(row.rate, head.low_fee_per_kb);
+        if (row.rate !== void 0) row.rate = Math.max(row.rate, head.low_fee_per_kb);
       }
     };
   }
@@ -24524,10 +24540,36 @@ zoo`.split("\n"));
     check(await net.latestTip() === chain.tip && integer(Date.now() - observed, 0, 25e3));
     return { observed, ...result };
   }
+  async function refundProof(msg) {
+    const { coin, txid, height } = msg;
+    exact(msg, ["type", "coin", "txid", "height"]);
+    check(hash(txid) && ["BTC", "XBT", "LTC"].includes(coin));
+    if (coin === "LTC") return ltc(msg);
+    const observed = Date.now(), peer = coin === "BTC" ? btcPeer(performance.now() + 24e3) : null;
+    const net = await esplora(coin);
+    try {
+      const status = height === 0 ? await net.txStatus(txid) : null;
+      const at = status?.block_height ?? height;
+      check(integer(at, minimum[coin], net.height - 5));
+      const chain = await verify(net, coin);
+      check(!status || status.confirmed === true && status.block_hash === chain.blocks.get(at)?.digest);
+      check(Math.abs(observed / 1e3 - chain.blocks.get(chain.height).time) < 7200);
+      const [raw, origin, path] = await Promise.all([net.raw(txid), net.header(at), proof(net, chain, coin, txid, at)]);
+      const block = chain.blocks.get(at).digest;
+      check(path.pos > 0 && (await decode(coin, at, origin)).digest === block);
+      const tip = { chain: coin, height: chain.height, hash: chain.tip };
+      await currentTip(tip, peer, false);
+      check(integer(Date.now() - observed, 0, 24e3));
+      return { observed, [coin]: { ...tip, at, headerVerified: true, raw, origin, block, pos: path.pos, branch: path.branch } };
+    } finally {
+      net.close();
+    }
+  }
   async function witness2(request2) {
     const msg = structuredClone(request2);
     check(typeof msg.type === "string");
     if (/^(btc|ltc)-lock-(scan|anchor)$/.test(msg.type)) return payerWitness(msg, msg.type.slice(0, 3).toUpperCase());
+    if (msg.type === "maker-refund") return refundProof(msg);
     if (msg.type === "ltc-ready") return readiness();
     const count = msg.type === "swap-confirmations", preview = msg.type === "xbt-lock-preview";
     check(count || preview || msg.type === "xbt-funding" || msg.type === "tips" || msg.type === "xbt-lock-scan" || /^(btc|xbt|ltc)-(output|spend)$/.test(msg.type));

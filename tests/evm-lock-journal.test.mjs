@@ -8,7 +8,7 @@ const io=globalThis.lockFixture={};
 const mocks={
   "./operator-peer.mjs":`export const armed=false,fundedUtxo=true,canApprove=()=>true,
     sendBy=()=>Math.floor(Date.now()/1000)+86400,checkMakerLock=()=>lockFixture.observe(),
-    checkArcGas=null,usingKeys=null,fundingCutoff=sendBy;`,
+    checkEmptySettlement=null,checkArcGas=null,usingKeys=null,fundingCutoff=sendBy;`,
   "./recovery.mjs":`export const operatorSession=(raw,id,s)=>lockFixture.session(s),verifyFundingBackup=()=>{};`,
   "./operator-evm.mjs":"export function checkSettlementFunds(){}",
   "./trusted-input.mjs":`export const checkUtxoDeposit=()=>({amount:2000000n}),

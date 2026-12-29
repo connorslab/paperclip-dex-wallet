@@ -1,4 +1,4 @@
-# Paperclip DEX Wallet · Browser beta 0.8.80
+# Paperclip DEX Wallet · Browser beta 0.8.81 (preview)
 
 **For testing in a fresh, empty browser profile only. This build can sign and broadcast on mainnet. Do not import an existing wallet, deposit funds or use it to manage an active swap.** The invite-only [Paperclip DEX](https://dex.paperclip-xbt.xyz/) uses BasicSwap-compatible orders advertised over Nostr.
 
@@ -115,6 +115,10 @@ The swap confirmation counter tries your selected Electrum server first for BTC,
 | Ethereum and Arc | ethereum-rpc.publicnode.com, ethereum-rpc.polkachu.com, rpc.mainnet.arc.io and arc.drpc.org |
 | Prices | xbt.live and api.coingecko.com |
 | Nostr | relay.primal.net, nos.lol and relay.damus.io |
+
+If the maker refunds before you fund, unlock the wallet and leave the browser open. The wallet checks the agreed refund and moves the swap to **Finished** with **Maker refunded**. Expand **Transactions** to see both transaction IDs. A paid or possibly submitted lock still needs recovery checks.
+
+For BTC, XBT and LTC, the wallet requires six confirmations and verifies the refund against the original lock. If Electrum history is unavailable, the wallet can look up the refund transaction ID through the public explorers. These services can associate the request with your IP address. Ethereum and Arc refunds require finalized escrow evidence.
 
 BTC confirmation counts use the transaction and its inclusion proof against verified block headers. The count can appear while the wallet is still checking whether the output is spendable. Settlement requires two sources to agree. If Emzy is rate-limited or temporarily unavailable, the wallet can check the public BTC transaction ID and chain tip with BlockCypher. Conflicting results stop settlement until a fresh check succeeds.
 

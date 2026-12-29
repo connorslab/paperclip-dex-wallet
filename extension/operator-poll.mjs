@@ -1,5 +1,5 @@
 import {privateEvm,refreshPeer,resumeDrafts,usingKeys} from "./operator-peer.mjs";
-import {monitor} from "./operator-settle.mjs";
+import {monitor,checkUnfundedRefund} from "./operator-settle.mjs";
 import {operatorSession} from "./recovery.mjs";
 import {openEvent} from "./envelope.mjs";
 import {inspectOperator,utxoProtocol} from "./peer.mjs";
@@ -16,8 +16,24 @@ const evmCheck=r=>privateEvm&&r.settlementAccount&&r.approvals&&(
   ["ETH","USDC"].includes(r.pay)&&["XBT","BTC","LTC"].includes(r.asset)&&
     r.stage==="owner "+r.asset+" recoverable"&&r.payout);
 
+// Continue read-only reconciliation after a restart or an expired grant.
+// A deadline only schedules the lookup and never establishes a refund.
+export function refundDue(r){
+  if(r.route!=="nostr-peer"||r.historyOnly||!Number.isSafeInteger(r.expires)||r.expires>seconds())return false;
+  if(r.monero&&(r.pay!=="XMR"||r.xmrTxid))return false;
+  if(["ETH","USDC"].includes(r.asset)){
+    // Active Monero grants already inspect the escrow and return residual gas.
+    return r.monero?!r.autoUntil&&r.stage==="negotiated"&&!!r.lock:
+      r.stage==="lock evidence"&&(!r.autoUntil||seconds()>=r.sendBy);
+  }
+  // Avoid repeating contract verification while a new lock is confirming.
+  if(r.autoUntil&&seconds()<r.expires-600+r.lockDuration/2)return false;
+  return r.monero?["contract notice","chain refund pending","chain refund submitted"].includes(r.stage):
+    ["refund reply","awaiting claim","lock evidence"].includes(r.stage);
+}
 export function canPoll(r,background=false){
   if(r.historyOnly)return false;
+  if(background&&refundDue(r))return true;
   if(r.monero)return !!(privateEvm&&background&&r.autoUntil&&
     (r.stage==="draft"?r.returnOnly&&r.autoId:r.route==="nostr-peer"));
   if(r.stage==="draft")return false;
@@ -70,6 +86,15 @@ export async function pollSwap(raw,row,live,background=false){
     if(!live())return;
     const s=await operatorSession(raw,offer);
     if(!live())return;
+    if(background&&refundDue(row)&&s.revision===revision&&s.stage===stage&&
+       (row.monero?s.approved.bid:s.messages[1].id)===row.bid){
+      if(await checkUnfundedRefund(raw,s,live)){
+        const [latest]=await resumeDrafts(raw,offer);
+        if(live())return {row:latest,checked:true};
+        return;
+      }
+      if(row.monero&&!row.autoUntil)return;
+    }
     if(row.monero){
       const {advanceMonero,moneroRow,checkedUnusedFunding}=await import("./operator-xmr-auto.mjs");
       let advanced;

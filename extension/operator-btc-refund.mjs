@@ -163,6 +163,34 @@ async function inspect(t, { history, native, swipe }, purpose) {
   }
 }
 
+// Read-only closure for an unfunded follower. The agreed first refund spends
+// the lock irrevocably. A funded swap still needs inspect() and the payout.
+export async function confirmedMakerRefund(chain,{lock,refund,leader,follower},rows,native){
+  check(isUtxoChain(chain)&&refund.id===hex(spendId(refund)));
+  let height=0;
+  if(rows!==null){
+    check(Array.isArray(rows)&&rows.length<=128);
+    if(!rows.some(r=>r.txid===refund.id&&r.height>0))return;
+    height=heightOf({rows},refund.id);
+    check(heightOf({rows},lock.txid)<height);
+  }
+  const script=lockScript(leader,follower);
+  check(lock.script===p2wsh(script)&&same(refund.script,script)&&
+    hex(refund.outputs[0].script)===p2wsh(refundScript(leader,follower,refund.sequence)));
+  const snap=await native({type:"maker-refund",coin:chain,txid:refund.id,height});
+  fresh(snap.observed);
+  const n=snap[chain],header=verifiedHeader(chain,n),at=n.at;
+  check(n.headerVerified===true&&!n.utxo&&(!height||height===at));
+  const result=verifySpend(chain,lock,{coin:chain,raw:n.raw,branch:n.branch,pos:n.pos,at,
+    height:n.height,tip:n.hash,root:hex(header.slice(36,68).reverse())},n,6);
+  check(result.txid===refund.id);
+  const {w,digest}=witness(chain,transaction(unhex(n.raw)),script,refund.sequence,lock.amount,4);
+  check(!w[0].length);
+  signature(chain,w[1],digest,leader);
+  signature(chain,w[2],digest,follower);
+  return {txid:result.txid,depth:result.depth,block:n.block,height:at};
+}
+
 export function observeBtcRefund(terms, sources) {
   return inspect(terms, sources, "observe");
 }

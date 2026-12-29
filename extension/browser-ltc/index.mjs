@@ -133,6 +133,10 @@ async function availability(net,chain,m,at,output,other){
 
 function validate(m){
   const display=m.type==="swap-confirmations", spend=m.type==="ltc-spend";
+  if(m.type==="maker-refund"){
+    check(m.coin==="LTC"&&Object.keys(m).length===4&&hash(m.txid)&&(m.height===0||integer(m.height,START,END)));
+    return false;
+  }
   check(display||spend||m.type==="ltc-output");
   const names=["type","txid","index"];
   if(display){names.push("coin");check(m.coin==="LTC")}
@@ -143,7 +147,7 @@ function validate(m){
 }
 
 async function observe(m,observed,until){
-  const display=validate(m), {txid,index}=m;
+  const display=validate(m), {txid,index=0}=m;
   const {net,finish,floor,rate}=await open(until,display);
   const {height,tip}=net;
   const [raw,status,tx]=await Promise.all([
@@ -164,7 +168,7 @@ async function observe(m,observed,until){
     await finish();
     return {observed,coin:"LTC",txid,index,count:depth};
   }
-  check(depth>=6&&(m.type==="ltc-output"||m.height===at));
+  check(depth>=6&&(m.type==="ltc-output"||m.height===at||m.type==="maker-refund"&&m.height===0));
   const [chain,proof]=await Promise.all([
     verifiedChain(net,at),net.proof(txid,at)
   ]);
@@ -173,10 +177,12 @@ async function observe(m,observed,until){
   await inclusion(txid,proof.merkle,proof.pos,origin.root);
   const [branch,available]=await Promise.all([
     secondBranch(origin,at,txid,proof.pos,until),
-    availability(net,chain,m,at,output,other)
+    m.type==="maker-refund"?null:availability(net,chain,m,at,output,other)
   ]);
   check(branch.length===proof.merkle.length&&branch.every((s,i)=>s===proof.merkle[i]));
   await finish();
+  if(m.type==="maker-refund")return {observed,LTC:{chain:"LTC",hash:tip,height,at,block:origin.digest,
+    origin:origin.raw,raw,branch,pos:proof.pos,headerVerified:true}};
   return {observed,LTC:{chain:"LTC",hash:tip,height,depth,block:origin.digest,parentMtp,tipMtp:mtp,
     origin:origin.raw,txid,index,raw,script:output.script,amount:String(output.amount),coinbase:false,
     floor,rate,branch,pos:proof.pos,headerVerified:true,utxo:[available,available],source:"public-https-quorum"}};

@@ -242,6 +242,16 @@ export function progress(row,now=Date.now()){
     return {names:[ended?"Closed":"Return"],title:ended||(mode==="active"?"Checking return":"Check balance"),
       index:0,complete:!!ended,warning:!ended&&!mode,locks:[],checked:[!!ended]};
   }
+  if(stage==="recovered"&&(row.makerRefund||row.monero&&receipt==="Unfunded swap refunded")){
+    const proof=row.makerRefund,locks=[];
+    if(proof){
+      locks.push({name:asset+" lock",id:proof.lock,vout:proof.vout,status:evm(asset)?"Finalized":"Spent"},
+        {name:asset+" refund",id:proof.txid,status:evm(asset)?"Finalized":confirmations(proof.depth)});
+      if(row.evmIds?.withdraw)locks.push({name:asset+" transfer",id:row.evmIds.withdraw,status:"Finalized"});
+    }else if(row.lock)locks.push({name:asset+" lock",id:row.lock,vout:row.lockIndex,status:"Spent"});
+    return {names:["Closed"],title:"Maker refunded",index:0,complete:true,warning:false,locks,checked:[true],
+      reason:row.historyOnly?undefined:"The maker’s "+asset+" lock was refunded."};
+  }
   if(row.monero)return moneroProgress(row,now);
   const payingEvm=pay==="ETH"||pay==="USDC";
   if(stage==="awaiting maker"&&inactiveBid(row,now)==="Bid expired")
@@ -353,7 +363,7 @@ function candidateView(row,point,reply,now){
 }
 
 export function confirmationTarget(row){
-  if(row.historyOnly||row.autoPaused&&row.stage!=="lock evidence")return;
+  if(row.historyOnly||row.stage==="recovered"||row.autoPaused&&row.stage!=="lock evidence")return;
   const {stage,pay,asset}=row;
   let coin,id,index=0;
   if(row.monero){

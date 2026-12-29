@@ -245,8 +245,9 @@ async function checkSwaps(){
     await updateTargets(rows,complete,live).catch(()=>{});
     let checked=0,changedRows=false;
     const activity={};
-    for(const row of rows){
+    for(const [index,previous] of rows.entries()){
       if(!live())return;
+      let row=previous;
       const returning=!row.route&&row.monero&&row.returnOnly&&row.autoId;
       if((row.route!=="nostr-peer"&&!returning)||!canPoll(row,true))continue;
       const {autoId:id,autoUntil:until}=row;
@@ -261,7 +262,9 @@ async function checkSwaps(){
       if(id&&complete&&status?.unused&&status.row.autoId===id)activity[id].unused=status.unused;
       if(status?.checked)checked++;
       if(status?.row&&status.row.revision!==row.revision){
-        Object.assign(row,status.row);
+        // Replace transient fields too. A terminal row has no live grant.
+        row=status.row;
+        rows[index]=row;
         changedRows=true;
       }
       if(!status?.checked&&watchingUnspent(row)){
