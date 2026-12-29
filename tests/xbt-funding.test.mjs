@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {witness} from "../extension/browser-core/witness.mjs";
+import {agreeingSpend,witness} from "../extension/browser-core/witness.mjs";
 import {decode,genesis} from "../extension/browser-net/headers.mjs";
 import {sha} from "../extension/browser-net/bytes.mjs";
 import {checkUtxoDeposit} from "../extension/trusted-input.mjs";
@@ -18,6 +18,27 @@ const at=h=>headers[h-985813];
 const fork=(await decode("XBT",961640,split.XBT)).digest;
 const anchor=(await decode("XBT",height,at(height))).digest;
 const status={confirmed:true,block_hash:anchor,block_height:height};
+
+test("a spent-only XBT report needs a mined input and independent agreement",()=>{
+  const chain={height:height+5,blocks:new Map([[height,{digest:anchor}]])};
+  const mined={txid,vin:0,height};
+  const full={spent:true,txid,vin:0,status};
+  const abbreviated={spent:true};
+  const verify=(primary,secondary,found)=>agreeingSpend("XBT",chain,[primary,secondary],found);
+  assert.deepEqual(verify(abbreviated,full,mined),full);
+  assert.deepEqual(verify(full,full),full);
+  for(const found of [undefined,{...mined,height:0},{...mined,vin:1},
+    {...mined,txid:"ad".repeat(32)},{...mined,height:height-1}]){
+    assert.throws(()=>verify(abbreviated,full,found));
+  }
+  for(const other of [abbreviated,{spent:false},{...full,vin:1},{...full,txid:"ad".repeat(32)},
+    {...full,status:{confirmed:false}},{...full,status:{...status,block_hash:"cd".repeat(32)}},
+    {...full,status:{...status,block_height:height+1}}]){
+    assert.throws(()=>verify(abbreviated,other,mined));
+  }
+  assert.throws(()=>verify({...abbreviated,vin:0},full,mined));
+  assert.throws(()=>agreeingSpend("BTC",chain,[abbreviated,full],mined));
+});
 
 test("XBT wallet funding checks the exact output without walking blocks or trusting old spend reports",async t=>{
   let tip,rows,spent,lag,badProof,missing,checks=0,opens=0,fees=0;

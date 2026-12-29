@@ -224,7 +224,8 @@ async function history(net,chain,start,script,budget,target){
   }
   const reports=()=>mapLimit([...points.values()],p=>{
     budget();
-    return availability('XBT',chain,p.txid,p.index);
+    const mined=local.get(pointKey(p.txid,p.index));
+    return availability('XBT',chain,p.txid,p.index,{mined});
   });
   const first=await reports();
   const pending=await pendingTransactions(net,script,before,confirmed,budget);
@@ -260,7 +261,7 @@ async function scan(net,chain,{anchor,script,type},budget){
     BigInt(hits[0].value)===point.amount);
   return {coin:'XBT',txid,index,script,amount:String(point.amount),count:height?chain.height-height+1:0};
 }
-async function availability(coin,chain,txid,index,peer,at,out){
+async function availability(coin,chain,txid,index,{peer,at,out,mined}={}){
   const path='tx/'+txid+'/outspend/'+index;
   // Lazarus reports the complete output list. Select the exact index and
   // require the independent per-output report to agree as before.
@@ -271,9 +272,18 @@ async function availability(coin,chain,txid,index,peer,at,out){
     });
   const secondary=coin==='BTC'?primary.then(first=>peer.outspend(path,txid,index,at,chain,out,first)):
     read(xbtPeer+path).then(JSON.parse);
-  const reports=await Promise.all([primary,secondary]);
-  const [first]=reports;
-  for(const r of reports){
+  return agreeingSpend(coin,chain,await Promise.all([primary,secondary]),mined);
+}
+export function agreeingSpend(coin,chain,[first,second],mined){
+  // Lazarus sometimes returns exactly {spent:true}. Only the input found
+  // for this outpoint in a locally verified full block can supply the details.
+  // The other explorer must independently identify the same confirmed spend.
+  if(coin==='XBT'&&first?.spent===true&&Object.keys(first).length===1){
+    check(mined&&integer(mined.height,minimum.XBT,chain.height));
+    first={spent:true,txid:mined.txid,vin:mined.vin,status:{confirmed:true,
+      block_height:mined.height,block_hash:chain.blocks.get(mined.height)?.digest}};
+  }
+  for(const r of [first,second]){
     check(typeof r.spent==='boolean'&&r.spent===first.spent);
     if(!r.spent){
       check(r.txid===undefined&&r.vin===undefined&&r.status===undefined);
@@ -338,7 +348,7 @@ async function output(net,chain,coin,{type,txid,index,height,script},budget,peer
     const point=points.get(pointKey(txid,index));
     check(point.height===at&&point.amount===out.amount&&point.coinbase===tx.coinbase);
     spent=point.spent;
-  }else spent=await availability(coin,chain,txid,index,peer,at,out);
+  }else spent=await availability(coin,chain,txid,index,{peer,at,out});
   if(spent.spent&&spent.status.confirmed)check(spent.status.block_height>=at);
   const utxo=[!spent.spent||!spent.status.confirmed,!spent.spent];
   if(!spend)check(utxo.every(Boolean));
