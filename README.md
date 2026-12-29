@@ -1,4 +1,4 @@
-# Paperclip DEX Wallet · Browser beta 0.8.78
+# Paperclip DEX Wallet · Browser beta 0.8.79 (preview)
 
 **For testing in a fresh, empty browser profile only. This build can sign and broadcast on mainnet. Do not import an existing wallet, deposit funds or use it to manage an active swap.** The invite-only [Paperclip DEX](https://dex.paperclip-xbt.xyz/) uses BasicSwap-compatible orders advertised over Nostr.
 
@@ -16,7 +16,9 @@ Before placing a bid, open **Connections > Check swap setup**, choose a pair and
 
 ### Using Max
 
-Unlock the extension and reload the DEX after updating. Select **Max** beside the pay amount in Smart Buy or Single. This fills an editable estimate and shares that amount with the current DEX tab. It never places a bid or requests a payment.
+Unlock the extension and reload the DEX after updating. Select **Max** in Smart Buy or Single to estimate what you can spend. Max updates when you change either coin, reverse the pair, switch modes or apply pricing and offer settings. The DEX tab sees each estimate, including the new coin’s amount when you change the pay coin. Max never places a bid or requests a payment.
+
+Type, paste or clear an amount, or choose **Set target**, to stop automatic updates. A manual amount stays in place when you change the receive coin. Changing the pay coin clears a manual amount.
 
 BTC, XBT and LTC use mature outputs with six confirmations. Sync XMR first. For ETH or native USDC on Arc, connect the paying wallet on the correct network. Max leaves room for estimated network fees. The entered budget already includes the coordination fee. Actual costs depend on gas prices, the offers selected and how your inputs can be split. Review the final amounts in the wallet.
 

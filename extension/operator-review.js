@@ -43,7 +43,7 @@ function installPayMax(){
   max.type="button";
   max.id="max-amount";
   max.textContent="Max";
-  max.title="Fill in your estimated spendable amount after fees. Paperclip DEX can see this amount.";
+  max.title="Update your spendable amount after fees as you change coins or settings. Paperclip DEX sees each estimate. Edit the amount to stop.";
   max.setAttribute("aria-label","Max · "+max.title);
   max.style.cssText="font-size:12px;min-height:28px;padding:3px 11px;color:var(--rust);background:var(--tint);border:0;box-shadow:none";
   clear.style.marginLeft="auto";
@@ -53,7 +53,7 @@ function installPayMax(){
   note.style.cssText="display:block;font-size:12px;line-height:1.4;margin:6px 0 8px";
   note.hidden=true;
   box.append(note);
-  let revision=0;
+  let revision=0,estimate,writing=false,changing;
   const symbol=id=>byId(id)?.textContent.trim().split(" ")[0];
   function status(text="",warn=false){
     note.textContent=text;
@@ -79,6 +79,9 @@ function installPayMax(){
   if(receipt)new MutationObserver(layout).observe(receipt,{childList:true,characterData:true,subtree:true});
   layout();
   function reset(){
+    if(writing)return;
+    estimate=undefined;
+    changing=undefined;
     layout();
     revision++;
     status();
@@ -87,27 +90,126 @@ function installPayMax(){
     max.removeAttribute("aria-busy");
   }
   for(const id of ["amount","target"])byId(id)?.addEventListener("input",reset);
-  for(const id of ["targetMode","singleMode","smartMode","planSettings"])byId(id)?.addEventListener("click",reset);
-  const pair=()=>symbol("pay")+"/"+symbol("get");
-  let direction=pair();
-  const observe=new MutationObserver(()=>{
-    const next=pair();
-    if(next!==direction){direction=next;reset()}
+  byId("targetMode")?.addEventListener("click",reset);
+  const strip=byId("routeStrip"),modal=byId("modal");
+  const legs=()=>strip&&!strip.hidden?strip.querySelectorAll(".plan-bar > span").length:0;
+  const automatic=()=>estimate&&!input.readOnly&&estimate.pay===symbol("pay")&&
+    estimate.value===input.value&&!document.hidden&&box.isConnected;
+  // Only trusted user changes can request a fresh estimate. A background
+  // order book repaint may resize a split using the existing fee table.
+  function selection(event){
+    if(!event.isTrusted||!automatic())return;
+    const target=event.target;
+    const enter=event.type==="keydown";
+    if(enter&&(event.key!=="Enter"||event.isComposing))return;
+    const market=target.closest?.(enter?"#modal .choice-search":
+      "#modal .choice-list .pick,#watchlist .quick,#rows tr,#leaders .leader,#flip,#modal .offer-sides button,.depth-line");
+    const settings=target.closest?.(enter?".plan-options .premium-field":
+      ".plan-options > .primary,.plan-options > .plan-link");
+    const mode=!enter&&target.closest?.("#singleMode,#smartMode")?.getAttribute("aria-pressed")==="false";
+    const offers=!enter&&target.closest?.("#routeStrip .plan-link,#modal .plan-remove");
+    if(!market&&!settings&&!mode&&!offers)return;
+    const basis=target.closest?.('.choice-list[aria-label="Price basis"]');
+    const before=estimate;
+    changing=before;
+    // The DEX commits the pair, quote and applied settings synchronously.
+    // Search Enter and premium Enter both trigger a nested button click.
+    setTimeout(()=>{
+      if(changing!==before)return;
+      changing=undefined;
+      if(estimate!==before)return;
+      const newPay=before.pay!==symbol("pay");
+      if(newPay){
+        // select() clears the old unit. Never treat text in the new
+        // currency as a Max request or follow a scripted coin change.
+        if(!market||input.value||input.readOnly||document.hidden||!box.isConnected)return reset();
+      }else if(!automatic())return reset();
+      if(market&&!basis&&!newPay&&before.get===symbol("get"))return;
+      if(settings&&modal?.open)return;
+      if(offers&&modal?.open&&modal.querySelector(".plan-review")){
+        // Removing a leg rebuilds the open review immediately. Recalculate
+        // locally and retire that review only if its budget changed.
+        if(before.amounts)fitRoute(before.amounts);
+        if(input.value!==before.value){
+          modal.close();
+          byId("review")?.focus({preventScroll:true});
+        }
+        return;
+      }
+      calculate(false,true);
+    },0);
+  }
+  document.addEventListener("click",selection,true);
+  document.addEventListener("keydown",selection,true);
+  byId("rate")?.addEventListener("change",event=>{
+    if(event.isTrusted&&automatic())calculate(false,true);
   });
-  for(const id of ["pay","get"])observe.observe(byId(id),{childList:true});
-  max.addEventListener("click",async event=>{
+  function resize(){
+    if(!estimate||changing===estimate)return;
+    if(estimate.pay!==symbol("pay")||estimate.get!==symbol("get")||
+       input.readOnly||estimate.value!==input.value)return reset();
+    if(!automatic()||!estimate.amounts||modal?.open)return;
+    const count=legs();
+    if(count===estimate.legs)return;
+    if(!count){estimate.legs=0;return}
+    fitRoute(estimate.amounts);
+  }
+  const observe=new MutationObserver(resize);
+  for(const id of ["pay","get","routeStrip"])if(byId(id))observe.observe(byId(id),{childList:true});
+  modal?.addEventListener("close",resize);
+  document.addEventListener("visibilitychange",resize);
+  function edit(field,value){
+    writing=true;
+    try{
+      field.value=value;
+      field.dispatchEvent(new Event("input",{bubbles:true}));
+    }finally{writing=false}
+    layout();
+  }
+  function fitRoute(amounts,restore=""){
+    const pay=symbol("pay"),get=symbol("get"),digits=pay==="XMR"?12:8;
+    // Start at the single-lock budget so a narrower route can grow again.
+    // Within this pass only decrease the budget, even if the split changes.
+    let count=1;
+    for(;;){
+      const atoms=amounts[count-1];
+      if(!atoms||atoms==="0"){
+        // A smaller split or Single can become fundable on the next edit.
+        estimate=restore?undefined:{pay,get,value:""};
+        edit(input,restore);
+        status("Max can’t cover this split. Try Single.",true);
+        return false;
+      }
+      const s=atoms.padStart(digits+1,"0");
+      edit(input,(s.slice(0,-digits)+"."+s.slice(-digits)).replace(/\.?0+$/,""));
+      const needed=legs();
+      if(needed<=count){
+        estimate={pay,get,value:input.value,amounts,legs:needed};
+        status("Estimated max · "+(pay==="ETH"||pay==="USDC"?"Gas reserved":"Network fees reserved"));
+        return true;
+      }
+      count=needed;
+    }
+  }
+  max.addEventListener("click",event=>{
     if(!event.isTrusted||document.hidden||max.disabled||!box.contains(max)||!max.getClientRects().length)return;
     const rect=max.getBoundingClientRect();
     if(rect.width>120||rect.height>64||rect.width<24||rect.height<20||
        !max.checkVisibility({opacityProperty:true,visibilityProperty:true})||
        !max.matches(":focus-visible")&&event.detail===0&&document.activeElement!==max||
        event.detail!==0&&document.elementFromPoint(event.clientX,event.clientY)!==max)return;
+    calculate(event.detail===0&&document.activeElement===max);
+  });
+  async function calculate(keyboard,refresh=false){
     const pay=symbol("pay"),get=symbol("get"),ticket=++revision;
+    // Don't leave a stale estimate available for review on failure.
+    if(refresh)edit(input,"");
     const initial=input.value,target=byId("target")?.value;
+    const pending={pay,get,value:initial};
+    estimate=pending;
     const valid=()=>ticket===revision&&!document.hidden&&box.contains(max)&&box.isConnected&&
       pay===symbol("pay")&&get===symbol("get")&&input.value===initial&&byId("target")?.value===target;
     const retry="Couldn’t check the balance and fees. Try Max again.";
-    const keyboard=event.detail===0&&document.activeElement===max;
     // Disabling Max can drop keyboard focus. Respect navigation during the check.
     function restoreFocus(field){
       if(keyboard&&document.hasFocus()&&[document.body,max].includes(document.activeElement))
@@ -134,39 +236,23 @@ function installPayMax(){
           offers:"Refresh the DEX to check current Monero offer fees, then choose Max.",
           pair:"Max is unavailable for this pair."
         };
+        // The user can switch back from an unavailable asset. Keep only
+        // the intent, never an old balance, and stop on wallet lock.
+        if(refresh&&result?.error!=="locked")estimate={pay,get,value:""};
         return status(messages[result?.error]||retry,true);
       }
-      const digits=pay==="XMR"?12:8;
-      const format=n=>{
-        const s=n.padStart(digits+1,"0");
-        return (s.slice(0,-digits)+"."+s.slice(-digits)).replace(/\.?0+$/,"");
-      };
       const wasTarget=input.readOnly;
-      if(wasTarget)byId("targetMode").click();
-      if(input.readOnly)return status("Choose Set budget first.",true);
-      // The site computes the route synchronously. A split can require more
-      // network fees. Only lower the estimate, even if the route changes.
-      let count=1;
-      for(;;){
-        const atoms=result.amounts[count-1];
-        if(!atoms||atoms==="0"){
-          // Discard the trial budget if it required more locks than we can fund.
-          if(wasTarget)byId("targetMode").click();
-          const field=wasTarget?targetField:input;
-          field.value=wasTarget?target:initial;
-          field.dispatchEvent(new Event("input",{bubbles:true}));
-          restoreFocus(max);
-          return status("Max can’t cover this split. Try Single.",true);
-        }
-        input.value=format(atoms);
-        input.dispatchEvent(new Event("input",{bubbles:true}));
-        const strip=byId("routeStrip");
-        const legs=strip&&!strip.hidden?strip.querySelectorAll(".plan-bar > span").length:0;
-        if(legs<=count)break;
-        count=legs;
+      if(wasTarget){
+        writing=true;
+        try{byId("targetMode").click()}finally{writing=false}
       }
-      status("Estimated max · "+(pay==="ETH"||pay==="USDC"?"Gas reserved":"Network fees reserved"));
-      restoreFocus(input);
+      if(input.readOnly)return status("Choose Set budget first.",true);
+      if(fitRoute(result.amounts,initial))restoreFocus(input);
+      else if(wasTarget){
+        byId("targetMode").click();
+        edit(targetField,target);
+        status("Max can’t cover this split. Try Single.",true);
+      }
     }catch{if(valid())status(retry,true)}
     finally{
       clearTimeout(timer);
@@ -174,11 +260,14 @@ function installPayMax(){
         max.disabled=false;
         max.textContent="Max";
         max.removeAttribute("aria-busy");
-        if(!valid())status();
-        else restoreFocus(max);
+        if(estimate===pending&&changing!==pending){
+          estimate=undefined;
+          if(!valid())status();
+        }
+        restoreFocus(max);
       }
     }
-  });
+  }
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",installPayMax,{once:true});
 else installPayMax();

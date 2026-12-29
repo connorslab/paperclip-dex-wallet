@@ -37,6 +37,60 @@ with zipfile.ZipFile(package) as archive:
                           b"desktop helper", b"WSL2 components", b"Linux components"):
                 assert token not in data, name
 
+def check_pay_max(page, worker):
+    # Exercise the packaged isolated script and message handler with an offline
+    # DEX fixture. No wallet keys, real outputs or network are involved.
+    worker.evaluate("""() => {
+      const script="0014"+"02".repeat(20);
+      const keys={XBT:[[{script}]],BTC:[[{script}]]};
+      const state={walletView:{scanId:"test",account:{keys}},viewUntil:Date.now()+60000};
+      Object.defineProperty(chrome.storage,"session",{value:{get:async()=>structuredClone(state)}});
+      globalThis.paperclip={dispatch:async msg=>{
+        if(msg.op!=="coins")throw Error("Unexpected network request");
+        return {rate:1000,height:100,rows:[0,1].map(vout=>({
+          txid:"a".repeat(64),vout,script,height:85,amount:msg.coin==="BTC"?"2000000":"1000000"
+        }))};
+      }};
+    }""")
+    html = """<section id="swap"><div class="box">
+      <input id="amount"><button id="clear-amount">Clear</button>
+      <span id="pay">XBT</span><span id="get">BTC</span>
+      </div></section><section id="modal"><div class="choice-list">
+      <button class="pick" onclick="get.textContent='XMR'">Monero</button></div></section>
+      <button id="flip" onclick="amount.value='';pay.textContent='BTC';get.textContent='XBT'">Flip</button>
+      <div id="routeStrip" hidden><div class="plan-bar"><span></span><span></span></div></div>
+      <div class="plan-options">
+      <button class="primary" onclick="split=true;quote()">Apply settings</button></div>
+      <script>
+        let split=false;
+        function quote(){
+          routeStrip.hidden=!(split&&amount.value);
+        }
+        amount.oninput=quote;
+        window.book={asof:Math.floor(Date.now()/1000),offers:[]};
+      </script>"""
+    page.route("**/*", lambda r: r.fulfill(content_type="text/html", body=html))
+    page.goto("https://dex.paperclip-xbt.xyz/")
+
+    def amount(value):
+        page.wait_for_function("v=>document.getElementById('amount').value===v", arg=value, timeout=5000)
+
+    page.click("#max-amount")
+    amount("0.01999759")
+    page.click(".pick")
+    amount("0.01999202")
+    page.click(".primary")
+    amount("0.01998539")
+    page.click("#flip")
+    amount("0.03999655")
+    # Even a manual edit to the exact Max number turns off automatic sizing.
+    page.fill("#amount", "0.0123")
+    page.fill("#amount", "0.03999655")
+    page.click(".pick")
+    page.click(".primary")
+    assert page.input_value("#amount") == "0.03999655"
+    assert page.is_hidden("#max-status")
+
 def chromium():
     from playwright.sync_api import sync_playwright
 
@@ -67,7 +121,10 @@ def chromium():
                 if name == "settings":
                     assert page.evaluate(setup) == "passed"
             page.wait_for_selector("text=Create wallet")
-            return page.evaluate(test)
+            result = page.evaluate(test)
+            if result == "passed":
+                check_pay_max(page, worker)
+            return result
 
 def firefox():
     from selenium import webdriver

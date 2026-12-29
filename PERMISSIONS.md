@@ -12,7 +12,7 @@ Paperclip DEX Wallet runs in normal browser profiles. The DEX requires an invita
 
 ## Destinations
 
-Only the Paperclip exchange has a content script. Other host grants support network requests. The exchange can see version and fee information. Choosing Max puts an estimated spendable amount in its form. A connected external wallet can see account, signature and transfer requests.
+Only the Paperclip exchange has a content script. Other host grants support network requests. The exchange can see version and fee information. Choosing Max puts an estimated spendable amount in its form. While Max is active, the exchange sees updated amounts when you change settings, choose another paying asset, flip the pair or the number of offers changes. Edit or clear the amount to stop. A connected external wallet can see account, signature and transfer requests.
 
 | Hosts | Requests | Implementation |
 | --- | --- | --- |
