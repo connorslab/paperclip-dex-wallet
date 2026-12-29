@@ -10,7 +10,7 @@ import {operatorSession,verifyOperatorBackup} from "./recovery.mjs";
 import {verifyLocalProof} from "./monero-joint.mjs";
 import {prepareMoneroAcceptance} from "./monero-session.mjs";
 import {seconds} from "./relay.mjs";
-import {coordination,spends} from "./preflight.mjs";
+import {coordination} from "./preflight.mjs";
 import {feePreview} from "./operator-fees.mjs";
 import {observeMonero,moneroStatus} from "./operator-xmr-wallet.mjs";
 import {xmrUtxoRate,xmrFundingInputs,xmrFundingSize} from "./operator-xmr-utxo.mjs";
@@ -164,67 +164,6 @@ async function scriptHistory(q,script) {
 }
 async function seen(q,script,txid) {
   return (await scriptHistory(q,script)).some(row=>row.txid===txid);
-}
-
-// A wallet reservation or history row is only a hint. Ask the independent
-// witness about a spender only after matching the exact prevout locally.
-async function conflictingSpend(q,inputs,lock,live){
-  const flags=await local().get(inputs.map(i=>sent(q.coin,i)));
-  const scripts=[...new Set(inputs.map(i=>i.script))];
-  const tick=Math.floor(Date.now()/60000);
-  const script=scripts[tick%scripts.length];
-  const rows=await scriptHistory(q,script);
-  if(rows.some(r=>r.txid===lock))return;
-  const candidates=rows.filter(r=>hash(r.txid)&&Number.isSafeInteger(r.height)&&r.height>0&&
-    !inputs.some(i=>i.txid===r.txid)).sort((a,b)=>b.height-a.height);
-  // Bound work for reused addresses. Rotate through older transactions too.
-  if(!candidates.length)return;
-  const hints=new Set(Object.values(flags));
-  const first=candidates.find(r=>hints.has(r.txid))??candidates[0];
-  const offset=Math.floor(tick/scripts.length)*2%candidates.length;
-  for(const {txid,height} of new Set([first,...candidates.slice(offset,offset+2)])){
-    if(!live())return;
-    const prev=await native({type:"wallet",coin:q.coin,endpoint:q.server,op:"previous",txid,height});
-    if(!prev?.raw||prev.error)continue;
-    const input=inputs.find(i=>i.script===script&&spends(prev.raw,i)===txid);
-    if(input)return {input,txid,height};
-  }
-}
-
-// Called under the offer lock, including after a monitoring grant expires.
-// This path can only retire a lock that can no longer be mined.
-export async function checkFundingConflict(raw,s,live){
-  const a=s.approved,record=s.chainTx?.lock;
-  if(!live()||s.stage!=="chain lock pending"||s.route!=="nostr-peer"||!s.acceptedAt||
-    s.historyOnly||s.imported||s.pending||s.outbox?.length||s.lockObserved||s.lockDepth||
-    s.xmrTxid||s.payment||s.sweep||s.observedClaim||s.verifiedClaim||s.payout||
-    s.receipt!=="Submission uncertain"||record?.state!=="uncertain"||record.txid!==s.lock||
-    Object.keys(s.chainTx).length!==1||!s.funding||a.kind!==5||a.get!=="XMR"||
-    !Number.isSafeInteger(s.deadline)||s.deadline>seconds())return false;
-  const {coin,leader}=terms(raw,s);
-  const inputs=xmrFundingInputs(s.funding),signed=transaction(unhex(record.raw));
-  check(leader&&signed.id===s.lock&&signed.inputs.length===inputs.length&&
-    inputs.every((i,k)=>hex(signed.inputs[k].txid)===i.txid&&signed.inputs[k].vout===i.vout&&
-      /^0014[0-9a-f]{40}$/.test(i.script)),"changed lock inputs");
-  const q={coin,server:await endpoint(coin)};
-  const candidate=await conflictingSpend(q,inputs,s.lock,live);
-  if(!candidate||!live())return false;
-  const {verifyContract}=await import("./operator-xmr.mjs");
-  const {plan,payloads}=await verifyContract(s);
-  const lock=plan.lock;
-  check(payloads.length===1&&plan.chain===coin&&lock.txid===signed.id&&lock.vout===0&&
-    hex(signed.outputs[0].script)===lock.script&&record.plan.destination===lock.script,"changed lock");
-  const {confirmedInputSpend}=await import("./operator-btc-refund.mjs");
-  const {input,txid,height}=candidate;
-  const {tx,proof}=await confirmedInputSpend(coin,input,txid,height,native);
-  if(tx.id===s.lock||tx.outputs.some(o=>hex(o.script)===lock.script)||!live()||
-    (await scriptHistory(q,lock.script)).length)return false;
-  check(live()&&await endpoint(coin)===q.server&&same(s,await operatorSession(raw,s.offer))&&
-    seconds()>=s.deadline&&live(),"stale funding check");
-  await operatorSession(raw,s.offer,{...s,stage:"funding expired",fundingClosed:true,
-    inputsUnspentAt:null,resumeApproval:false,receipt:"Funding input spent elsewhere",
-    fundingConflict:{...proof,input:input.txid,vout:input.vout}});
-  return true;
 }
 
 // Only the authenticated background poll can distinguish a monitoring

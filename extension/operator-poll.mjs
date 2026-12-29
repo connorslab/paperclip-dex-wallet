@@ -31,12 +31,9 @@ export function refundDue(r){
   return r.monero?["contract notice","chain refund pending","chain refund submitted"].includes(r.stage):
     ["refund reply","awaiting claim","lock evidence"].includes(r.stage);
 }
-const conflictDue=r=>r.monero&&r.route==="nostr-peer"&&r.stage==="chain lock pending"&&
-  r.asset==="XMR"&&["BTC","XBT","LTC"].includes(r.pay)&&r.receipt==="Submission uncertain"&&
-  !r.xmrTxid&&!r.lockDepth&&r.expires<=seconds();
 export function canPoll(r,background=false){
   if(r.historyOnly)return false;
-  if(background&&(refundDue(r)||conflictDue(r)))return true;
+  if(background&&refundDue(r))return true;
   if(r.monero)return !!(privateEvm&&background&&r.autoUntil&&
     (r.stage==="draft"?r.returnOnly&&r.autoId:r.route==="nostr-peer"));
   if(r.stage==="draft")return false;
@@ -101,15 +98,8 @@ export async function pollSwap(raw,row,live,background=false){
     if(row.monero){
       const {advanceMonero,moneroRow,checkedUnusedFunding}=await import("./operator-xmr-auto.mjs");
       let advanced;
-      if(row.autoUntil)try{advanced=await advanceMonero(raw,row,live)}catch{}
+      try{advanced=await advanceMonero(raw,row,live)}catch{}
       if(!live())return;
-      if(background&&conflictDue(row)&&!advanced?.inputsUnspentAt&&s.revision===revision&&
-        s.approved.bid===row.bid&&(!advanced||advanced.revision===revision)){
-        const {checkFundingConflict}=await import("./operator-xmr-steps.mjs");
-        if(await checkFundingConflict(raw,s,live)){
-          return {row:await moneroRow(await operatorSession(raw,offer)),checked:true};
-        }
-      }
       const latest=await operatorSession(raw,offer);
       const result={row:await moneroRow(latest),checked:!!advanced};
       if(background&&advanced?.fundingClosed&&advanced.revision===latest.revision){

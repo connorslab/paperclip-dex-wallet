@@ -35,7 +35,6 @@ export function moneroSummary(s){
     noticePending:!!s.outbox?.length,noticeCount:Array.isArray(s.settlement)?s.settlement.length:0,
     lock:s.lock??s.peerLock?.txid??s.observedEvmLock??s.makerProof?.txid??s.reportedEvmLock,
     makerRefund:s.stage==="recovered"?s.makerRefund:undefined,
-    conflictTxid:s.stage==="funding expired"?s.fundingConflict?.txid:undefined,
     makerProof:s.makerProof,evmLockPending:s.xmrEvm?.attempt?.action==="lock"?s.xmrEvm.attempt.hash:undefined,
     lockIndex:s.peerLock?.vout,lockDepth:s.lockDepth,inputsUnspentAt:s.inputsUnspentAt,
     observedClaim:s.observedClaim,verifiedClaim:s.verifiedClaim,

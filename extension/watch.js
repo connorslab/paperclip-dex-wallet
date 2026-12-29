@@ -32537,7 +32537,6 @@ zoo`.split("\n"));
   // operator-btc-refund.mjs
   var operator_btc_refund_exports = {};
   __export(operator_btc_refund_exports, {
-    confirmedInputSpend: () => confirmedInputSpend,
     confirmedMakerRefund: () => confirmedMakerRefund,
     expectedTimeoutPayout: () => expectedTimeoutPayout,
     observeBtcRefund: () => observeBtcRefund,
@@ -32691,24 +32690,6 @@ zoo`.split("\n"));
       share.fill(0);
     }
   }
-  async function confirmedInputSpend(chain2, input, txid2, height, native7) {
-    const snap = await native7({ type: "maker-refund", coin: chain2, txid: txid2, height });
-    fresh(snap.observed);
-    const n2 = snap[chain2], header2 = verifiedHeader(chain2, n2), at = n2.at;
-    check18(n2.headerVerified === true && !n2.utxo && (!height || height === at));
-    const result = verifySpend(chain2, input, {
-      coin: chain2,
-      raw: n2.raw,
-      branch: n2.branch,
-      pos: n2.pos,
-      at,
-      height: n2.height,
-      tip: n2.hash,
-      root: hex2(header2.slice(36, 68).reverse())
-    }, n2, 6);
-    check18(result.txid === txid2);
-    return { tx: transaction(unhex(n2.raw)), proof: { txid: txid2, depth: result.depth, block: n2.block, height: at } };
-  }
   async function confirmedMakerRefund(chain2, { lock: lock3, refund, leader, follower }, rows, native7) {
     check18(isUtxoChain(chain2) && refund.id === hex2(spendId(refund)));
     let height = 0;
@@ -32720,12 +32701,26 @@ zoo`.split("\n"));
     }
     const script = lockScript(leader, follower);
     check18(lock3.script === p2wsh3(script) && same4(refund.script, script) && hex2(refund.outputs[0].script) === p2wsh3(refundScript(leader, follower, refund.sequence)));
-    const { tx, proof } = await confirmedInputSpend(chain2, lock3, refund.id, height, native7);
-    const { w, digest: digest8 } = witness(chain2, tx, script, refund.sequence, lock3.amount, 4);
+    const snap = await native7({ type: "maker-refund", coin: chain2, txid: refund.id, height });
+    fresh(snap.observed);
+    const n2 = snap[chain2], header2 = verifiedHeader(chain2, n2), at = n2.at;
+    check18(n2.headerVerified === true && !n2.utxo && (!height || height === at));
+    const result = verifySpend(chain2, lock3, {
+      coin: chain2,
+      raw: n2.raw,
+      branch: n2.branch,
+      pos: n2.pos,
+      at,
+      height: n2.height,
+      tip: n2.hash,
+      root: hex2(header2.slice(36, 68).reverse())
+    }, n2, 6);
+    check18(result.txid === refund.id);
+    const { w, digest: digest8 } = witness(chain2, transaction(unhex(n2.raw)), script, refund.sequence, lock3.amount, 4);
     check18(!w[0].length);
     signature(chain2, w[1], digest8, leader);
     signature(chain2, w[2], digest8, follower);
-    return proof;
+    return { txid: result.txid, depth: result.depth, block: n2.block, height: at };
   }
   function observeBtcRefund(terms9, sources4) {
     return inspect4(terms9, sources4, "observe");
@@ -39399,15 +39394,6 @@ zoo`.split("\n"));
   });
 
   // operator-xmr-steps.mjs
-  var operator_xmr_steps_exports = {};
-  __export(operator_xmr_steps_exports, {
-    advanceXmrChain: () => advanceXmrChain,
-    checkFundingConflict: () => checkFundingConflict,
-    checkedUnusedFunding: () => checkedUnusedFunding,
-    pinnedLock: () => pinnedLock,
-    priorLockQuote: () => priorLockQuote,
-    quoteXmrChain: () => quoteXmrChain
-  });
   function same11(a, b2) {
     if (a === b2) return true;
     if (!a || !b2 || typeof a !== "object" || typeof b2 !== "object" || Array.isArray(a) !== Array.isArray(b2)) return false;
@@ -39558,55 +39544,6 @@ zoo`.split("\n"));
   }
   async function seen(q, script, txid2) {
     return (await scriptHistory(q, script)).some((row2) => row2.txid === txid2);
-  }
-  async function conflictingSpend(q, inputs, lock3, live2) {
-    const flags = await local4().get(inputs.map((i) => sent(q.coin, i)));
-    const scripts = [...new Set(inputs.map((i) => i.script))];
-    const tick3 = Math.floor(Date.now() / 6e4);
-    const script = scripts[tick3 % scripts.length];
-    const rows = await scriptHistory(q, script);
-    if (rows.some((r) => r.txid === lock3)) return;
-    const candidates = rows.filter((r) => hash7(r.txid) && Number.isSafeInteger(r.height) && r.height > 0 && !inputs.some((i) => i.txid === r.txid)).sort((a, b2) => b2.height - a.height);
-    if (!candidates.length) return;
-    const hints = new Set(Object.values(flags));
-    const first2 = candidates.find((r) => hints.has(r.txid)) ?? candidates[0];
-    const offset = Math.floor(tick3 / scripts.length) * 2 % candidates.length;
-    for (const { txid: txid2, height } of /* @__PURE__ */ new Set([first2, ...candidates.slice(offset, offset + 2)])) {
-      if (!live2()) return;
-      const prev = await native3({ type: "wallet", coin: q.coin, endpoint: q.server, op: "previous", txid: txid2, height });
-      if (!prev?.raw || prev.error) continue;
-      const input = inputs.find((i) => i.script === script && spends(prev.raw, i) === txid2);
-      if (input) return { input, txid: txid2, height };
-    }
-  }
-  async function checkFundingConflict(raw, s, live2) {
-    const a = s.approved, record = s.chainTx?.lock;
-    if (!live2() || s.stage !== "chain lock pending" || s.route !== "nostr-peer" || !s.acceptedAt || s.historyOnly || s.imported || s.pending || s.outbox?.length || s.lockObserved || s.lockDepth || s.xmrTxid || s.payment || s.sweep || s.observedClaim || s.verifiedClaim || s.payout || s.receipt !== "Submission uncertain" || record?.state !== "uncertain" || record.txid !== s.lock || Object.keys(s.chainTx).length !== 1 || !s.funding || a.kind !== 5 || a.get !== "XMR" || !Number.isSafeInteger(s.deadline) || s.deadline > seconds()) return false;
-    const { coin, leader } = terms8(raw, s);
-    const inputs = xmrFundingInputs(s.funding), signed2 = transaction(unhex(record.raw));
-    check37(leader && signed2.id === s.lock && signed2.inputs.length === inputs.length && inputs.every((i, k) => hex2(signed2.inputs[k].txid) === i.txid && signed2.inputs[k].vout === i.vout && /^0014[0-9a-f]{40}$/.test(i.script)), "changed lock inputs");
-    const q = { coin, server: await endpoint3(coin) };
-    const candidate = await conflictingSpend(q, inputs, s.lock, live2);
-    if (!candidate || !live2()) return false;
-    const { verifyContract: verifyContract2 } = await Promise.resolve().then(() => (init_operator_xmr(), operator_xmr_exports));
-    const { plan: plan2, payloads } = await verifyContract2(s);
-    const lock3 = plan2.lock;
-    check37(payloads.length === 1 && plan2.chain === coin && lock3.txid === signed2.id && lock3.vout === 0 && hex2(signed2.outputs[0].script) === lock3.script && record.plan.destination === lock3.script, "changed lock");
-    const { confirmedInputSpend: confirmedInputSpend2 } = await Promise.resolve().then(() => (init_operator_btc_refund(), operator_btc_refund_exports));
-    const { input, txid: txid2, height } = candidate;
-    const { tx, proof } = await confirmedInputSpend2(coin, input, txid2, height, native3);
-    if (tx.id === s.lock || tx.outputs.some((o) => hex2(o.script) === lock3.script) || !live2() || (await scriptHistory(q, lock3.script)).length) return false;
-    check37(live2() && await endpoint3(coin) === q.server && same11(s, await operatorSession(raw, s.offer)) && seconds() >= s.deadline && live2(), "stale funding check");
-    await operatorSession(raw, s.offer, {
-      ...s,
-      stage: "funding expired",
-      fundingClosed: true,
-      inputsUnspentAt: null,
-      resumeApproval: false,
-      receipt: "Funding input spent elsewhere",
-      fundingConflict: { ...proof, input: input.txid, vout: input.vout }
-    });
-    return true;
   }
   function checkedUnusedFunding(s, grant, now5 = Date.now()) {
     const at = s?.inputsUnspentAt, a = s?.approved, q = grant?.chain;
@@ -40232,7 +40169,6 @@ zoo`.split("\n"));
       noticeCount: Array.isArray(s.settlement) ? s.settlement.length : 0,
       lock: s.lock ?? s.peerLock?.txid ?? s.observedEvmLock ?? s.makerProof?.txid ?? s.reportedEvmLock,
       makerRefund: s.stage === "recovered" ? s.makerRefund : void 0,
-      conflictTxid: s.stage === "funding expired" ? s.fundingConflict?.txid : void 0,
       makerProof: s.makerProof,
       evmLockPending: s.xmrEvm?.attempt?.action === "lock" ? s.xmrEvm.attempt.hash : void 0,
       lockIndex: s.peerLock?.vout,
@@ -41183,7 +41119,7 @@ zoo`.split("\n"));
   }
   function canPoll(r, background = false) {
     if (r.historyOnly) return false;
-    if (background && (refundDue(r) || conflictDue(r))) return true;
+    if (background && refundDue(r)) return true;
     if (r.monero) return !!(privateEvm && background && r.autoUntil && (r.stage === "draft" ? r.returnOnly && r.autoId : r.route === "nostr-peer"));
     if (r.stage === "draft") return false;
     if (background && r.route === "nostr-peer" && (r.autoUntil || ["refund reply", "lock evidence"].includes(r.stage))) return true;
@@ -41236,17 +41172,11 @@ zoo`.split("\n"));
       if (row2.monero) {
         const { advanceMonero: advanceMonero2, moneroRow: moneroRow2, checkedUnusedFunding: checkedUnusedFunding2 } = await Promise.resolve().then(() => (init_operator_xmr_auto(), operator_xmr_auto_exports));
         let advanced;
-        if (row2.autoUntil) try {
+        try {
           advanced = await advanceMonero2(raw, row2, live2);
         } catch {
         }
         if (!live2()) return;
-        if (background && conflictDue(row2) && !advanced?.inputsUnspentAt && s.revision === revision && s.approved.bid === row2.bid && (!advanced || advanced.revision === revision)) {
-          const { checkFundingConflict: checkFundingConflict2 } = await Promise.resolve().then(() => (init_operator_xmr_steps(), operator_xmr_steps_exports));
-          if (await checkFundingConflict2(raw, s, live2)) {
-            return { row: await moneroRow2(await operatorSession(raw, offer)), checked: true };
-          }
-        }
         const latest2 = await operatorSession(raw, offer);
         const result = { row: await moneroRow2(latest2), checked: !!advanced };
         if (background && advanced?.fundingClosed && advanced.revision === latest2.revision) {
@@ -41333,7 +41263,7 @@ zoo`.split("\n"));
       if (live2()) return { row: latest, checked, replyAvailable: replyAvailable && latest.revision === revision };
     });
   }
-  var peerStages, settlementStages, evmCheck, conflictDue;
+  var peerStages, settlementStages, evmCheck;
   var init_operator_poll = __esm({
     "operator-poll.mjs"() {
       init_operator_peer();
@@ -41364,7 +41294,6 @@ zoo`.split("\n"));
         "swipe submitted"
       ]);
       evmCheck = (r) => privateEvm && r.settlementAccount && r.approvals && (r.transfer || ["owner submission uncertain", "owner locked", "owner released"].includes(r.stage) || ["ETH", "USDC"].includes(r.pay) && ["XBT", "BTC", "LTC"].includes(r.asset) && r.stage === "owner " + r.asset + " recoverable" && r.payout);
-      conflictDue = (r) => r.monero && r.route === "nostr-peer" && r.stage === "chain lock pending" && r.asset === "XMR" && ["BTC", "XBT", "LTC"].includes(r.pay) && r.receipt === "Submission uncertain" && !r.xmrTxid && !r.lockDepth && r.expires <= seconds();
     }
   });
 

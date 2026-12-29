@@ -163,19 +163,6 @@ async function inspect(t, { history, native, swipe }, purpose) {
   }
 }
 
-// The maker-refund witness proves inclusion only. Bind the mined transaction
-// to an exact input here, even if its own outputs have since been spent.
-export async function confirmedInputSpend(chain,input,txid,height,native){
-  const snap=await native({type:"maker-refund",coin:chain,txid,height});
-  fresh(snap.observed);
-  const n=snap[chain],header=verifiedHeader(chain,n),at=n.at;
-  check(n.headerVerified===true&&!n.utxo&&(!height||height===at));
-  const result=verifySpend(chain,input,{coin:chain,raw:n.raw,branch:n.branch,pos:n.pos,at,
-    height:n.height,tip:n.hash,root:hex(header.slice(36,68).reverse())},n,6);
-  check(result.txid===txid);
-  return {tx:transaction(unhex(n.raw)),proof:{txid,depth:result.depth,block:n.block,height:at}};
-}
-
 // Read-only closure for an unfunded follower. The agreed first refund spends
 // the lock irrevocably. A funded swap still needs inspect() and the payout.
 export async function confirmedMakerRefund(chain,{lock,refund,leader,follower},rows,native){
@@ -190,12 +177,18 @@ export async function confirmedMakerRefund(chain,{lock,refund,leader,follower},r
   const script=lockScript(leader,follower);
   check(lock.script===p2wsh(script)&&same(refund.script,script)&&
     hex(refund.outputs[0].script)===p2wsh(refundScript(leader,follower,refund.sequence)));
-  const {tx,proof}=await confirmedInputSpend(chain,lock,refund.id,height,native);
-  const {w,digest}=witness(chain,tx,script,refund.sequence,lock.amount,4);
+  const snap=await native({type:"maker-refund",coin:chain,txid:refund.id,height});
+  fresh(snap.observed);
+  const n=snap[chain],header=verifiedHeader(chain,n),at=n.at;
+  check(n.headerVerified===true&&!n.utxo&&(!height||height===at));
+  const result=verifySpend(chain,lock,{coin:chain,raw:n.raw,branch:n.branch,pos:n.pos,at,
+    height:n.height,tip:n.hash,root:hex(header.slice(36,68).reverse())},n,6);
+  check(result.txid===refund.id);
+  const {w,digest}=witness(chain,transaction(unhex(n.raw)),script,refund.sequence,lock.amount,4);
   check(!w[0].length);
   signature(chain,w[1],digest,leader);
   signature(chain,w[2],digest,follower);
-  return proof;
+  return {txid:result.txid,depth:result.depth,block:n.block,height:at};
 }
 
 export function observeBtcRefund(terms, sources) {
