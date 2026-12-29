@@ -31,6 +31,26 @@ for(const pay of ["XBT","BTC","LTC"]){
     assert.deepEqual(swapIndicator([expired],true),swapIndicator([],true));
   });
 }
+test("Only fresh unspent evidence with a live late-lock watch quiets the reminder",()=>{
+  const at=expires*1000;
+  for(const pay of ["BTC","LTC","XBT"]){
+    const row={...pending,pay,route:"nostr-peer",approvals:true,autoId:"watch",autoUntil:at+900000,inputsUnspentAt:at};
+    assert.deepEqual(swapIndicator([row],true,at),{active:0,attention:false});
+    assert.equal(inactiveBid(row,at),"");
+    assert.equal(confirmationTarget(row).txid,lock);
+    assert.equal(swapIndicator([row],true,at+600000).active,1);
+    assert.equal(swapIndicator([row],false,at).attention,true);
+    assert.equal(swapIndicator([row,{...row,autoPaused:true}],true,at).attention,true);
+    assert.equal(swapIndicator([row,{...row,receipt:"Lock seen"}],true,at).active,1);
+    for(const change of [{inputsUnspentAt:at-1},{inputsUnspentAt:at+1},{inputsUnspentAt:null},
+      {autoUntil:at},{autoId:null},{approvals:false},{historyOnly:true},{noticePending:true},
+      {lockDepth:1},{xmrTxid:lock},{verifiedClaim:lock},{chainIds:{lock,refund:lock}},
+      {lock:"2".repeat(64)},{route:""},{pay:"ETH"},{stage:"chain refund pending"}]){
+      const indicator=swapIndicator([{...row,...change}],true,at);
+      assert.ok(indicator.active||indicator.attention,JSON.stringify(change));
+    }
+  }
+});
 test("Legacy submission remains monitored even with evidence of unspent inputs",()=>{
   const at=expires*1000;
   for(const time of [undefined,at-1,at+1]){

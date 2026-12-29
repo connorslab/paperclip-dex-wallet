@@ -7443,9 +7443,9 @@ zoo`.split("\n"));
   });
 
   // evm-lock-proof.mjs
-  function lockProof(txid, lock3) {
+  function lockProof(txid2, lock3) {
     const { asset, height, depth, lockHeight, lockBlock, block } = lock3;
-    return { txid, asset, height, depth, at: Date.now(), ...lockHeight ? { lockHeight, lockBlock, block } : {} };
+    return { txid: txid2, asset, height, depth, at: Date.now(), ...lockHeight ? { lockHeight, lockBlock, block } : {} };
   }
   function ownerLockProof(asset, lock3) {
     return {
@@ -7659,8 +7659,8 @@ zoo`.split("\n"));
     return digest(chain2, tx, [tx], 0);
   }
   function digest(chain2, tx, inputs, index) {
-    const { txid, vout, sequence, version: version2, locktime, script, prevAmount, outputs } = tx;
-    if (!["BTC", "XBT", "LTC"].includes(chain2) || version2 !== 2 || locktime !== 0 || !(txid instanceof Uint8Array) || txid.length !== 32 || !txid.some(Boolean) || !Array.isArray(outputs) || !outputs.length || outputs.length > 3)
+    const { txid: txid2, vout, sequence, version: version2, locktime, script, prevAmount, outputs } = tx;
+    if (!["BTC", "XBT", "LTC"].includes(chain2) || version2 !== 2 || locktime !== 0 || !(txid2 instanceof Uint8Array) || txid2.length !== 32 || !txid2.some(Boolean) || !Array.isArray(outputs) || !outputs.length || outputs.length > 3)
       throw Error("Unsupported swap transaction");
     const outpoint2 = outpointOf(tx);
     const prevouts = cat(...inputs.map(outpointOf));
@@ -8165,13 +8165,13 @@ zoo`.split("\n"));
         if (chain2 === t2.chain || !["BTC", "XBT", "LTC"].includes(chain2))
           throw Error("Invalid recovery chain");
         const joint2 = bytes2(t2.joint, 33), destination4 = bytes2(t2.destination, 22);
-        const txid = bytes2(t2.jointId, 32), prevAmount = BigInt(t2.amount), fee4 = BigInt(t2.fee);
+        const txid2 = bytes2(t2.jointId, 32), prevAmount = BigInt(t2.amount), fee4 = BigInt(t2.fee);
         const tx = {
           version: 2,
           locktime: 0,
           sequence: 0,
           vout: t2.vout,
-          txid,
+          txid: txid2,
           prevAmount,
           script: keyScript(joint2),
           outputs: [{ amount: prevAmount - fee4, script: destination4 }]
@@ -8179,7 +8179,7 @@ zoo`.split("\n"));
         const signature2 = signJointSpend(chain2, tx, full, {
           chain: chain2,
           joint: joint2,
-          txid,
+          txid: txid2,
           vout: t2.vout,
           prevAmount,
           sequence: 0,
@@ -8271,12 +8271,12 @@ zoo`.split("\n"));
     const start = at;
     const spent = /* @__PURE__ */ new Set();
     const inputs = Array.from({ length: count2(512) }, () => {
-      const txid = take(32).reverse(), vout = number5(4);
-      const key2 = hex2(txid) + ":" + vout;
-      if ((reward === true ? txid.some(Boolean) || vout !== 4294967295 : !txid.some(Boolean)) || spent.has(key2))
+      const txid2 = take(32).reverse(), vout = number5(4);
+      const key2 = hex2(txid2) + ":" + vout;
+      if ((reward === true ? txid2.some(Boolean) || vout !== 4294967295 : !txid2.some(Boolean)) || spent.has(key2))
         throw Error("Invalid funding input");
       spent.add(key2);
-      return { txid, vout, script: take(count2(1e4)), sequence: number5(4) };
+      return { txid: txid2, vout, script: take(count2(1e4)), sequence: number5(4) };
     });
     if (reward === true && (inputs.length !== 1 || inputs[0].script.length < 2 || inputs[0].script.length > 100))
       throw Error("Malformed mining reward");
@@ -8695,10 +8695,10 @@ zoo`.split("\n"));
     );
   }
   function verifyRecovery(plan2, raw) {
-    const { chain: chain2, txid, joint: joint2, amount: amount6, destination: destination4, networkFee, limit: limit2 } = plan2;
+    const { chain: chain2, txid: txid2, joint: joint2, amount: amount6, destination: destination4, networkFee, limit: limit2 } = plan2;
     const tx = transaction(unhex(raw));
     check2((plan2.vout === void 0 || plan2.vout === 0) && typeof amount6 === "bigint" && amount6 <= 2100000000000000n && typeof networkFee === "bigint" && networkFee > 0n && typeof limit2 === "bigint" && networkFee <= limit2 && limit2 <= 100000n && typeof destination4 === "string" && /^0014[0-9a-f]{40}$/.test(destination4) && destination4 !== joint2 && amount6 - networkFee >= 546n && tx.outputs.length === 1 && tx.outputs[0].amount === amount6 - networkFee && hex2(tx.outputs[0].script) === destination4);
-    verifyInput(chain2, tx, { txid, vout: 0, amount: amount6, script: joint2 }, 0);
+    verifyInput(chain2, tx, { txid: txid2, vout: 0, amount: amount6, script: joint2 }, 0);
     return tx.id;
   }
   function verifyInclusion(chain2, expected, response, tip, minDepth) {
@@ -9135,14 +9135,14 @@ zoo`.split("\n"));
     requireThat2(messages.length === 5, "Unexpected funding stage");
     const { b: b2, second, joint: joint2 } = await verifyLocks(approved2, messages, locks);
     const { raw, proof, anchor: anchor3 } = deposit2;
-    const { txid, vout, fee: fee4, coordinator, coordinationFee } = approved2.funding;
+    const { txid: txid2, vout, fee: fee4, coordinator, coordinationFee } = approved2.funding;
     const amount6 = BigInt(approved2.funding.amount);
     const script = concat(
       bytes3(0, 20),
       keyScript(secp256k1.getPublicKey(key2)).slice(3, 23)
     );
     confirmedDeposit(
-      { txid, vout, amount: amount6, script: hex2(script) },
+      { txid: txid2, vout, amount: amount6, script: hex2(script) },
       b2,
       raw,
       proof,
@@ -9151,7 +9151,7 @@ zoo`.split("\n"));
     );
     const change = amount6 - second.amount - BigInt(fee4) - BigInt(coordinationFee);
     requireThat2(change === 0n || change >= 546n && changeKey?.length === 33 && secp256k1.utils.isValidPublicKey(changeKey), "Invalid wallet change");
-    const prev = { txid: unhex(txid, 32), vout, amount: amount6, script };
+    const prev = { txid: unhex(txid2, 32), vout, amount: amount6, script };
     const signed2 = fundLock(b2, key2, prev, {
       chain: b2,
       joint: joint2,
@@ -11421,14 +11421,14 @@ zoo`.split("\n"));
   }
   async function recordSubmission(state, action, chain2, raw, save2) {
     check4(["fund", "claim", "recovery"].includes(action) && chain2 === (action === "claim" ? state.approved.get : state.approved.pay), "Wrong submission");
-    const txid = transaction(unhex(raw)).id;
+    const txid2 = transaction(unhex(raw)).id;
     const receipts = state.submissions ??= {};
     const prior = receipts[action];
     if (prior) {
-      check4(prior.chain === chain2 && prior.txid === txid && prior.raw === raw, "Changed submission");
+      check4(prior.chain === chain2 && prior.txid === txid2 && prior.raw === raw, "Changed submission");
       throw new RefreshRequired("Submission outcome unknown");
     }
-    const receipt = { chain: chain2, txid, raw };
+    const receipt = { chain: chain2, txid: txid2, raw };
     receipts[action] = receipt;
     await save2();
     return async () => {
@@ -11571,10 +11571,10 @@ zoo`.split("\n"));
       witnesses.push(await withAddressKey(entropy2, chain2, row2.branch, row2.index, (key2) => signFundingInput(chain2, tx, i, key2)));
     }
     const raw = hex2(fundingBytes(tx, witnesses));
-    const txid = verifyPayment({ chain: chain2, input: rows, joint: destination4, amount: amount6, change, networkFee: fee4, limit: limit2 }, raw);
-    return { raw, txid };
+    const txid2 = verifyPayment({ chain: chain2, input: rows, joint: destination4, amount: amount6, change, networkFee: fee4, limit: limit2 }, raw);
+    return { raw, txid: txid2 };
   }
-  async function recoverJoint(entropy2, chain2, txid, joint2, amount6, fee4, share, reveal) {
+  async function recoverJoint(entropy2, chain2, txid2, joint2, amount6, fee4, share, reveal) {
     pinnedKey(chain2);
     check5(secp256k1.utils.isValidSecretKey(share) && secp256k1.utils.isValidSecretKey(reveal));
     check5(typeof amount6 === "bigint" && amount6 <= 2100000000000000n && typeof fee4 === "bigint" && fee4 > 0n && fee4 <= 100000n && amount6 - fee4 >= 546n);
@@ -11586,7 +11586,7 @@ zoo`.split("\n"));
       const dest = await withAddressKey(entropy2, chain2, 0, 0, (key2) => unhex(scriptFor(secp256k1.getPublicKey(key2))));
       const tx = {
         version: 2,
-        txid: unhex(txid, 32),
+        txid: unhex(txid2, 32),
         vout: 0,
         prevAmount: amount6,
         sequence: 0,
@@ -11598,7 +11598,7 @@ zoo`.split("\n"));
       const raw = hex2(signedBytes(tx, [signature2, joint2]));
       const id5 = verifyRecovery({
         chain: chain2,
-        txid,
+        txid: txid2,
         joint: scriptFor(joint2),
         amount: amount6,
         destination: hex2(dest),
@@ -32076,10 +32076,10 @@ zoo`.split("\n"));
       return lock3;
     });
   }
-  async function moneroStatus(txid) {
-    check16(hash3(txid));
-    const r = await call("status", { txid });
-    check16(r.txid === txid);
+  async function moneroStatus(txid2) {
+    check16(hash3(txid2));
+    const r = await call("status", { txid: txid2 });
+    check16(r.txid === txid2);
     if (!r.inclusionVerified) return null;
     check16(positive2(r.height) && positive2(r.confirmations) && hash3(r.blockHash) && hash3(r.tip));
     return r;
@@ -32102,11 +32102,11 @@ zoo`.split("\n"));
         feeAddress: feePreview("XMR", w.amount).address
       } : { ...scan(s, w), spendKey: hex2(w.spend), destination: to };
       if (draft) {
-        const { txid, sealed } = verifyDraft(draft, w, to, feeLimit2, locking);
+        const { txid: txid2, sealed } = verifyDraft(draft, w, to, feeLimit2, locking);
         check16(await live2());
-        const receipt = await call("relay-" + kind, { ...args, txid, sealed });
-        check16(receipt.txid === txid);
-        return { txid };
+        const receipt = await call("relay-" + kind, { ...args, txid: txid2, sealed });
+        check16(receipt.txid === txid2);
+        return { txid: txid2 };
       }
       check16(await live2());
       const result = await call("prepare-" + kind, args);
@@ -33742,17 +33742,17 @@ zoo`.split("\n"));
       return { offer, digest: id5, revision: s.revision, disclosed: plan2.disclosesShare };
     });
   }
-  function noteOwnerHash(raw, offer, id5, txid, revision) {
+  function noteOwnerHash(raw, offer, id5, txid2, revision) {
     return exclusive(async () => {
       const s = await operatorSession(raw, offer), pending2 = s?.ownerPending;
-      check22(pending2 && pending2.review.digest === id5 && hash4(txid), "wrong attempt or hash");
+      check22(pending2 && pending2.review.digest === id5 && hash4(txid2), "wrong attempt or hash");
       check22(revision === void 0 || s.revision === revision, "stale signing attempt");
       if (pending2.hash) {
-        check22(pending2.hash === txid, "conflicting hash");
+        check22(pending2.hash === txid2, "conflicting hash");
         return;
       }
       check22(!await importedRow(raw, s), "imported journal");
-      pending2.hash = txid;
+      pending2.hash = txid2;
       await operatorSession(raw, offer, s);
     });
   }
@@ -33817,9 +33817,9 @@ zoo`.split("\n"));
         Object.assign(s.arc, { start: a.start, deadline: a.deadline });
         s.stage = "owner locked";
       } else if (plan2.action === "release") {
-        const { txid, raw: wire, index } = p.before.xbt[s.approved.get];
-        check22(txid === plan2.xbt && index === (plan2.xbtVout ?? 0) && (!s.funding || s.funding.txid === txid && s.funding.raw === wire && (s.funding.vout ?? 0) === index), "changed release output");
-        s.funding ??= { txid, raw: wire, vout: index };
+        const { txid: txid2, raw: wire, index } = p.before.xbt[s.approved.get];
+        check22(txid2 === plan2.xbt && index === (plan2.xbtVout ?? 0) && (!s.funding || s.funding.txid === txid2 && s.funding.raw === wire && (s.funding.vout ?? 0) === index), "changed release output");
+        s.funding ??= { txid: txid2, raw: wire, vout: index };
         s.ready = a.hash;
         s.stage = "owner released";
       } else {
@@ -34642,21 +34642,21 @@ zoo`.split("\n"));
     check25(!history2.error && Array.isArray(history2.rows));
     const rows = history2.rows.filter((r) => !hint || r.txid === hint);
     check25(rows.length === 1);
-    const { txid, height } = rows[0];
-    check25(id4(txid) && Number.isSafeInteger(height) && height > 0);
-    const prev = await io2.native({ ...wallet3, op: "previous", txid, height });
+    const { txid: txid2, height } = rows[0];
+    check25(id4(txid2) && Number.isSafeInteger(height) && height > 0);
+    const prev = await io2.native({ ...wallet3, op: "previous", txid: txid2, height });
     live(io2);
     check25(!prev.error);
     const out = lockOutput(unhex(prev.raw), script, BigInt(s.approved.receive));
-    check25(out.txid === txid);
-    return { txid, index: out.vout, height };
+    check25(out.txid === txid2);
+    return { txid: txid2, index: out.vout, height };
   }
   async function output2(s, io2, hint) {
-    const { txid, index, height } = typeof hint === "string" ? { txid: hint, index: s.funding?.vout ?? 0 } : hint;
-    check25(id4(txid) && validIndex(index) && (!s.funding || s.funding.txid === txid && (s.funding.vout ?? 0) === index));
+    const { txid: txid2, index, height } = typeof hint === "string" ? { txid: hint, index: s.funding?.vout ?? 0 } : hint;
+    check25(id4(txid2) && validIndex(index) && (!s.funding || s.funding.txid === txid2 && (s.funding.vout ?? 0) === index));
     live(io2);
     const coin = s.approved.get;
-    const point4 = { type: coin.toLowerCase() + "-output", txid, index };
+    const point4 = { type: coin.toLowerCase() + "-output", txid: txid2, index };
     const reply = await io2.native({ ...point4 });
     live(io2);
     const proof = structuredClone({ observed: reply?.observed, [coin]: reply?.[coin] });
@@ -34789,8 +34789,8 @@ zoo`.split("\n"));
         }
         return { offer: s.offer, ...result };
       }
-      const txid = absent(xbtTxid) ? s.funding?.txid : xbtTxid;
-      const xbt = s.stage === "owner refunded" ? void 0 : await output2(s, io2, txid);
+      const txid2 = absent(xbtTxid) ? s.funding?.txid : xbtTxid;
+      const xbt = s.stage === "owner refunded" ? void 0 : await output2(s, io2, txid2);
       return await settlement(raw, s, io2, readers, hash8, xbt);
     } catch {
       throw Error("Payer confirmation unavailable. Check finalized receipts and the funding outpoint.");
@@ -36481,11 +36481,11 @@ zoo`.split("\n"));
   }
   async function reviewRetry(raw, id5, account7) {
     const s = await operatorSession(raw, id5), context2 = retryContext(s);
-    const plan2 = await selectedPlan(s), { txid } = s.pendingTx;
+    const plan2 = await selectedPlan(s), { txid: txid2 } = s.pendingTx;
     await checkDropped(s, plan2);
-    if (plan2.kind === "claim") check29(await verifyPayout(raw, s, plan2, s.pendingTx) === txid);
+    if (plan2.kind === "claim") check29(await verifyPayout(raw, s, plan2, s.pendingTx) === txid2);
     check29(same7(plan2, await makePlan(raw, context2, account7, plan2.kind, plan2.input, s.refundHash, true)));
-    return { plan: plan2, txid, retry: true, revision: s.revision, expires: Date.now() + 6e4 };
+    return { plan: plan2, txid: txid2, retry: true, revision: s.revision, expires: Date.now() + 6e4 };
   }
   async function checkpointGrant(s, autoId) {
     if (!autoId || !s.resumeApproval) return;
@@ -36496,7 +36496,7 @@ zoo`.split("\n"));
   }
   async function authorize(raw, account7, review4, live2, backup2, autoId) {
     check29(armed || fundedUtxo);
-    const { plan: plan2, expires, revision, txid, retry: requestedRetry } = structuredClone(review4);
+    const { plan: plan2, expires, revision, txid: txid2, retry: requestedRetry } = structuredClone(review4);
     const { offer: id5, kind, input, coin, server } = plan2;
     return navigator.locks.request("addresses-" + account7.fingerprint, async () => {
       const s = await operatorSession(raw, id5);
@@ -36504,19 +36504,19 @@ zoo`.split("\n"));
       if (kind === "funding" && !isUtxoChain(s.approved.get)) check29(Number.isSafeInteger(cutoff));
       const valid = () => live2() && Date.now() < expires && expires <= Date.now() + 6e4 && (cutoff === void 0 || Date.now() < cutoff * 1e3);
       check29(!s.historyOnly && canApprove(s) && (armed || s.route === "nostr-peer") && valid() && revision === s.revision);
-      if (txid && kind === "funding") await verifyFundingBackup(raw, backup2, s);
+      if (txid2 && kind === "funding") await verifyFundingBackup(raw, backup2, s);
       const retry = requestedRetry === true;
-      if (retry) check29(txid && s.pendingTx.txid === txid);
+      if (retry) check29(txid2 && s.pendingTx.txid === txid2);
       const context2 = retry ? retryContext(s) : s;
-      if (txid) {
-        check29(context2.stage === kind + " signed" && s.pendingTx.txid === txid && same7(plan2, await selectedPlan(s)));
+      if (txid2) {
+        check29(context2.stage === kind + " signed" && s.pendingTx.txid === txid2 && same7(plan2, await selectedPlan(s)));
         if (retry) await checkDropped(s, plan2);
       }
       const fresh6 = await makePlan(raw, context2, account7, kind, input, s.refundHash, retry);
       check29(valid() && same7(fresh6, plan2) && await endpoint2(coin) === server);
       if (retry && kind === "funding") s.makerProof = context2.makerProof;
       const t2 = await terms6(s);
-      if (!txid) {
+      if (!txid2) {
         check29(!s.pendingTx || kind === "recovery" && s.stage === "recoverable");
         let signed3;
         if (kind === "funding") {
@@ -36555,13 +36555,13 @@ zoo`.split("\n"));
         return s.stage;
       }
       const signed2 = s.pendingTx;
-      check29(transaction(unhex(signed2.raw)).id === txid);
+      check29(transaction(unhex(signed2.raw)).id === txid2);
       if (kind === "claim" || kind === "recovery") {
-        check29(await verifyPayout(raw, s, plan2, signed2) === txid);
+        check29(await verifyPayout(raw, s, plan2, signed2) === txid2);
       }
       if (btcTimeoutKind(kind)) {
         const { verifyBtcTimeout: verifyBtcTimeout2 } = await Promise.resolve().then(() => (init_operator_btc_refund(), operator_btc_refund_exports));
-        check29(await verifyBtcTimeout2(raw, s, plan2, lockSources(s.approved.get), signed2) === txid);
+        check29(await verifyBtcTimeout2(raw, s, plan2, lockSources(s.approved.get), signed2) === txid2);
       }
       if (kind === "funding") {
         const rows = fundingRows(input);
@@ -36573,10 +36573,10 @@ zoo`.split("\n"));
           change: plan2.changeScript,
           networkFee: BigInt(plan2.fee),
           limit: maxFee
-        }, signed2.raw) === txid);
-        for (const r of rows) check29(await available(coin, r, txid));
+        }, signed2.raw) === txid2);
+        for (const r of rows) check29(await available(coin, r, txid2));
         check29(valid());
-        await chrome.storage.local.set(Object.fromEntries(rows.map((r) => [reservation(coin, r), txid])));
+        await chrome.storage.local.set(Object.fromEntries(rows.map((r) => [reservation(coin, r), txid2])));
         s.funding = signed2;
       }
       check29(valid() && await endpoint2(coin) === server && valid());
@@ -36587,8 +36587,8 @@ zoo`.split("\n"));
       s.receipt = "Submission uncertain";
       await operatorSession(raw, id5, s);
       check29(valid() && await endpoint2(coin) === server && valid());
-      const reply = await wallet(coin, "swap-broadcast", { txid, raw: signed2.raw }, server);
-      check29(reply.txid === txid);
+      const reply = await wallet(coin, "swap-broadcast", { txid: txid2, raw: signed2.raw }, server);
+      check29(reply.txid === txid2);
       s.receipt = "Electrum acknowledged";
       await operatorSession(raw, id5, s);
       return s.receipt;
@@ -37725,14 +37725,14 @@ zoo`.split("\n"));
     const inputs = [], blocks = [];
     let total = 0n, observed = Infinity, tip, height;
     async function verify4(row2) {
-      const { txid: txid2, vout: vout2, branch: branch2, index: index2 } = row2;
-      check33(hash5(txid2) && integer2(vout2) && vout2 < 65536 && integer2(index2) && integer2(branch2), "funding outpoint");
+      const { txid: txid3, vout: vout2, branch: branch2, index: index2 } = row2;
+      check33(hash5(txid3) && integer2(vout2) && vout2 < 65536 && integer2(index2) && integer2(branch2), "funding outpoint");
       const script2 = await walletScript(raw, coin, { branch: branch2, index: index2 });
-      const req = { type: coin.toLowerCase() + "-output", txid: txid2, index: vout2 };
+      const req = { type: coin.toLowerCase() + "-output", txid: txid3, index: vout2 };
       const snap = await io2.native(coin === "XBT" ? { ...req, type: "xbt-funding", script: script2 } : req);
       const { n: n2 } = header(coin, snap);
       const verified = checkUtxoDeposit(coin, req, script2, snap, true);
-      const prev = { txid: txid2, vout: vout2, branch: branch2, index: index2, script: script2, amount: String(verified.amount) };
+      const prev = { txid: txid3, vout: vout2, branch: branch2, index: index2, script: script2, amount: String(verified.amount) };
       for (const k of Object.keys(prev))
         check33(row2[k] === void 0 || row2[k] === prev[k], "changed wallet input");
       return { prev, n: n2, at: snap.observed };
@@ -37753,9 +37753,9 @@ zoo`.split("\n"));
     const cost = quote(amount6, total, a.feeRate, service, inputs.length);
     check33(cost, "funding amount or fee floor");
     const single = inputs.length === 1;
-    const { txid, vout, branch, index, script } = inputs[0];
+    const { txid: txid2, vout, branch, index, script } = inputs[0];
     const changeKey = await withAddressKey(raw, coin, branch, index, (_, key2) => hex2(key2));
-    const funding4 = single ? { txid, vout, branch, index, script, changeKey, amount: String(total), fee: String(cost) } : { inputs, changeKey, amount: String(total), fee: String(cost) };
+    const funding4 = single ? { txid: txid2, vout, branch, index, script, changeKey, amount: String(total), fee: String(cost) } : { inputs, changeKey, amount: String(total), fee: String(cost) };
     if (service) Object.assign(funding4, { charge: String(service.amount), feeScript: service.script });
     else check33(input.charge === void 0 && input.feeScript === void 0, "missing fee policy");
     for (const k of ["changeKey", "amount", "fee", "charge", "feeScript"])
@@ -37817,19 +37817,19 @@ zoo`.split("\n"));
     return matches3[0];
   }
   async function evidence2(io2, coin, row2, index, prev, parent) {
-    const { txid, height: at } = row2;
-    const snap = await io2.native({ type: coin.toLowerCase() + "-spend", txid, index, height: at });
+    const { txid: txid2, height: at } = row2;
+    const snap = await io2.native({ type: coin.toLowerCase() + "-spend", txid: txid2, index, height: at });
     const { n: n2, root } = header(coin, snap);
-    check33(n2.txid === txid && n2.index === index && n2.coinbase === false && integer2(n2.parentMtp) && n2.parentMtp > 0 && integer2(n2.tipMtp) && n2.tipMtp >= n2.parentMtp && Array.isArray(n2.utxo) && n2.utxo.length === 2 && n2.utxo.every((x) => typeof x === "boolean") && (n2.utxo[0] || !n2.utxo[1]), "invalid output evidence");
+    check33(n2.txid === txid2 && n2.index === index && n2.coinbase === false && integer2(n2.parentMtp) && n2.parentMtp > 0 && integer2(n2.tipMtp) && n2.tipMtp >= n2.parentMtp && Array.isArray(n2.utxo) && n2.utxo.length === 2 && n2.utxo.every((x) => typeof x === "boolean") && (n2.utxo[0] || !n2.utxo[1]), "invalid output evidence");
     if (parent) check33(parent.tip === n2.hash && parent.height === n2.height && parent.tipMtp === n2.tipMtp && parent.block !== n2.block && parent.at < at && parent.parentMtp <= n2.parentMtp && !parent.unspent, "inconsistent chain path");
     const proof = { coin, raw: n2.raw, branch: n2.branch, pos: n2.pos, at, height: n2.height, tip: n2.hash, root };
     const result = (parent ? verifySpend : verifyInclusion)(coin, prev, proof, n2, 6);
     const tx = transaction(unhex(n2.raw)), out = tx.outputs[index];
-    check33(result.txid === txid && result.depth === n2.depth && out && n2.amount === String(out.amount) && n2.script === hex2(out.script), "wrong confirmed output");
+    check33(result.txid === txid2 && result.depth === n2.depth && out && n2.amount === String(out.amount) && n2.script === hex2(out.script), "wrong confirmed output");
     return {
       tx,
       raw: n2.raw,
-      txid,
+      txid: txid2,
       at,
       depth: n2.depth,
       tip: n2.hash,
@@ -37892,14 +37892,14 @@ zoo`.split("\n"));
     }
     fresh4(first2.observed);
     fresh4(last.observed);
-    const { txid, depth, at, block, tip, height, unspent, available: available3, floor } = last;
+    const { txid: txid2, depth, at, block, tip, height, unspent, available: available3, floor } = last;
     const remaining = ["lock", "refund"].includes(status) ? Math.max(0, remainingLock(t2.csv, depth, last.parentMtp, last.tipMtp)) : null;
     c.observed = Math.min(first2.observed, last.observed);
     c.raw = last.raw;
     return {
       status,
       coin,
-      txid,
+      txid: txid2,
       depth,
       at,
       block,
@@ -37956,13 +37956,13 @@ zoo`.split("\n"));
     const destination4 = hex2(tx.outputs[0].script);
     const changeScript = "0014" + hex2(keyScript(unhex(f2.changeKey)).slice(3, 23));
     check33(f2.feeScript !== changeScript, "repeated coordinator");
-    const txid = transaction(unsigned3).id;
-    if (kind === "lock") check33(c.t.lock.txid === txid && c.t.lock.vout === 0, "funding differs from contract");
+    const txid2 = transaction(unsigned3).id;
+    if (kind === "lock") check33(c.t.lock.txid === txid2 && c.t.lock.vout === 0, "funding differs from contract");
     return {
       ...base(c, kind),
       funding: f2,
       block,
-      expectedTxid: txid,
+      expectedTxid: txid2,
       destination: destination4,
       amount: String(amount6),
       fee: f2.fee,
@@ -38271,8 +38271,8 @@ zoo`.split("\n"));
     check34(!r?.error && Array.isArray(r?.rows) && r.rows.length <= 128, "wallet history");
     return r.rows;
   }
-  async function seen(q, script, txid) {
-    return (await scriptHistory(q, script)).some((row2) => row2.txid === txid);
+  async function seen(q, script, txid2) {
+    return (await scriptHistory(q, script)).some((row2) => row2.txid === txid2);
   }
   async function advanceXmrChain(raw, session9, grant, live2) {
     let s = structuredClone(session9);
@@ -38454,9 +38454,20 @@ zoo`.split("\n"));
           if (record?.state === "prepared" && s.receipt === "Signed locally" && s.stage === "chain lock pending" && !s.xmrTxid && !s.payment && !s.lockDepth && Object.keys(s.chainTx).length === 1 && await available2(coin, q.input)) {
             return save2({ stage: "funding expired", receipt: "Lock not sent" });
           }
-          if (record?.state === "uncertain" && !s.inputsUnspentAt && s.receipt === "Submission uncertain" && await available2(coin, q.input)) {
-            const observed = await pendingXmrInputs(raw, s, io2);
-            if (await available2(coin, q.input)) return save2({ inputsUnspentAt: observed });
+          if (record?.state === "uncertain" && s.receipt === "Submission uncertain") {
+            if (await available2(coin, q.input)) {
+              const at = s.inputsUnspentAt;
+              if (Number.isSafeInteger(at) && at >= s.deadline * 1e3 && at <= Date.now() && Date.now() - at < 3e5) return s;
+              let observed;
+              try {
+                observed = await pendingXmrInputs(raw, s, io2);
+              } catch (error) {
+                if (at) await save2({ inputsUnspentAt: null });
+                throw error;
+              }
+              if (await available2(coin, q.input)) return save2({ inputsUnspentAt: observed });
+            }
+            if (s.inputsUnspentAt) return save2({ inputsUnspentAt: null });
           }
           return s;
         }
@@ -41597,6 +41608,7 @@ zoo`.split("\n"));
 
   // operator-progress.mjs
   init_evm_lock_proof();
+  var txid = (id5) => typeof id5 === "string" && /^(?:0x)?[0-9a-f]{64}$/.test(id5);
   function missedFunding(row2, now5 = Date.now()) {
     return ["lock evidence", "funding signed", "funding submitted"].includes(row2.stage) && Number.isSafeInteger(row2.sendBy) && now5 >= row2.sendBy * 1e3;
   }
@@ -41628,11 +41640,14 @@ zoo`.split("\n"));
       return row2.evmStart + row2.duration - 3600;
     }
   }
+  function watchingUnspent(row2, now5 = Date.now()) {
+    return row2.route === "nostr-peer" && row2.approvals === true && !!row2.autoId && automation(row2, now5) === "active" && row2.receipt === "Submission uncertain" && Number.isSafeInteger(row2.inputsUnspentAt) && row2.inputsUnspentAt >= row2.expires * 1e3 && row2.inputsUnspentAt <= now5 && now5 - row2.inputsUnspentAt < 6e5 && !row2.lockDepth && !row2.xmrDepth && !row2.noticePending && !row2.pendingAction && !row2.observedClaim && !row2.verifiedClaim && !row2.settlement && !row2.payout && !row2.transfer && !row2.returnOnly && !row2.settlementAccount && !row2.evmPending && !row2.outcome && moneroFundingStatus(row2, now5)?.watching === true && Object.keys(row2.chainIds).length === 1;
+  }
   function swapIndicator(rows, complete, now5 = Date.now()) {
     let active2 = 0, attention = false, checking = false;
     for (const row2 of rows) {
       const stage = row2.stage;
-      if (inactiveBid(row2, now5)) continue;
+      if (inactiveBid(row2, now5) || complete && watchingUnspent(row2, now5)) continue;
       const running = automation(row2, now5) === "active";
       const finished2 = ["draft cancelled", "owner refunded", "recovered", row2.asset + " received"].includes(stage);
       if (!row2.transfer && (!row2.returnOnly || row2.evmComplete) && !running && (finished2 || stage === "draft")) continue;
@@ -41648,6 +41663,33 @@ zoo`.split("\n"));
     return checking ? { active: active2, attention, checking } : { active: active2, attention };
   }
   var utxo = (coin) => ["XBT", "BTC", "LTC"].includes(coin);
+  function moneroFundingStatus(row2, now5 = Date.now()) {
+    if (!row2.monero || row2.asset !== "XMR" || !utxo(row2.pay) || row2.stage !== "chain lock pending" || !txid(row2.lock) || row2.lock !== row2.chainIds?.lock || row2.xmrTxid || row2.lockDepth >= 6) return;
+    const closed = Number.isSafeInteger(row2.expires) && row2.expires > 0 && now5 >= row2.expires * 1e3;
+    if (row2.receipt === "Lock seen") return {
+      title: "Verifying the " + row2.pay + " lock",
+      status: "Seen on network",
+      note: "Waiting for the wallet to verify the lock. Don\u2019t send another payment."
+    };
+    if (row2.receipt === "Signed locally") return {
+      title: closed ? "Funding window closed" : "Preparing the " + row2.pay + " lock",
+      status: "Signed locally",
+      local: true,
+      note: closed ? "The wallet signed the lock but did not submit it before the deadline." : "Checking the backup and funds before sending. No payment has been submitted."
+    };
+    if (closed && row2.receipt === "Submission uncertain" && Number.isSafeInteger(row2.inputsUnspentAt) && row2.inputsUnspentAt >= row2.expires * 1e3 && row2.inputsUnspentAt <= now5) return {
+      title: "Funding window closed",
+      status: "Watching for lock",
+      watching: true,
+      note: row2.pay + " inputs verified unspent \xB7 " + new Date(row2.inputsUnspentAt).toLocaleString() + ". Don\u2019t resend."
+    };
+    if (row2.receipt === "Submission uncertain") return {
+      title: closed ? "Funding window closed" : "Checking the " + row2.pay + " lock",
+      status: "Unverified",
+      watching: closed,
+      note: closed ? "The wallet couldn\u2019t confirm whether the lock reached the network. Don\u2019t resend." : "The wallet is checking whether the lock reached the network. Don\u2019t resend."
+    };
+  }
 
   // operator-watch.mjs
   init_recovery();
@@ -41866,11 +41908,11 @@ zoo`.split("\n"));
     const result = [];
     for (const r of rows) {
       if (r.historyOnly || !r.route || r.stage === "draft" || r.stage === "recovered" || r.stage.endsWith(" received") && !r.transfer) continue;
-      const add2 = (coin, txid, index) => {
-        if (["BTC", "XBT", "LTC"].includes(coin) && /^[a-f0-9]{64}$/.test(txid) && Number.isSafeInteger(index) && index >= 0)
-          result.push({ coin, txid, index });
-        if (["ETH", "USDC"].includes(coin) && /^0x[a-f0-9]{64}$/.test(txid))
-          result.push({ coin, txid });
+      const add2 = (coin, txid2, index) => {
+        if (["BTC", "XBT", "LTC"].includes(coin) && /^[a-f0-9]{64}$/.test(txid2) && Number.isSafeInteger(index) && index >= 0)
+          result.push({ coin, txid: txid2, index });
+        if (["ETH", "USDC"].includes(coin) && /^0x[a-f0-9]{64}$/.test(txid2))
+          result.push({ coin, txid: txid2 });
       };
       add2(r.asset, r.makerLock, r.makerVout);
       if (r.fundingProof || r.stage === "funding submitted") add2(r.pay, r.funding, 0);
@@ -41921,14 +41963,14 @@ zoo`.split("\n"));
   async function publicCheck() {
     const points2 = await watchTargets();
     let confirmed = 0;
-    for (const { coin, txid, index } of points2) {
+    for (const { coin, txid: txid2, index } of points2) {
       try {
         if (coin === "ETH" || coin === "USDC") {
-          const receipts = await Promise.all([0, 1].map((i) => reader2(i, coin === "ETH" ? 1 : 5042)("eth_getTransactionReceipt", txid)));
-          if (receipts.every((r) => r?.transactionHash === txid && r.blockHash && r.blockHash === receipts[0].blockHash)) confirmed++;
+          const receipts = await Promise.all([0, 1].map((i) => reader2(i, coin === "ETH" ? 1 : 5042)("eth_getTransactionReceipt", txid2)));
+          if (receipts.every((r) => r?.transactionHash === txid2 && r.blockHash && r.blockHash === receipts[0].blockHash)) confirmed++;
         } else {
-          const evidence3 = await globalThis.paperclip.dispatch({ type: coin.toLowerCase() + "-output", txid, index });
-          if (evidence3?.[coin]?.txid === txid && evidence3[coin].depth >= 1) confirmed++;
+          const evidence3 = await globalThis.paperclip.dispatch({ type: coin.toLowerCase() + "-output", txid: txid2, index });
+          if (evidence3?.[coin]?.txid === txid2 && evidence3[coin].depth >= 1) confirmed++;
         }
       } catch {
       }
@@ -42035,6 +42077,10 @@ zoo`.split("\n"));
           Object.assign(row2, status.row);
           changedRows = true;
         }
+        if (!status?.checked && watchingUnspent(row2)) {
+          delete row2.inputsUnspentAt;
+          changedRows = true;
+        }
       }
       if (changedRows && live2()) {
         await publish().catch(() => {
@@ -42043,7 +42089,7 @@ zoo`.split("\n"));
         });
       }
       if (live2()) await session8.set({ lastSwapCheck: { at: Date.now(), locked: false, checked, activity, complete } });
-      if (live2() && complete && !rows.some((r) => r.autoId) && !Object.keys(before.depositBids ?? {}).length && rows.some((r) => r.monero && r.returnOnly)) {
+      if (live2() && complete && !rows.some((r) => r.autoId && !watchingUnspent(r)) && !Object.keys(before.depositBids ?? {}).length && rows.some((r) => r.monero && r.returnOnly)) {
         const { checkableReturn: checkableReturn2, checkReturn: checkReturn2 } = await Promise.resolve().then(() => (init_operator_xmr_auto(), operator_xmr_auto_exports));
         const due = (r) => !r.returnChecked || Date.now() - r.returnChecked >= (r.emptyReturnUntil ? 54e4 : 6e4);
         const row2 = rows.filter(checkableReturn2).filter(due).sort((a, b2) => (a.returnChecked || 0) - (b2.returnChecked || 0))[0];

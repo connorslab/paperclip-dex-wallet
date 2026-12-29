@@ -1,6 +1,6 @@
 // The alarm can advance session-authorized swaps, never create a new bid.
 import {sessionRaw,storage,unlocked,watchTargets,sessionFields,sessionDeadline} from "./vault.mjs";
-import {swapIndicator} from "./operator-progress.mjs";
+import {swapIndicator,watchingUnspent} from "./operator-progress.mjs";
 import {operatorOffers} from "./recovery.mjs";
 import {resumeDrafts,reader} from "./operator-peer.mjs";
 import {canPoll,pollSwap,withSwapLock} from "./operator-poll.mjs";
@@ -263,6 +263,10 @@ async function checkSwaps(){
         Object.assign(row,status.row);
         changedRows=true;
       }
+      if(!status?.checked&&watchingUnspent(row)){
+        delete row.inputsUnspentAt;
+        changedRows=true;
+      }
     }
     if(changedRows&&live()){
       await publish().catch(()=>{});
@@ -271,7 +275,7 @@ async function checkSwaps(){
     if(live())await session.set({lastSwapCheck:{at:Date.now(),locked:false,checked,activity,complete}});
     // Prioritize active settlement. Revisit at most one expired account per
     // idle tick, oldest first, without acquiring a signing grant.
-    if(live()&&complete&&!rows.some(r=>r.autoId)&&!Object.keys(before.depositBids??{}).length&&
+    if(live()&&complete&&!rows.some(r=>r.autoId&&!watchingUnspent(r))&&!Object.keys(before.depositBids??{}).length&&
        rows.some(r=>r.monero&&r.returnOnly)){
       const {checkableReturn,checkReturn}=await import("./operator-xmr-auto.mjs");
       const due=r=>!r.returnChecked||Date.now()-r.returnChecked>=(r.emptyReturnUntil?540000:60000);

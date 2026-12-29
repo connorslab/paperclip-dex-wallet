@@ -63,11 +63,24 @@ export function refundNotice(row,now=Date.now()){
   return "Early refund cutoff "+new Date(cutoff*1000).toLocaleString()+" ("+minutes+" min left). Stay online and unlocked.";
 }
 
+// Quiet only the reminder. A signed transaction can still appear later, so
+// this must never make the swap inactive or change its grant or reservations.
+export function watchingUnspent(row,now=Date.now()){
+  return row.route==="nostr-peer"&&row.approvals===true&&!!row.autoId&&
+    automation(row,now)==="active"&&row.receipt==="Submission uncertain"&&
+    Number.isSafeInteger(row.inputsUnspentAt)&&row.inputsUnspentAt>=row.expires*1000&&
+    row.inputsUnspentAt<=now&&now-row.inputsUnspentAt<600000&&
+    !row.lockDepth&&!row.xmrDepth&&!row.noticePending&&!row.pendingAction&&
+    !row.observedClaim&&!row.verifiedClaim&&!row.settlement&&!row.payout&&!row.transfer&&
+    !row.returnOnly&&!row.settlementAccount&&!row.evmPending&&!row.outcome&&
+    moneroFundingStatus(row,now)?.watching===true&&Object.keys(row.chainIds).length===1;
+}
+
 export function swapIndicator(rows,complete,now=Date.now()){
   let active=0,attention=false,checking=false;
   for(const row of rows){
     const stage=row.stage;
-    if(inactiveBid(row,now))continue;
+    if(inactiveBid(row,now)||(complete&&watchingUnspent(row,now)))continue;
     const running=automation(row,now)==="active";
     const finished=["draft cancelled","owner refunded","recovered",row.asset+" received"].includes(stage);
     if(!row.transfer&&(!row.returnOnly||row.evmComplete)&&!running&&(finished||stage==="draft"))continue;

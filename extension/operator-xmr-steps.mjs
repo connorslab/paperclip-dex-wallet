@@ -336,10 +336,21 @@ export async function advanceXmrChain(raw,session,grant,live) {
           Object.keys(s.chainTx).length===1&&await available(coin,q.input)){
           return save({stage:"funding expired",receipt:"Lock not sent"});
         }
-        if(record?.state==="uncertain"&&!s.inputsUnspentAt&&s.receipt==="Submission uncertain"&&
-          await available(coin,q.input)){
-          const observed=await pendingXmrInputs(raw,s,io);
-          if(await available(coin,q.input))return save({inputsUnspentAt:observed});
+        if(record?.state==="uncertain"&&s.receipt==="Submission uncertain"){
+          if(await available(coin,q.input)){
+            // Check lock history every tick. Refresh the more expensive
+            // input proofs before their ten-minute display window expires.
+            const at=s.inputsUnspentAt;
+            if(Number.isSafeInteger(at)&&at>=s.deadline*1000&&at<=Date.now()&&Date.now()-at<300000)return s;
+            let observed;
+            try{observed=await pendingXmrInputs(raw,s,io)}
+            catch(error){
+              if(at)await save({inputsUnspentAt:null});
+              throw error;
+            }
+            if(await available(coin,q.input))return save({inputsUnspentAt:observed});
+          }
+          if(s.inputsUnspentAt)return save({inputsUnspentAt:null});
         }
         return s;
       }
