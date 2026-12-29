@@ -51,7 +51,11 @@ export function connect(){
 export async function request(message,onProgress=()=>{},onReview,signal){
   if(!/^(chrome|moz)-extension:$/.test(location.protocol))throw Error("Extension context required");
   signal?.throwIfAborted();
-  return navigator.locks.request("browser-xmr",signal?{signal}:{},()=>new Promise((resolve,reject)=>{
+  // Public chain checks do not touch a wallet or its encrypted cache. Keep
+  // them serialized separately so a balance scan cannot stall a bid.
+  const publicRead=message.type==="monero-settlement"&&["tip","status"].includes(message.op)||
+    message.type==="monero"&&message.op==="test";
+  return navigator.locks.request(publicRead?"browser-xmr-rpc":"browser-xmr",signal?{signal}:{},()=>new Promise((resolve,reject)=>{
     const worker=new Worker((globalThis.browser??chrome).runtime.getURL("browser-xmr/worker.js"));
     let done=false,reviewing=false;
     const timer=setTimeout(fail,20*60*1000);

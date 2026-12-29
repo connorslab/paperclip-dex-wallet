@@ -101,6 +101,13 @@ body>small{display:block;margin:14px 0;font-size:12px}
 .scan-progress progress::-moz-progress-bar{background:#c24a10}
 .scan-progress progress::-webkit-progress-bar{background:#e6e9eb}
 .scan-progress progress::-webkit-progress-value{background:#c24a10;transition:width .24s ease}
+.scan-progress progress:indeterminate{background:linear-gradient(90deg,#e6e9eb 20%,#c24a10 50%,#e6e9eb 80%) 50% 0/160% 100%}
+.scan-progress progress:indeterminate::-webkit-progress-bar{background:transparent}
+.scan-progress progress:indeterminate::-moz-progress-bar{background:transparent}
+@media(prefers-reduced-motion:no-preference){
+  .scan-progress progress:indeterminate{animation:scan-working 1.3s ease-in-out infinite alternate}
+  @keyframes scan-working{from{background-position:-35% 0}to{background-position:135% 0}}
+}
 .coin-card .network-hint{padding:9px 12px;border-radius:8px;background:#fff1df;color:#883407;font-weight:650}
 .coin-card .receive-address{font:14px/1.6 ui-monospace,monospace;background:#f3f5f5}
 .coin-card :is(p,label){overflow-wrap:anywhere}

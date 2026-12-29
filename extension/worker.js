@@ -54,18 +54,20 @@ let busy=false;
 let claim;
 // Never turn a wallet review into a tab or a standalone browser window.
 // If a browser requires a user gesture the badge leads to the same ticket.
-async function reviewPopup(tab){
+async function reviewPopup(tab,queued=false){
   if(!Number.isInteger(tab?.windowId))throw Error("Missing offer window");
   const [active]=await chrome.tabs.query({windowId:tab.windowId,active:true});
   if(active?.id!==tab.id)throw Error("Return to the offer tab");
-  try{
-    await chrome.action.openPopup({windowId:tab.windowId});
-  }catch{
-    await refreshBadge();
+  const open=async()=>chrome.action.openPopup({windowId:tab.windowId});
+  if(!queued)return open();
+  // The ticket is already stored. Don't hold the review lock or the page
+  // reply open while the browser loads the popup. A blocked popup still has
+  // the same single-use ticket in the toolbar.
+  open().catch(async()=>{
     const {pending}=await chrome.storage.session.get("pending");
     if(pending)setTimeout(()=>navigator.locks.request("paperclip-review",existingReview),
       Math.max(0,pending.expires-Date.now()+1));
-  }
+  }).catch(()=>{});
 }
 async function existingReview(){
   const storage=chrome.storage.session;
@@ -151,13 +153,15 @@ function handleDex(msg,sender,reply){
     })().catch(()=>{claim=null;reply({ok:false})}).finally(()=>{busy=false});
     return true;
   }
-  if(busy||!["challenge","offer","smart-buy","recipient"].includes(msg?.type))return;
+  if(!["challenge","offer","smart-buy","recipient"].includes(msg?.type))return;
+  if(busy){reply({ok:false,reason:"pending"});return}
   busy=true;
   (async()=>{
     const tab=sender.tab?.id;
     if(!Number.isSafeInteger(tab))return false;
     if(msg.type==="challenge"){
-      if(await navigator.locks.request("paperclip-review",existingReview))return {ok:false,reason:"pending"};
+      if(await navigator.locks.request("paperclip-review",{ifAvailable:true},lock=>!lock||existingReview()))
+        return {ok:false,reason:"pending"};
       const {asset,address,id,role="receive"}=msg;
       const challenge={asset,address,id,role,expires:Date.now()+90000,
         nonce:crypto.randomUUID(),tab,origin:sender.origin,documentId:sender.documentId};
@@ -205,13 +209,13 @@ function handleDex(msg,sender,reply){
       pending.recipient={...challenge,signature:msg.signature};
       pending.expires=Math.min(pending.expires,challenge.expires);
     }
-    return navigator.locks.request("paperclip-review",async()=>{
-      if(await existingReview())return {ok:false,reason:"pending"};
+    return navigator.locks.request("paperclip-review",{ifAvailable:true},async lock=>{
+      if(!lock||await existingReview())return {ok:false,reason:"pending"};
       const storage=chrome.storage.session;
       await storage.set({reviewWindow:"toolbar",pending,peerEvents:batch?batch.events:offer?{[offer.id]:event}:{}});
       try{
-        await refreshBadge();
-        await reviewPopup(sender.tab);
+        // storage.onChanged updates the badge independently.
+        await reviewPopup(sender.tab,true);
         return true;
       }catch{
         await storage.remove(["pending","peerEvents","reviewWindow"]);
@@ -251,7 +255,7 @@ function handleDex(msg,sender,reply){
     if(active!==job)return;
     const view=await current();
     if(!view||view.scanId!==job.id)return reset();
-    const state={id:job.id,at:job.at,external:job.external,...data};
+    const state={id:job.id,at:job.at,external:job.external,server:job.server,...data};
     if(data.result)state.checked=Date.now();
     else if(job.previous)state.previous=job.previous;
     if(data.result||data.error){
@@ -279,6 +283,11 @@ function handleDex(msg,sender,reply){
     if(typeof amount!=="string"||!/^\d{1,30}$/.test(amount)||!Number.isSafeInteger(height)||height<0)
       return record(job,{error:"failed"});
     const result={amount,height};
+    if(!job.external&&r.verified===true){
+      result.balance=r.balance;
+      result.server=r.server;
+      result.verified=true;
+    }
     if(typeof held==="string"&&/^\d{1,30}$/.test(held))result.locked=held;
     if(typeof pending==="string"&&/^\d{1,30}$/.test(pending))result.pending=pending;
     if(!job.external&&Array.isArray(r.used)){
@@ -306,9 +315,9 @@ function handleDex(msg,sender,reply){
     const external=mode==="linked";
     const account=external?xmrAccount:view.account.monero.account;
     if(!await chrome.permissions.contains({permissions:["unlimitedStorage"]}))return false;
-    const job={id:view.scanId,at:Date.now(),external,count:external?0:view.account.monero.addresses.length};
-    if(xmrSync?.id===job.id&&xmrSync.external===external){
-      if(automatic&&!external&&xmrSync.result)job.balanceCheckpoint=xmrSync.checkpoint;
+    const job={id:view.scanId,at:Date.now(),external,server:mode,count:external?0:view.account.monero.addresses.length};
+    if(xmrSync?.id===job.id&&xmrSync.external===external&&xmrSync.server===mode){
+      if(!external&&xmrSync.result)job.balanceCheckpoint=xmrSync.checkpoint;
       // Keep only the last completed amount for display while a new scan runs.
       job.previous=xmrSync.result?{amount:xmrSync.result.amount,checked:xmrSync.checked??xmrSync.at}:xmrSync.previous;
     }

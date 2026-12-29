@@ -145,7 +145,7 @@ export async function resumeMonero(raw,row,login,live){
   });
 }
 
-export async function quoteMonero(raw,row,account,reviewedFees,excluded){
+export async function quoteMonero(raw,row,account,reviewedFees,excluded,progress){
   const s=await operatorSession(raw,row.offer);
   matches(raw,s,row);
   if(s.stage==="draft"&&!returnOnly(s))check(!startRestriction(s.approved));
@@ -158,7 +158,7 @@ export async function quoteMonero(raw,row,account,reviewedFees,excluded){
   if(s.stage==="draft"&&s.approved.pay==="XMR"&&chain.returnOnly!==true){
     const expires=Math.min(s.approved.expires,s.deadline)*1000;
     check(Date.now()<expires);
-    balance=await xmrFunding(raw,account,s.approved.send,xmrFee);
+    balance=await xmrFunding(raw,account,s.approved.send,xmrFee,progress);
     check(Date.now()<expires);
   }
   return {id:await identity(s),xmrFee,...balance,chain,until:Date.now()+60000};

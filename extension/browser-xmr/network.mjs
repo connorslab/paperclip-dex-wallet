@@ -42,11 +42,13 @@ export async function chainHead(uri){
     check(!r.error&&r.result?.status==="OK"&&r.result.untrusted===false);
     return r.result;
   }
-  const info=await rpc("get_info");
+  const [info,genesis,latest]=await Promise.all([
+    rpc("get_info"),rpc("get_block_header_by_height",{height:0}),rpc("get_last_block_header")
+  ]);
   check(info.mainnet===true&&info.synchronized===true&&info.restricted===true&&
     Number.isSafeInteger(info.height)&&info.height>RESTORE&&info.height<1e7);
-  check((await rpc("get_block_header_by_height",{height:0})).block_header.hash===GENESIS);
-  const head=(await rpc("get_last_block_header")).block_header;
+  check(genesis.block_header.hash===GENESIS);
+  const head=latest.block_header;
   check(head.orphan_status===false&&Number.isSafeInteger(head.timestamp)&&
     Math.abs(head.timestamp-Date.now()/1000)<7200&&Math.abs(info.height-head.height-1)<=2);
   // A block may arrive between RPCs. A moving or inconsistent tip may

@@ -216,16 +216,29 @@ export function operatorOffers(entropy,onUnreadable) {
 export function operatorAccounts(entropy) {
   return readOperators(entropy,s=>({offer:s.offer,account:s.settlementAccount}));
 }
-async function readOperators(entropy,project,onUnreadable) {
-  const network="main-v1-"+layout(entropy);
+// Read a small batch of encrypted records per transaction. Authentication and
+// projection still happen for every row. Never cache a decrypted swap.
+async function* sessionBatches(entropy,network,project){
+  const ids=await journal(entropy,null,undefined,undefined,network);
+  for(let i=0;i<ids.length;i+=8){
+    const keys=ids.slice(i,i+8);
+    const records=await transact(entropy,network,false,store=>{
+      const reads=keys.map(key=>store.get(key));
+      return ()=>reads.map(read=>read.result);
+    });
+    yield await Promise.allSettled(records.map(async(record,j)=>{
+      if(!record)throw Error("Missing swap record");
+      return project(await readSession(entropy,keys[j],record,network));
+    }));
+  }
+}
+export async function readOperators(entropy,project,onUnreadable) {
   const sessions=[];
-  for(const id of await journal(entropy, null,undefined,undefined,network)){
-    try{
-      const s=await readSession(entropy,id,undefined,network);
-      sessions.push(project(s));
-    }catch(error){
-      if(typeof onUnreadable!=="function")throw error;
-      onUnreadable();
+  for await(const rows of sessionBatches(entropy,"main-v1-"+layout(entropy),project)){
+    for(const row of rows){
+      if(row.status==="fulfilled")sessions.push(row.value);
+      else if(typeof onUnreadable==="function")onUnreadable();
+      else throw row.reason;
     }
   }
   return sessions;
@@ -240,9 +253,9 @@ async function reconcileReminder(entropy,network){
   if(!storage)return;
   let pending=false;
   try{
-    for(const id of await journal(entropy, null,undefined,undefined,network)){
-      const entry=await readSession(entropy,id,undefined,network);
-      if(entry.transferPending||needsAttention(entry.stage)){pending=true;break}
+    const attention=entry=>entry.transferPending||needsAttention(entry.stage);
+    for await(const rows of sessionBatches(entropy,network,attention)){
+      if(rows.some(row=>row.status==="rejected"||row.value)){pending=true;break}
     }
   }catch{pending=true}
   await storage.set({swapAttention:pending});

@@ -11,7 +11,7 @@ import {layout} from "./vault.mjs";
 import {concat,hex,unhex} from "./transaction.mjs";
 import {deriveOperatorKeys,walletScript} from "./engine.mjs";
 import {reviewMarket} from "./trusted-input.mjs";
-import {operatorSession,operatorOffers} from "./recovery.mjs";
+import {operatorSession,operatorOffers,readOperators} from "./recovery.mjs";
 import {channel} from "./broadcast.mjs";
 import {openEvent} from "./envelope.mjs";
 import {sealMessage,sealArcBid,seconds} from "./relay.mjs";
@@ -271,20 +271,21 @@ async function saveDraft(raw,pending,event,replaceRevision){
     return summary(s);
   });
 }
-export async function resumeDrafts(raw,offer){
-  const rows=[];
-  for(const id of offer?[offer]:await operatorOffers(raw)){
-    const s=await operatorSession(raw,id);
+export async function resumeDrafts(raw,offer,onUnreadable){
+  if(offer)return [await project(await operatorSession(raw,offer),offer)];
+  return readOperators(raw,s=>project(s,s.offer),onUnreadable);
+
+  async function project(s,id){
+    check(s&&s.offer===id&&id);
     if(s.xmrVersion===1){
       if(privateEvm){
         const {moneroRow}=await import("./operator-xmr-auto.mjs");
-        rows.push(await moneroRow(s));
+        return moneroRow(s);
       }
       else {
         const {moneroSummary}=await import("./operator-xmr.mjs");
-        rows.push(moneroSummary(s));
+        return moneroSummary(s);
       }
-      continue;
     }
     await usingKeys(raw,s,async k=>{
       const a=s.approved;
@@ -312,9 +313,8 @@ export async function resumeDrafts(raw,offer){
       else if(permit){row.autoUntil=permit.grant.until;row.autoId=permit.id}
       else if(s.resumeApproval&&await savedApproval(s))row.resumePending=true;
     }
-    rows.push(row);
+    return row;
   }
-  return rows;
 }
 
 // Called under the offer lock by both single-offer review and Smart Buy.

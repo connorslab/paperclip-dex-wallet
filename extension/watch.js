@@ -7346,7 +7346,7 @@ zoo`.split("\n"));
     return viewUntil;
   }
   async function current(record) {
-    const state = await chrome.storage.session.get(sessionFields);
+    const state = await chrome.storage.session.get(["swapUnlock", "viewUntil", "swapHold"]);
     const v = state.swapUnlock;
     if (!v) return;
     if (v.id !== binding(record)) return;
@@ -7942,16 +7942,27 @@ zoo`.split("\n"));
   function operatorAccounts(entropy2) {
     return readOperators(entropy2, (s) => ({ offer: s.offer, account: s.settlementAccount }));
   }
+  async function* sessionBatches(entropy2, network, project) {
+    const ids = await journal(entropy2, null, void 0, void 0, network);
+    for (let i = 0; i < ids.length; i += 8) {
+      const keys = ids.slice(i, i + 8);
+      const records = await transact(entropy2, network, false, (store) => {
+        const reads = keys.map((key2) => store.get(key2));
+        return () => reads.map((read2) => read2.result);
+      });
+      yield await Promise.allSettled(records.map(async (record, j) => {
+        if (!record) throw Error("Missing swap record");
+        return project(await readSession(entropy2, keys[j], record, network));
+      }));
+    }
+  }
   async function readOperators(entropy2, project, onUnreadable) {
-    const network = "main-v1-" + layout(entropy2);
     const sessions = [];
-    for (const id5 of await journal(entropy2, null, void 0, void 0, network)) {
-      try {
-        const s = await readSession(entropy2, id5, void 0, network);
-        sessions.push(project(s));
-      } catch (error) {
-        if (typeof onUnreadable !== "function") throw error;
-        onUnreadable();
+    for await (const rows of sessionBatches(entropy2, "main-v1-" + layout(entropy2), project)) {
+      for (const row2 of rows) {
+        if (row2.status === "fulfilled") sessions.push(row2.value);
+        else if (typeof onUnreadable === "function") onUnreadable();
+        else throw row2.reason;
       }
     }
     return sessions;
@@ -7961,9 +7972,9 @@ zoo`.split("\n"));
     if (!storage2) return;
     let pending2 = false;
     try {
-      for (const id5 of await journal(entropy2, null, void 0, void 0, network)) {
-        const entry = await readSession(entropy2, id5, void 0, network);
-        if (entry.transferPending || needsAttention(entry.stage)) {
+      const attention = (entry) => entry.transferPending || needsAttention(entry.stage);
+      for await (const rows of sessionBatches(entropy2, network, attention)) {
+        if (rows.some((row2) => row2.status === "rejected" || row2.value)) {
           pending2 = true;
           break;
         }
@@ -32013,34 +32024,92 @@ zoo`.split("\n"));
     check16(r && !r.error);
     return r;
   }
-  async function xmrFunding(raw, account7, send2, xmrFee) {
+  async function dashboardScan(account7, server, progress) {
+    const storage2 = chrome.storage;
+    if (!account7 || !storage2.session) return;
+    const read2 = () => storage2.session.get(["walletView", "viewUntil", "xmrSync"]);
+    const { walletView, viewUntil, xmrSync } = await read2();
+    const id5 = walletView?.scanId;
+    const unlocked2 = (view2, until) => view2?.scanId === id5 && view2?.account?.monero?.account === account7 && until > Date.now();
+    const matches3 = (s) => id5 && s?.id === id5 && s.external === false && s.server === server;
+    if (!matches3(xmrSync) || !unlocked2(walletView, viewUntil) || xmrSync.error) return;
+    if (xmrSync.result) return xmrSync;
+    const remaining = xmrSync.at + 605e3 - Date.now();
+    if (!(remaining > 0 && remaining <= 605e3)) return;
+    return new Promise((resolve, reject) => {
+      let done = false;
+      const timer = setTimeout(() => finish(), remaining);
+      const watchdog = setInterval(async () => {
+        try {
+          const { held: held2, pending: pending2 } = await navigator.locks.query();
+          if (!done && ![...held2, ...pending2].some((lock3) => lock3.name === "browser-xmr")) finish();
+        } catch {
+        }
+      }, 15e3);
+      const finish = (s, err) => {
+        done = true;
+        clearTimeout(timer);
+        clearInterval(watchdog);
+        storage2.onChanged.removeListener(changed);
+        if (err) reject(err);
+        else resolve(s);
+      };
+      const abort = () => finish(void 0, Error("Wallet changed"));
+      const update = (s) => {
+        if (done) return;
+        if (!matches3(s) || s.at !== xmrSync.at || s.error) return finish();
+        if (s.result) return finish(s);
+        progress?.(s);
+      };
+      const changed = (changes, area) => {
+        if (area !== "session") return;
+        if (changes.walletView && changes.walletView.newValue?.scanId !== id5 || changes.viewUntil && !(changes.viewUntil.newValue > Date.now())) {
+          abort();
+        } else if (changes.xmrSync) update(changes.xmrSync.newValue);
+      };
+      storage2.onChanged.addListener(changed);
+      read2().then(({ walletView: walletView2, viewUntil: viewUntil2, xmrSync: xmrSync2 }) => unlocked2(walletView2, viewUntil2) ? update(xmrSync2) : abort(), abort);
+    });
+  }
+  async function xmrFunding(raw, account7, send2, xmrFee, progress) {
     check16(atoms2(send2) && atoms2(xmrFee));
     const required = BigInt(send2) + feePreview("XMR", send2).amount + BigInt(xmrFee);
-    const available3 = await unlockedMoneroBalance(raw, account7);
+    const available3 = await unlockedMoneroBalance(raw, account7, progress);
     return {
       xmrRequired: String(required),
       xmrAvailable: String(available3),
       xmrShortfall: String(available3 < required ? required - available3 : 0n)
     };
   }
-  async function unlockedMoneroBalance(raw, account7) {
+  async function unlockedMoneroBalance(raw, account7, progress) {
     check16(!account7?.external);
     return navigator.locks.request("paperclip-xmr-funding", async () => {
       const server = await managedServer();
-      const scan2 = await withMonero(raw, (owner) => {
-        check16(hash3(owner.account) && (!account7?.monero || account7.monero.account === owner.account));
-        const age = Date.now() - recentBalance?.at;
-        if (recentBalance?.account === owner.account && recentBalance.server === server && age >= 0 && age < 1e4)
-          return { amount: recentBalance.amount };
+      const id5 = await withMonero(raw, (owner) => owner.account);
+      check16(hash3(id5) && (!account7?.monero || account7.monero.account === id5));
+      const dashboard = await dashboardScan(id5, server, progress);
+      const recent = recentBalance?.account === id5 && recentBalance.server === server ? recentBalance : null;
+      const now5 = Date.now(), fresh6 = (at2) => Number.isSafeInteger(at2) && at2 <= now5 && now5 - at2 < 1e4;
+      let r, at, checkpoint3;
+      if (dashboard?.result?.verified && fresh6(dashboard.checked) && (!recent || dashboard.checked >= recent.at)) {
+        r = dashboard.result;
+        at = dashboard.checked;
+        checkpoint3 = dashboard.checkpoint;
+      } else if (recent && fresh6(recent.at)) {
+        check16(await managedServer() === server);
+        return recent.amount;
+      } else {
+        const balanceCheckpoint = recent && recent.at >= (dashboard?.checked ?? 0) ? recent.checkpoint : dashboard?.checkpoint;
         recentBalance = void 0;
-        const reply = globalThis.paperclip.dispatch({ type: "monero", op: "balance", server, ...ownerFields(owner) });
-        return { account: owner.account, reply };
-      });
-      if (scan2.amount !== void 0) return scan2.amount;
-      const r = await scan2.reply;
+        const { reply } = await withMonero(raw, (owner) => {
+          check16(owner.account === id5);
+          return { reply: globalThis.paperclip.dispatch({ type: "monero", op: "balance", server, balanceCheckpoint, ...ownerFields(owner) }, progress) };
+        });
+        r = await reply;
+      }
       check16(r?.verified === true && !r.error && positive2(r.height) && typeof r.server === "string" && r.server.length > 0 && (server === "default" || r.server === server) && atomic(r.amount) && atomic(r.balance) && atomic(r.locked) && BigInt(r.amount) + BigInt(r.locked) === BigInt(r.balance) && await managedServer() === server);
       const amount6 = BigInt(r.amount);
-      recentBalance = { account: scan2.account, server, amount: amount6, at: Date.now() };
+      recentBalance = { account: id5, server, amount: amount6, at: at ?? Date.now(), checkpoint: checkpoint3 ?? r.checkpoint };
       return amount6;
     });
   }
@@ -40041,7 +40110,7 @@ zoo`.split("\n"));
       return grant;
     });
   }
-  async function quoteMonero(raw, row2, account7, reviewedFees, excluded) {
+  async function quoteMonero(raw, row2, account7, reviewedFees, excluded, progress) {
     const s = await operatorSession(raw, row2.offer);
     matches2(raw, s, row2);
     if (s.stage === "draft" && !returnOnly(s)) check38(!startRestriction(s.approved));
@@ -40053,7 +40122,7 @@ zoo`.split("\n"));
     if (s.stage === "draft" && s.approved.pay === "XMR" && chain2.returnOnly !== true) {
       const expires = Math.min(s.approved.expires, s.deadline) * 1e3;
       check38(Date.now() < expires);
-      balance = await xmrFunding(raw, account7, s.approved.send, xmrFee);
+      balance = await xmrFunding(raw, account7, s.approved.send, xmrFee, progress);
       check38(Date.now() < expires);
     }
     return { id: await identity2(s), xmrFee, ...balance, chain: chain2, until: Date.now() + 6e4 };
@@ -40810,19 +40879,19 @@ zoo`.split("\n"));
       return summary2(s);
     });
   }
-  async function resumeDrafts(raw, offer) {
-    const rows = [];
-    for (const id5 of offer ? [offer] : await operatorOffers(raw)) {
-      const s = await operatorSession(raw, id5);
+  async function resumeDrafts(raw, offer, onUnreadable) {
+    if (offer) return [await project(await operatorSession(raw, offer), offer)];
+    return readOperators(raw, (s) => project(s, s.offer), onUnreadable);
+    async function project(s, id5) {
+      check40(s && s.offer === id5 && id5);
       if (s.xmrVersion === 1) {
         if (privateEvm) {
           const { moneroRow: moneroRow2 } = await Promise.resolve().then(() => (init_operator_xmr_auto(), operator_xmr_auto_exports));
-          rows.push(await moneroRow2(s));
+          return moneroRow2(s);
         } else {
           const { moneroSummary: moneroSummary2 } = await Promise.resolve().then(() => (init_operator_xmr(), operator_xmr_exports));
-          rows.push(moneroSummary2(s));
+          return moneroSummary2(s);
         }
-        continue;
       }
       await usingKeys(raw, s, async (k) => {
         const a = s.approved;
@@ -40848,9 +40917,8 @@ zoo`.split("\n"));
           row2.autoId = permit.id;
         } else if (s.resumeApproval && await savedApproval2(s)) row2.resumePending = true;
       }
-      rows.push(row2);
+      return row2;
     }
-    return rows;
   }
   async function openBidDraft(raw, pending2, event2, fill) {
     check40((direct(fill) || settlementPair(fill)) && fill.id === pending2.offer.id);

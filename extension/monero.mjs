@@ -33,7 +33,7 @@ export async function moneroBalance({account,onProgress}){
   const {walletView,viewUntil}=await chrome.storage.session.get(["walletView","viewUntil"]);
   if(!walletView?.ticket?.scan||walletView.account.monero.account!==account||
      !Number.isSafeInteger(viewUntil)||viewUntil<=Date.now())throw Error("No scan session");
-  const link=globalThis.paperclip.stream();
+  const link=await globalThis.paperclip.stream();
   try{
     return await exchange(link,message("balance",account,{
       server:mode,scan:walletView.ticket.scan,progress:true
@@ -160,7 +160,8 @@ export async function moneroCard({mode,body,note,live,button,el,close,back,walle
       try{options=await managed(raw,server,account)}
       finally{raw.fill(0);pass.value=""}
       if(!live()||!await same())throw Error();
-      port=globalThis.paperclip.stream();
+      port=await globalThis.paperclip.stream();
+      if(!live()||!await same())throw Error();
       say("Checking the wallet and network fee. Keep this window open.");
       const draft=await exchange(port,message("prepare",account,{...options,amount:sweep?"max":String(sum),to:dest}));
       options=null;

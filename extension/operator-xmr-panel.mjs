@@ -2,6 +2,7 @@ import {moneroFundingStatus,refundNotice,renderProgress,stageTitle} from "./oper
 import {depositKey,depositPending} from "./settlement-deposit.mjs";
 import {getAddress} from "./evidence/ethers.js";
 import {feePreview} from "./operator-fees.mjs";
+import {syncProgress} from "./sync-progress.mjs";
 
 const names={XMR:"XMR",BTC:"BTC",LTC:"LTC",XBT:"XBT",ETH:"ETH",USDC:"USDC (Arc)"};
 const units=coin=>coin==="XMR"?12:8;
@@ -16,7 +17,7 @@ function amount(value,digits){
 const address=value=>typeof value==="string"&&/^0x[0-9a-fA-F]{40}$/.test(value)&&BigInt(value)>0n;
 // The parent supplies its trusted click, wallet session and swap lock wrappers.
 // Never retain raw wallet material between review and approval.
-export function renderMonero({row,account,body,status,run,act,el,field,button,returnToList,enabled,watchDraft,watchProgress,detail}){
+export function renderMonero({row,account,body,status,run,act,el,field,button,returnToList,enabled,watchDraft,watchProgress,detail,reviewRequested}){
   const {pay,asset,stage,historyOnly,settlementAccount:wallet}=row;
   const draft=stage==="draft",payer=pay==="XMR",other=payer?asset:pay;
   const network=other==="ETH"?"Ethereum":other==="USDC"?"Arc":null;
@@ -131,7 +132,9 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
   const fundable=network&&draft&&wallet&&!active&&!returning&&row.approvals&&!row.route;
   let followingDeposit=false;
   const monitor=typeof watchDraft==="function"&&(!!network||xmrDraft);
-  let watching=monitor&&!!network&&(beforeAcceptance||returning);
+  // A direct review has already requested costs. Browsing an old draft in
+  // activity still requires a click before starting a wallet scan.
+  let watching=monitor&&(!!network||reviewRequested&&xmrDraft)&&(beforeAcceptance||returning);
   let expiryTimer,reading=0,waiting=watching&&!active&&(returning||draft),checkFees,approval;
   let nextXmrRead=0,checkXmrBalance=false;
   function depositView(show){
@@ -234,7 +237,13 @@ export function renderMonero({row,account,body,status,run,act,el,field,button,re
           return checkingDeposit(true);
         }
       }
-      const quote=returning&&!inFlight?await checkReturn(raw,row,live):await quoteMonero(raw,row,account);
+      const progress=sample=>{
+        if(!live()||!xmrDraft||!review.hidden&&automatic)return;
+        const {detail,total}=syncProgress(sample);
+        status.textContent=total?"Monero sync · "+detail:detail;
+      };
+      const quote=returning&&!inFlight?await checkReturn(raw,row,live):
+        await quoteMonero(raw,row,account,undefined,undefined,progress);
       if(!live())return;
       if(pastDeadline())return retireBid();
       const {chain,xmrFee,id,until}=quote;

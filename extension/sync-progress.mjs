@@ -15,6 +15,13 @@ export function syncProgress({progress, start, target, origin, since, updated, e
     return {label:"Syncing", detail:"Checking the latest blocks…"};
   const total = target - origin;
   const done = Math.min(start - origin, total);
+  // The daemon can return a much wider range than the single new block.
+  // There is no meaningful percentage until this pass completes.
+  if (total === 1 && done === 0) {
+    const slow = Number.isSafeInteger(updated) && now - updated >= 20000;
+    return {label:"Syncing",detail:slow?"Still checking recent blocks…":"Checking the latest block…",
+      extended:extended === true};
+  }
   const label = Math.floor(100 * done / total) + "%";
   const detail = done.toLocaleString() + " of " + total.toLocaleString() + (total === 1 ? " block" : " blocks");
   const elapsed = updated - since;

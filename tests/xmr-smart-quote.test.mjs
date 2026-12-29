@@ -3,6 +3,70 @@ import assert from "node:assert/strict";
 import {withMonero} from "../extension/monero-keys.mjs";
 import {unlockedMoneroBalance,xmrFunding} from "../extension/operator-xmr-wallet.mjs";
 
+test("XMR fee review joins a matching scan, expires its result and stops on lock",async t=>{
+  const raw=new Uint8Array(16).fill(17);
+  const account={monero:{account:await withMonero(raw,k=>k.account)}};
+  let now=50000,scans=0;
+  t.mock.method(Date,"now",()=>now);
+  const listeners=new Set(),progress=[];
+  let notify;
+  const subscribed=()=>new Promise(resolve=>{notify=resolve});
+  const current={walletView:{account,scanId:"active"},viewUntil:900000,
+    xmrSync:{external:false,server:"default",at:now-5000,id:"active",progress:"open"}};
+  const result={verified:true,height:3800000,server:"us.node.monero.one",balance:"220",locked:"20",amount:"200"};
+  const storage={local:{get:async()=>({})},session:{get:async()=>current},onChanged:{
+    addListener:f=>{listeners.add(f);notify()},removeListener:f=>listeners.delete(f)
+  }};
+  globalThis.chrome={storage};
+  globalThis.paperclip={dispatch:async msg=>{
+    scans++;
+    assert.equal(msg.op,"balance");
+    assert.equal(msg.balanceCheckpoint?.revision,scans===1?"match":undefined);
+    return {...result,amount:"180",locked:"40"};
+  }};
+  t.after(()=>{delete globalThis.chrome;delete globalThis.paperclip;raw.fill(0)});
+  const balance=()=>unlockedMoneroBalance(raw,account,event=>progress.push(event.progress));
+  const ready=subscribed();
+  const quote=unlockedMoneroBalance(raw,{},event=>progress.push(event.progress));
+  await ready;
+  await Promise.resolve();
+  assert.equal(listeners.size,1);
+  const send=changes=>{for(const f of listeners)f(changes,"session")};
+  current.xmrSync={...current.xmrSync,checked:now,result,checkpoint:{revision:"match"}};
+  send({xmrSync:{newValue:current.xmrSync}});
+  assert.equal(await quote,200n);
+  assert.deepEqual(progress,["open"]);
+  assert.equal(listeners.size,0);
+  now+=9999;
+  assert.equal(await balance(),200n);
+  assert.equal(scans,0);
+  now++;
+  assert.equal(await balance(),180n);
+  assert.equal(scans,1);
+  now+=11000;
+  current.xmrSync={...current.xmrSync,id:"older",checked:now};
+  assert.equal(await balance(),180n);
+  assert.equal(scans,2);
+  current.xmrSync={external:false,server:"default",at:now,id:"active",progress:"open"};
+  const next=subscribed(),waiting=balance();
+  await next;
+  send({walletView:{newValue:undefined}});
+  await assert.rejects(waiting,/Wallet changed/);
+  now+=11000;
+  t.mock.timers.enable({apis:["setInterval"]});
+  const probe=t.mock.method(navigator.locks,"query",async()=>({held:[],pending:[]}));
+  const subscribedAgain=subscribed(),orphan=balance();
+  await subscribedAgain;
+  t.mock.timers.tick(15000);
+  assert.equal(await orphan,180n);
+  assert.equal(probe.mock.callCount(),1);
+  assert.equal(listeners.size,0);
+  storage.onChanged.addListener=f=>{listeners.add(f);current.walletView=undefined};
+  await assert.rejects(balance(),/Wallet changed/);
+  assert.equal(listeners.size,0);
+  assert.equal(scans,3);
+});
+
 test("Smart Buy warms only a verified XMR balance for this account and server",async t=>{
   const raw=new Uint8Array(32).fill(21);
   const account={monero:{account:await withMonero(raw,m=>m.account)}};

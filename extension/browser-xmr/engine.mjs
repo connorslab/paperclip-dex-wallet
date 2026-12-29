@@ -78,8 +78,8 @@ export async function withWallet(keys,{server="default",restoreHeight=RESTORE,on
         const localHeight=await w.getHeight();
         if(sameCheckpoint(balanceCheckpoint,head,uri,cache?.revision,localHeight,through)){
           onProgress({progress:"verify",target});
-          // Only automatic balance requests supply this checkpoint. Still
-          // read the live transaction pool and keep the original scan time.
+          // Only balance reads supply this checkpoint. Still read the live
+          // transaction pool and keep the original scan time.
           return await fn(w,monero,uri,balanceCheckpoint);
         }
         const start=Math.max(localHeight,restoreHeight);

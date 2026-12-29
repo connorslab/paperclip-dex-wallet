@@ -44,4 +44,9 @@ test("Monero sync shows completed blocks and derives ETA from this pass only", (
   assert.equal(progress(100, 1000).total, undefined);
   assert.equal(syncProgress({progress:"scan", start:2, target:9}).total, undefined);
   assert.equal(syncProgress({progress:"verify"}).label, "Verifying");
+  const one={...pass,start:200,target:201,updated:1000};
+  assert.equal(syncProgress(one,1000).label,"Syncing");
+  assert.equal(syncProgress(one,1000).total,undefined);
+  assert.equal(syncProgress(one,21000).detail,"Still checking recent blocks…");
+  assert.equal(syncProgress({...one,start:201},2000).label,"100%");
 });

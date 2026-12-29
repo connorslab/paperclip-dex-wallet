@@ -131,21 +131,9 @@ export function panel(slot,account,record,visible,{el,button},directView){
     return data;
   }
   async function liveHistory(raw){
-    try{return {rows:newestFirst(await resumeDrafts(raw)),partial:false}}
-    catch{
-      const {operatorOffers}=await import("./recovery.mjs");
-      const rows=[];
-      let partial=false;
-      for(const id of await operatorOffers(raw,()=>{partial=true})){
-        try{
-          if(!id)throw Error("Missing offer");
-          const [row]=await resumeDrafts(raw,id);
-          if(row?.offer!==id)throw Error("Wrong offer");
-          rows.push(row);
-        }catch{partial=true}
-      }
-      return {rows:newestFirst(rows),partial};
-    }
+    let partial=false;
+    const rows=await resumeDrafts(raw,undefined,()=>{partial=true});
+    return {rows:newestFirst(rows),partial};
   }
   function reset(){
     clear();
@@ -465,7 +453,8 @@ export function panel(slot,account,record,visible,{el,button},directView){
       const watchProgress=card=>{if(row.autoUntil||refundDue(row))watch(row,returnToList,lastCheck,card)};
       const gen=generation;
       import("./operator-xmr-panel.mjs").then(({renderMonero})=>{
-        if(gen===generation)renderMonero({row,account,body,controls,status,run,act,el,field,button,watchDraft,watchProgress,detail,returnToList,enabled});
+        if(gen===generation)renderMonero({row,account,body,controls,status,run,act,el,field,button,watchDraft,watchProgress,detail,returnToList,enabled,
+          reviewRequested:gen===1&&directView?.review===true});
       }).catch(()=>{if(gen===generation)status.textContent="Unable to load Monero settlement."});
       return;
     }

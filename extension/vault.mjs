@@ -465,7 +465,7 @@ export async function sessionDeadline(state){
   return viewUntil;
 }
 async function current(record){
-  const state=await chrome.storage.session.get(sessionFields);
+  const state=await chrome.storage.session.get(["swapUnlock","viewUntil","swapHold"]);
   const v=state.swapUnlock;
   if(!v)return;
   // A stale popup cannot end a newer login after a password change.

@@ -6548,7 +6548,7 @@ zoo`.split("\n"));
     return viewUntil;
   }
   async function current(record) {
-    const state = await chrome.storage.session.get(sessionFields);
+    const state = await chrome.storage.session.get(["swapUnlock", "viewUntil", "swapHold"]);
     const v = state.swapUnlock;
     if (!v) return;
     if (v.id !== binding(record)) return;
@@ -24736,7 +24736,8 @@ zoo`.split("\n"));
   }, onReview, signal) {
     if (!/^(chrome|moz)-extension:$/.test(location.protocol)) throw Error("Extension context required");
     signal?.throwIfAborted();
-    return navigator.locks.request("browser-xmr", signal ? { signal } : {}, () => new Promise((resolve, reject) => {
+    const publicRead = message.type === "monero-settlement" && ["tip", "status"].includes(message.op) || message.type === "monero" && message.op === "test";
+    return navigator.locks.request(publicRead ? "browser-xmr-rpc" : "browser-xmr", signal ? { signal } : {}, () => new Promise((resolve, reject) => {
       const worker = new Worker((globalThis.browser ?? chrome).runtime.getURL("browser-xmr/worker.js"));
       let done = false, reviewing = false;
       const timer = setTimeout(fail, 20 * 60 * 1e3);
@@ -24887,23 +24888,29 @@ zoo`.split("\n"));
       check7(coins2.size === 2 && [...coins2].every((c) => ["BTC", "LTC", "XBT", "ETH", "USDC", "XMR"].includes(c)));
       check7(!(coins2.has("ETH") && coins2.has("USDC")));
       await verify2("backup", checkStorage);
+      const checks = [];
       if (coins2.has("XMR")) {
-        await verify2("monero", async () => {
-          reason = "xmr";
-          const { xmrConfig, xmrAccount } = await api.storage.local.get(["xmrConfig", "xmrAccount"]);
-          const server = xmrConfig?.mode ?? (xmrAccount ? "linked" : "default");
-          check7(server === "default");
-          reason = "xmr-nodes";
+        reason = "xmr";
+        const { xmrConfig, xmrAccount } = await api.storage.local.get(["xmrConfig", "xmrAccount"]);
+        const server = xmrConfig?.mode ?? (xmrAccount ? "linked" : "default");
+        if (server !== "default") {
+          progress?.("monero", "failed");
+          return { ready: false, reason };
+        }
+        checks.push(verify2("monero", async () => {
           const head = await monero({ type: "monero-settlement", op: "tip", server });
           check7(head?.verified === true && head.height - head.firstHeight === 10);
-        });
+        }));
       }
       reason = "nodes";
       for (const [asset, type, chain] of [["ETH", "eth-read", 1], ["USDC", "arc-read", 5042]]) {
-        if (coins2.has(asset)) await verify2(asset, () => gasMarket(chain, [0, 1].map((source) => async (method, ...params) => (await evm({ type, source, method, params })).result)));
+        if (coins2.has(asset)) checks.push(verify2(asset, () => gasMarket(chain, [0, 1].map((source) => async (method, ...params) => (await evm({ type, source, method, params })).result))));
       }
-      if (coins2.has("XBT") || coins2.has("BTC")) await verify2("tips", () => witness2({ type: "tips" }));
-      if (coins2.has("LTC")) await verify2("litecoin", async () => check7(await witness2({ type: "ltc-ready" }) === true));
+      if (coins2.has("XBT") || coins2.has("BTC")) checks.push(verify2("tips", () => witness2({ type: "tips" })));
+      if (coins2.has("LTC")) checks.push(verify2("litecoin", async () => check7(await witness2({ type: "ltc-ready" }) === true)));
+      const results = await Promise.allSettled(checks);
+      if (coins2.has("XMR") && results[0].status === "rejected") return { ready: false, reason: "xmr-nodes" };
+      check7(results.every((result) => result.status === "fulfilled"));
       return { ready: true };
     } catch {
       return { ready: false, reason };
@@ -24915,7 +24922,7 @@ zoo`.split("\n"));
         return readiness2(m, typeof progress === "function" ? progress : void 0);
       case "monero":
       case "monero-settlement":
-        return monero(m);
+        return monero(m, progress);
       case "verify-dleag":
       case "prove-dleag":
         return dleag(m);

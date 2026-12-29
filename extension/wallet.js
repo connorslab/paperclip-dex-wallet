@@ -76,7 +76,7 @@ let expires = 0;
 const vaultId = () => Array.from(record.salt).join(".");
 const exclusive = fn => navigator.locks.request("paperclip-wallet-view", fn);
 async function readView() {
-  const state = await chrome.storage.session.get(sessionFields);
+  const state = await chrome.storage.session.get(["walletView","viewUntil","swapHold","swapUnlock"]);
   const {walletView} = state;
   const viewUntil = await sessionDeadline(state);
   if (walletView?.id !== vaultId() || !Number.isSafeInteger(viewUntil) ||
@@ -198,7 +198,7 @@ function scanProgress(task, sample) {
   task.label = info.label;
   task.detail = info.detail;
   task.progress = info;
-  if (info.total && sample.updated + 20000 > Date.now()) {
+  if (sample.progress==="scan" && sample.updated + 20000 > Date.now()) {
     task.staleTimer = setTimeout(() => {
       if (task === scan && !task.result && !task.error) scanProgress(task, sample);
     }, sample.updated + 20001 - Date.now());

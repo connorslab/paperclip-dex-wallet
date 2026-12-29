@@ -505,6 +505,20 @@ async () => {
       const state2=await journal(raw2,offer);
       await verifyOperatorBackup(session2,file2,state2);
       await rejects(()=>verifyOperatorBackup(same,file2,state2));
+      stage="swap history across batches";
+      const {readOperators}=await import("./recovery.mjs");
+      const ids=Array.from({length:9},(_,i)=>String(i+1).repeat(56));
+      for(const id of ids)await journal(session2,id,{offer:id,network:"main-v1-2",revision:0,stage:"draft"});
+      const stored=await operatorOffers(session2);
+      check([...stored].sort().join() === [...ids,offer].join());
+      const project=s=>{
+        if(s.offer===ids[2])throw Error("Unreadable swap");
+        return s.offer;
+      };
+      await rejects(()=>readOperators(session2,project));
+      let missing=0;
+      const available=await readOperators(session2,project,()=>missing++);
+      check(missing===1 && available.join() === stored.filter(id=>id!==ids[2]).join());
       stage="additional wallet password change";
       const fresh=crypto.randomUUID();
       await vault.changePassword(otherRecord,otherPass,fresh,()=>true);

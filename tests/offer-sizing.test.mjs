@@ -17,6 +17,35 @@ function offer(pay,get,send=amounts[pay],full=amounts[get]){
     kind:account?7:5,protocol:account?2:9,unit:2,lock:86400,expires:12000,variable:true,flexible:false};
 }
 const budget=(o,n)=>coin(n+(n+48n)/49n,o.pay);
+test("a slow toolbar does not hold the DEX reply or permit a second review",async()=>{
+  const code=readFileSync(new URL("../extension/worker.js",import.meta.url),"utf8");
+  const extract=name=>code.slice(code.indexOf(name),code.indexOf("\n}",code.indexOf(name))+2);
+  const saved={};
+  let launches=0,blocked=false;
+  const handle=runInNewContext([src,"let busy=false;",extract("async function reviewPopup("),
+    extract("async function existingReview("),extract("function smartRequest("),extract("function handleDex("),"handleDex"].join("\n"),{
+    chrome:{storage:{session:{get:async()=>saved,set:async v=>Object.assign(saved,v)}},
+      tabs:{query:async()=>[{id:1}]},action:{openPopup:()=>{launches++;return new Promise(()=>{})}}},
+    navigator:{locks:{request:(_,opts,fn)=>fn(blocked?null:{})}}
+  });
+  const o={...offer("XMR","XBT"),expires:Math.floor(Date.now()/1000)+900};
+  const legs=[o,{...o,id:"34".repeat(28)}].map(offer=>({offer,requested:offer.receive,event:{}}));
+  const send=(request={type:"smart-buy",legs})=>new Promise(resolve=>handle(request,
+    {tab:{id:1,windowId:4},origin:"https://dex.paperclip-xbt.xyz"},resolve));
+  blocked=true;
+  assert.equal((await send({type:"challenge"})).reason,"pending");
+  await new Promise(done=>setImmediate(done));
+  assert.equal((await send()).reason,"pending");
+  assert.equal(launches,0);
+  await new Promise(done=>setImmediate(done));
+  blocked=false;
+  assert.equal((await send()).ok,true);
+  assert.equal(saved.pending.offer.id,o.id);
+  assert.equal(saved.pending.legs.length,2);
+  await new Promise(done=>setImmediate(done));
+  assert.equal((await send()).reason,"pending");
+  assert.equal(launches,1);
+});
 test("smallest paying fills match the actual fee output rule, including one atom under",()=>{
   for(const [asset,floor] of [["BTC",26706n],["XBT",26706n],["LTC",146952n]]){
     assert.equal(minimumPayment(asset),floor);
@@ -73,7 +102,7 @@ test("offer handoff pins the displayed amount, including empty legacy forms and 
     const handle=runInNewContext(src+"\nlet busy=false;\n"+handler+"\nhandleDex",{
       chrome:{storage:{session:{set:async data=>{saved=data.pending;}}},
         tabs:{sendMessage:async()=>{reads++;return {pay:o.pay,get:o.get,amount}}}},
-      navigator:{locks:{request:(_,fn)=>fn()}},existingReview:async()=>false,
+      navigator:{locks:{request:(_,options,fn)=>fn({})}},existingReview:async()=>false,
       reviewPopup:async()=>{opened++},refreshBadge:async()=>{}
     });
     const msg={type:"offer",offer:{...o,expires:Math.floor(Date.now()/1000)+1800},event:{}};

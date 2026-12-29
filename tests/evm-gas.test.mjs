@@ -20,7 +20,7 @@ const mocks={
   "./operator-evm-account.mjs":`export const settlementAddress=async()=>fixture.address,
     signSettlement=()=>{throw Error("No signing")};`,
   "./peer.mjs":`export const decode=()=>({6:new TextEncoder().encode(fixture.address),10:fixture.request});`,
-  "./recovery.mjs":`export const operatorSession=async()=>fixture.row,operatorOffers=async()=>[],operatorAccounts=async()=>fixture.accounts??[],
+  "./recovery.mjs":`export const operatorSession=async()=>fixture.row,operatorOffers=async()=>[],readOperators=async()=>[],operatorAccounts=async()=>fixture.accounts??[],
     verifyEscrowBackup=null,verifyOperatorBackup=null;`,
   "./evidence/finalized.mjs":`export async function finalizedSnapshot(chain,readers,work){
     const head={number:"0x19",baseFeePerGas:"0x10",gasLimit:"0x2000000"};

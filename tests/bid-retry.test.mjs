@@ -11,7 +11,7 @@ import {reviewMarket} from "../extension/trusted-input.mjs";
 // in-memory journal. No connection to a relay, funding wallet or chain.
 const hooks=registerHooks({resolve(name,ctx,next){
   if(name==="./recovery.mjs"&&ctx.parentURL?.endsWith("/operator-peer.mjs"))
-    return {url:"data:text/javascript,"+encodeURIComponent("export const operatorSession=(...args)=>globalThis.journal(...args),operatorOffers=()=>[]"),shortCircuit:true};
+    return {url:"data:text/javascript,"+encodeURIComponent("export const operatorSession=(...args)=>globalThis.journal(...args),operatorOffers=()=>[],readOperators=()=>[]"),shortCircuit:true};
   return next(name,ctx);
 }});
 const {openBidDraft,draftBid,retryableBid}=await import("../extension/operator-peer.mjs");
