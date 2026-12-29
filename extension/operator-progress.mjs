@@ -189,12 +189,16 @@ function moneroProgress(row,now){
   else if(!complete&&!refund){
     if(index===1&&txid(lock))title="Verifying the "+first+" lock";
     else if(index===1&&row.noticeCount===1&&!row.noticePending&&pay==="XMR")title="Waiting for the "+first+" lock";
-    else if(index===2&&stage==="monero lock submitted"&&xmrDepth===undefined)title="Waiting for release";
+    else if(index===2&&stage==="monero lock submitted"&&pay==="XMR"&&chain&&row.noticeCount===2)
+      title="Waiting for maker release";
+    else if(index===2&&stage==="monero lock submitted"&&pay==="XMR"&&!chain&&xmrDepth===undefined)
+      title="Waiting for escrow release";
     else if(index===2&&txid(xmrTxid))title="Verifying the XMR lock";
     else if(index===2&&stage!=="monero lock prepared")title=pay==="XMR"?"Preparing the XMR lock":"Waiting for XMR lock";
     else if(index===3&&claim)title=verified?"Collecting XMR":"Confirming "+first+" claim";
     else if(index===3&&stage==="contract notice")title=row.noticePending?"Sending release":"Waiting for the maker to claim";
-    else if(index===3&&stage==="monero lock submitted")title="Waiting for release";
+    else if(index===3&&stage==="monero lock submitted")title=chain&&row.noticeCount===3?
+      "Checking the "+first+" claim":"Waiting for release";
     else if(stage==="monero sweep submitted")title="Confirming XMR transfer";
     else if(stage===asset+" received")title="Finishing settlement";
   }
@@ -207,7 +211,7 @@ function moneroProgress(row,now){
   add(first+" lock",lock,lockVerified?(chain?count(row.lockDepth):"Finalized"):
     funding?.status??(stage==="chain lock pending"?"Check submission":"Awaiting confirmation"),vout);
   if(evmDepth)locks[0].proof=row.makerProof;
-  add("XMR lock",xmrTxid,Number.isSafeInteger(xmrDepth)?count(xmrDepth):"Awaiting confirmation");
+  add("XMR lock",xmrTxid,Number.isSafeInteger(xmrDepth)?count(xmrDepth):"No saved count");
   if(claim)add(first+" claim",claim,verified?"Confirmed":"Awaiting confirmation",0);
   for(const [key,label] of Object.entries({claim:"claim",refund:"refund",refundSpend:"refund payout",swipe:"timeout payout"})){
     const id=chainIds[key];
@@ -369,6 +373,12 @@ export function confirmationTarget(row){
   if(row.monero){
     const target=moneroProgress(row).target;
     if(target)({coin,txid:id,index}=target);
+    // Paying XMR can leave the wallet waiting for a release before it
+    // verifies the joint output. Public inclusion is display-only.
+    else if(stage==="monero lock submitted"&&pay==="XMR"&&(utxo(asset)||evm(asset))&&
+      !row.archived&&row.autoUntil>Date.now()&&!(row.xmrDepth>=10)&&
+      txid(row.xmrTxid)&&row.xmrTxid.length===64&&!/^0+$/.test(row.xmrTxid))
+      return {coin:"XMR",txid:row.xmrTxid};
   }else if(stage==="owner locked"&&row.preview){
     coin=asset;id=row.preview.txid;index=row.preview.index;
   }else if(stage==="funding submitted"){
@@ -431,9 +441,10 @@ export function renderProgress(row,{el,button}){
   const finalized=index===1&&locks[0]?.proof;
   if(target||saved||finalized){
     const meter=el("div","","swap-depth"),line=el("div"),bar=el("progress");
-    const label=target&&target.txid===row.observedClaim?target.coin+" claim confirmations":
+    const label=target?.coin==="XMR"?"XMR lock confirmations":
+      target&&target.txid===row.observedClaim?target.coin+" claim confirmations":
       saved?.label??(finalized?network(finalized.asset):target.evm?network(target.coin):target.coin)+" confirmations";
-    bar.max=finalized||target?.evm?1:saved?10:6;
+    bar.max=finalized||target?.evm?1:saved||target?.coin==="XMR"?10:6;
     bar.setAttribute("aria-label",label);
     bar.hidden=!saved&&!finalized;
     if(finalized)bar.value=1;
@@ -455,7 +466,8 @@ export function renderProgress(row,{el,button}){
     const valid=txid(lock.id),item=el(valid?"details":"div","","lock-row");
     const line=el(valid?"summary":"div");
     const missing=row.archived&&/^(Check|Waiting|Awaiting)/.test(lock.status);
-    line.append(el("b",lock.name),el("span",missing?(valid?"No saved proof":"No saved ID"):lock.status));
+    const checking=target?.coin==="XMR"&&target.txid===lock.id&&!Number.isSafeInteger(row.xmrDepth);
+    line.append(el("b",lock.name),el("span",missing?(valid?"No saved proof":"No saved ID"):checking?"Checking…":lock.status));
     if(target&&lock.id===target.txid)line.lastChild.classList.add("depth-status");
     item.append(line);
     if(valid){
@@ -487,19 +499,33 @@ export function confirmationReader(card,row,live){
   if(!target||!meter)return;
   const value=meter.querySelector("b"),bar=meter.querySelector("progress");
   const status=card.querySelector(".depth-status"),original=status?.textContent;
-  let reading=false;
+  let reading=false,nextRead=0;
   return async initial=>{
-    if(reading||!live())return;
+    if(reading||!live()||Date.now()<nextRead)return;
     reading=true;
     let count;
     try{
-      if(initial&&!target.evm)count=confirmationCount(target,initial);
+      if(initial&&!target.evm&&target.coin!=="XMR")count=confirmationCount(target,initial);
       else if(await chrome.permissions.contains({permissions:["unlimitedStorage"]})&&live()){
-        if(target.evm)count=await pendingDepth(target,msg=>globalThis.paperclip.dispatch(msg));
+        if(target.coin==="XMR"){
+          const {moneroStatus}=await import("./operator-xmr-wallet.mjs");
+          if(!live()||row.autoUntil<=Date.now())return;
+          count=(await moneroStatus(target.txid))?.confirmations;
+        }else if(target.evm)count=await pendingDepth(target,msg=>globalThis.paperclip.dispatch(msg));
         else count=confirmationCount(target,await globalThis.paperclip.dispatch({type:"swap-confirmations",...target}));
       }
     }catch{}finally{reading=false}
     if(!live()||!card.isConnected)return;
+    if(target.coin==="XMR"){
+      // The two nodes attest only to inclusion. Do not change the step,
+      // grant, saved depth or the separate check of the amount and address.
+      nextRead=Date.now()+(count>=10?60000:30000);
+      bar.hidden=count===undefined;
+      if(count!==undefined)bar.value=Math.min(count,bar.max);
+      value.textContent=count===undefined?"Rechecking…":count<bar.max?count+" of "+bar.max:count.toLocaleString()+" on chain";
+      if(status)status.textContent=count===undefined?"Rechecking":confirmations(count);
+      return;
+    }
     bar.hidden=count===undefined;
     if(count===undefined){
       value.textContent=moneroFundingStatus(row)?"Not verified":"Retrying…";

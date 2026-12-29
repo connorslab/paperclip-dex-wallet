@@ -1,10 +1,66 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {progress,confirmationTarget,moneroFundingStatus,inactiveBid,swapIndicator} from "../extension/operator-progress.mjs";
+import {progress,confirmationTarget,confirmationReader,moneroFundingStatus,inactiveBid,swapIndicator} from "../extension/operator-progress.mjs";
 
 const lock="3".repeat(64), expires=1800000000;
 const pending={monero:true,pay:"XBT",asset:"XMR",stage:"chain lock pending",lock,
   chainIds:{lock},expires,receipt:"Submission uncertain"};
+
+const outgoing=Object.freeze({monero:true,pay:"XMR",asset:"XBT",stage:"monero lock submitted",
+  lock,lockDepth:6,noticeCount:2,route:"nostr-peer",autoUntil:Date.now()+60000,xmrTxid:"4".repeat(64)});
+
+test("XMR payment inclusion and the release are separate for every receive asset",()=>{
+  for(const asset of ["BTC","XBT","LTC","ETH","USDC"]){
+    const row={...outgoing,asset},chain=asset!=="ETH"&&asset!=="USDC";
+    assert.deepEqual(confirmationTarget(row),{coin:"XMR",txid:row.xmrTxid});
+    assert.equal(progress(row).title,chain?"Waiting for maker release":"Waiting for escrow release");
+    assert.equal(progress(row).checked[2],false);
+    if(chain){
+      assert.equal(progress({...row,noticeCount:3}).title,"Verifying the XMR lock");
+      assert.equal(progress({...row,noticeCount:3,xmrDepth:10}).title,"Checking the "+asset+" claim");
+    }
+    for(const change of [{autoUntil:0},{autoPaused:true},{historyOnly:true},{archived:true},
+      {xmrTxid:undefined},{xmrTxid:"0".repeat(64)},{xmrTxid:"invalid"},{xmrDepth:10},{stage:"recovered"}]){
+      assert.equal(confirmationTarget({...row,...change}),undefined);
+    }
+  }
+});
+
+test("live XMR counts are throttled, fail closed and never verify the joint lock",async t=>{
+  const row=outgoing,txid=row.xmrTxid,requests=[];
+  const proof={txid,inclusionVerified:true,blockHash:"a".repeat(64),tip:"b".repeat(64),
+    height:3000000,confirmations:33};
+  let reply=proof;
+  globalThis.chrome={permissions:{contains:async()=>true},storage:{local:{get:async()=>({})}}};
+  globalThis.paperclip={dispatch:async msg=>{requests.push(msg);return reply;}};
+  t.after(()=>{delete globalThis.chrome;delete globalThis.paperclip;});
+  const status={},bar={max:10},value={},meter={querySelector:s=>s==="b"?value:bar};
+  const card={isConnected:true,querySelector:s=>s===".swap-depth"?meter:status};
+  const reader=()=>confirmationReader(card,row,()=>true);
+  const read=reader();
+  await read();
+  await read();
+  assert.deepEqual(requests,[{type:"monero-settlement",op:"status",server:"default",txid}]);
+  assert.equal(status.textContent,"33 confirmations");
+  assert.equal(value.textContent,"33 on chain");
+  assert.equal(bar.value,10);
+  assert.equal(progress(row).checked[2],false);
+  assert.equal(row.xmrDepth,undefined);
+  reply={...proof,confirmations:3};
+  await reader()();
+  assert.equal(value.textContent,"3 of 10");
+  assert.equal(bar.value,3);
+  for(const change of [{inclusionVerified:false},{txid:lock},{tip:"invalid"},{confirmations:-1}]){
+    reply={...proof,...change};
+    await reader()();
+    assert.equal(status.textContent,"Rechecking");
+    assert.equal(bar.hidden,true);
+  }
+  globalThis.paperclip.dispatch=async()=>{throw Error("offline");};
+  await reader()();
+  assert.equal(value.textContent,"Rechecking…");
+  assert.equal(progress(row).title,"Waiting for maker release");
+});
 
 for(const pay of ["XBT","BTC","LTC"]){
   test(pay+" to Monero separates local preparation, possible submission and a late lock",()=>{
