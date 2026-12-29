@@ -11883,7 +11883,7 @@ zoo`.split("\n"));
         signal: controller.signal,
         ...body === void 0 ? {} : { method: "POST", body, headers: { "Content-Type": "text/plain" } }
       }).catch((error) => {
-        if (body === void 0 && error instanceof TypeError && (url.startsWith(btcFallback + "/") || url === origins.BTC + "/fee-estimates" || url.startsWith(origins.XBT + "/scripthash/") || url.startsWith("https://mempool.kilombino.com/api/scripthash/"))) throw new Unavailable();
+        if (body === void 0 && error instanceof TypeError && (url.startsWith(btcFallback + "/") || url === origins.BTC + "/fee-estimates" || url.startsWith(origins.XBT + "/") || url.startsWith("https://mempool.kilombino.com/api/"))) throw new Unavailable();
         throw error;
       });
       if (response.status === 429) {
@@ -11996,6 +11996,8 @@ zoo`.split("\n"));
       header,
       close() {
       },
+      txStatus: (id) => json3(tx(id) + "/status"),
+      latestTip: () => get("blocks/tip/hash"),
       async batch(lo, n) {
         check(integer(lo, 1, height) && integer(n, 1, 512) && lo + n - 1 <= height);
         const ends = [];
@@ -12073,8 +12075,8 @@ zoo`.split("\n"));
     check(!url.hostname.includes("..") && !url.port.startsWith("0") && !/(?:^|\/)\.{1,2}(?:\/|$)/.test(endpoint));
     return url.href;
   }
-  async function walletServer(coin, endpoint, operation) {
-    const net = await connect(coin, endpoint);
+  async function walletServer(coin, endpoint, operation, timeout) {
+    const net = await connect(coin, endpoint, timeout);
     try {
       return await operation(net, net.broadcast);
     } finally {
@@ -12093,22 +12095,23 @@ zoo`.split("\n"));
   }
   var EstimateUnavailable = class extends Error {
   };
-  async function electrum(coin, endpoint, publicServer = false) {
+  async function electrum(coin, endpoint, publicServer = false, timeout = 45e3) {
     const ws = new WebSocket(wsURL(endpoint));
     ws.binaryType = "arraybuffer";
-    let serial = 0, stopped = false, stage = "socket";
+    let serial = 0, stopped = false, stage = "socket", failure;
     const pending = /* @__PURE__ */ new Map();
     let currentTip2;
-    const timer = setTimeout(close, 45e3);
-    function close() {
+    const timer = setTimeout(close, timeout);
+    function close(invalid = false) {
       if (stopped) return;
       stopped = true;
       clearTimeout(timer);
-      for (const { reject } of pending.values()) reject(Error("Electrum unavailable"));
+      failure = invalid ? Error("Invalid Electrum response") : new Unavailable("Electrum unavailable");
+      for (const { reject } of pending.values()) reject(failure);
       pending.clear();
       ws.close();
     }
-    ws.onerror = ws.onclose = close;
+    ws.onerror = ws.onclose = () => close();
     ws.onmessage = (event) => {
       try {
         const data = event.data;
@@ -12133,16 +12136,26 @@ zoo`.split("\n"));
             pending.delete(msg.id);
             continue;
           }
+          if (msg.error && integer(msg.id, 1, serial) && pending.has(msg.id) && msg.result == null && Number.isInteger(msg.error.code) && [
+            "blockchain.transaction.get",
+            "blockchain.transaction.get_merkle",
+            "blockchain.scripthash.get_history",
+            "blockchain.block.headers"
+          ].includes(pending.get(msg.id).method)) {
+            close();
+            return;
+          }
           check(integer(msg.id, 1, serial) && pending.has(msg.id) && !msg.error && "result" in msg);
           pending.get(msg.id).resolve(msg.result);
           pending.delete(msg.id);
         }
       } catch {
-        close();
+        close(true);
       }
     };
     const ask = (method, ...params) => new Promise((resolve, reject) => {
-      check(!stopped && ws.readyState === 1);
+      if (stopped) throw failure;
+      check(ws.readyState === 1);
       const id = ++serial;
       pending.set(id, { resolve, reject, method });
       ws.send(JSON.stringify({ id, jsonrpc: "2.0", method, params }) + "\n");
@@ -12242,14 +12255,15 @@ zoo`.split("\n"));
       };
     } catch (e) {
       close();
-      throw Object.assign(new Error("Electrum connection failed"), { stage });
+      const error = e instanceof Unavailable ? new Unavailable("Electrum connection failed") : new Error("Electrum connection failed");
+      throw Object.assign(error, { stage });
     }
   }
-  function connect(coin, endpoint) {
+  function connect(coin, endpoint, timeout) {
     check(Object.hasOwn(defaults, coin));
-    if (endpoint !== defaults[coin]) return electrum(coin, endpoint);
+    if (endpoint !== defaults[coin]) return electrum(coin, endpoint, false, timeout);
     if (coin === "LTC") return esplora(coin);
-    return electrum(coin, "wss://dex.paperclip-xbt.xyz/electrum/" + coin.toLowerCase(), true);
+    return electrum(coin, "wss://dex.paperclip-xbt.xyz/electrum/" + coin.toLowerCase(), true, timeout);
   }
 
   // browser-net/transaction.mjs
@@ -13284,6 +13298,52 @@ zoo`.split("\n"));
     }
     await indexes();
     return { anchor, script, matches: [] };
+  }
+
+  // browser-ltc/proof.mjs
+  async function transaction2(raw, txid) {
+    const tx = await parseTransaction(raw, txid, "LTC");
+    check(!tx.coinbase && [1, 2].includes(tx.version) && tx.inputs.length <= 512 && tx.outputs.length <= 512);
+    check(tx.inputs.every((input) => !input.witness || input.witness.length <= 128));
+    return tx;
+  }
+  var pair = (a, b) => txHash(reverse(a) + reverse(b));
+  async function inclusion(txid, branch, pos, root2) {
+    check(hash(txid) && hash(root2) && Array.isArray(branch) && integer(branch.length, 1, 20) && integer(pos, 1, 2 ** branch.length - 1));
+    let id = txid, rightmost = false;
+    for (const sibling of branch) {
+      check(hash(sibling));
+      if (id === sibling) {
+        check(pos > 0 && !(pos & 1));
+        rightmost = true;
+      } else if (rightmost) check(pos & 1);
+      id = await (pos & 1 ? pair(sibling, id) : pair(id, sibling));
+      pos >>>= 1;
+    }
+    check(id === root2);
+  }
+  async function verifiedOrder(ids, root2) {
+    check(Array.isArray(ids) && integer(ids.length, 2, 2e4) && ids.every(hash) && new Set(ids).size === ids.length);
+    ids = ids.slice();
+    const levels = [];
+    while (ids.length > 1) {
+      levels.push(ids);
+      const row = ids;
+      ids = await mapLimit(
+        Array.from({ length: Math.ceil(row.length / 2) }, (_, i) => i * 2),
+        (i) => pair(row[i], row[i + 1] ?? row[i]),
+        32
+      );
+    }
+    check(ids[0] === root2);
+    return (txid, pos) => {
+      check(integer(pos, 1, levels[0].length - 1) && levels[0][pos] === txid);
+      return levels.map((row) => {
+        const sibling = row[pos ^ 1] ?? row[pos];
+        pos >>>= 1;
+        return sibling;
+      });
+    };
   }
 
   // browser-ltc/scrypt.mjs
@@ -23810,52 +23870,6 @@ zoo`.split("\n"));
     return { height, tip, mtp, block, parentTime, origin: block(at), parentMtp: parentTime(at) };
   }
 
-  // browser-ltc/proof.mjs
-  async function transaction2(raw, txid) {
-    const tx = await parseTransaction(raw, txid, "LTC");
-    check(!tx.coinbase && [1, 2].includes(tx.version) && tx.inputs.length <= 512 && tx.outputs.length <= 512);
-    check(tx.inputs.every((input) => !input.witness || input.witness.length <= 128));
-    return tx;
-  }
-  var pair = (a, b) => txHash(reverse(a) + reverse(b));
-  async function inclusion(txid, branch, pos, root2) {
-    check(hash(txid) && hash(root2) && Array.isArray(branch) && integer(branch.length, 1, 20) && integer(pos, 1, 2 ** branch.length - 1));
-    let id = txid, rightmost = false;
-    for (const sibling of branch) {
-      check(hash(sibling));
-      if (id === sibling) {
-        check(pos > 0 && !(pos & 1));
-        rightmost = true;
-      } else if (rightmost) check(pos & 1);
-      id = await (pos & 1 ? pair(sibling, id) : pair(id, sibling));
-      pos >>>= 1;
-    }
-    check(id === root2);
-  }
-  async function verifiedOrder(ids, root2) {
-    check(Array.isArray(ids) && integer(ids.length, 2, 2e4) && ids.every(hash) && new Set(ids).size === ids.length);
-    ids = ids.slice();
-    const levels = [];
-    while (ids.length > 1) {
-      levels.push(ids);
-      const row = ids;
-      ids = await mapLimit(
-        Array.from({ length: Math.ceil(row.length / 2) }, (_, i) => i * 2),
-        (i) => pair(row[i], row[i + 1] ?? row[i]),
-        32
-      );
-    }
-    check(ids[0] === root2);
-    return (txid, pos) => {
-      check(integer(pos, 1, levels[0].length - 1) && levels[0][pos] === txid);
-      return levels.map((row) => {
-        const sibling = row[pos ^ 1] ?? row[pos];
-        pos >>>= 1;
-        return sibling;
-      });
-    };
-  }
-
   // browser-ltc/index.mjs
   var SPACE = "https://litecoinspace.org/api";
   var json2 = (url) => shared(url, async () => JSON.parse(await read(url, void 0, 16e5)));
@@ -24337,9 +24351,9 @@ zoo`.split("\n"));
   }
   async function output2(net, chain, coin, { type, txid, index, height, script }, budget, peer) {
     check(hash(txid) && integer(index, 0, 65535));
-    const status = await lookup(coin, "tx/" + txid + "/status");
     const spend = type.endsWith("-spend"), count = type === "swap-confirmations";
-    if (count && coin === "BTC" && status.confirmed === false) {
+    const status = count ? await net.txStatus(txid) : await lookup(coin, "tx/" + txid + "/status");
+    if (count && status.confirmed === false) {
       const tx2 = await parseTransaction(await net.raw(txid), txid);
       check(!tx2.coinbase && tx2.outputs[index] && !tx2.outputs[index].script.startsWith("6a") && status.block_height === void 0 && status.block_hash === void 0);
       return { coin, txid, index, count: 0 };
@@ -24349,22 +24363,21 @@ zoo`.split("\n"));
     if (spend) check(height === at);
     const depth2 = chain.height - at + 1;
     check(count || depth2 >= 6);
-    const displayBtc = count && coin === "BTC";
     const funding = type === "xbt-funding";
     const header = funding ? chain.blocks.get(at).wire : null;
-    const [raw, origin, path] = await Promise.all([net.raw(txid), displayBtc ? null : header ?? net.header(at), proof(net, chain, coin, txid, at)]);
-    if (!displayBtc) check((await decode(coin, at, origin)).digest === status.block_hash);
+    const [raw, origin, path] = await Promise.all([net.raw(txid), count ? null : header ?? net.header(at), proof(net, chain, coin, txid, at)]);
+    if (!count) check((await decode(coin, at, origin)).digest === status.block_hash);
     const tx = await parseTransaction(raw, txid), out = tx.outputs[index];
     check(out && tx.coinbase === (path.pos === 0) && (!tx.coinbase || !spend && !count));
     check(tx.outputs.reduce((sum, o) => sum + o.amount, 0n) <= 2100000000000000n);
     check(!out.script.startsWith("6a"));
-    if (displayBtc) return { coin, txid, index, count: depth2 };
+    if (count) return { coin, txid, index, count: depth2 };
     const { pos, branch, parentMtp } = path;
     let spent;
     if (funding) {
       check(coin === "XBT" && script === out.script);
       spent = await walletInput(net, chain, txid, index, at, out);
-    } else if (coin === "XBT" && !count) {
+    } else if (coin === "XBT") {
       const { points } = await history2(net, chain, at, out.script, budget, { txid, index, amount: spend ? void 0 : out.amount });
       const point = points.get(pointKey(txid, index));
       check(point.height === at && point.amount === out.amount && point.coinbase === tx.coinbase);
@@ -24373,7 +24386,6 @@ zoo`.split("\n"));
     if (spent.spent && spent.status.confirmed) check(spent.status.block_height >= at);
     const utxo = [!spent.spent || !spent.status.confirmed, !spent.spent];
     if (!spend) check(utxo.every(Boolean));
-    if (count) return { coin, txid, index, count: depth2 };
     if (coin === "BTC" && spent.spent) {
       const other = await parseTransaction(await net.raw(spent.txid), spent.txid);
       const input = other.inputs[spent.vin];
@@ -24422,7 +24434,7 @@ zoo`.split("\n"));
       check(Math.abs(Date.now() / 1e3 - chain.blocks.get(chain.height).time) < 7200);
       const row = { chain: coin, height: chain.height, hash: chain.tip, headerVerified: true };
       if (funding) Object.assign(row, await shared("xbt-funding:fees", () => policy(coin, peer, chain)));
-      else if (msg.type !== "swap-confirmations") Object.assign(row, await policy(coin, peer, chain));
+      else Object.assign(row, await policy(coin, peer, chain));
       if (selected) Object.assign(row, msg.type.startsWith("xbt-lock-") ? await scan(net, chain, msg, budget) : await output2(net, chain, coin, msg, budget, peer));
       return row;
     } finally {
@@ -24458,6 +24470,50 @@ zoo`.split("\n"));
       net?.close();
     }
   }
+  async function electrumCount({ coin, txid, index }) {
+    const store = (globalThis.browser ?? globalThis.chrome)?.storage?.local;
+    if (!store) return;
+    const { servers = {} } = await store.get("servers");
+    const endpoint = servers[coin] || defaults[coin];
+    if (endpoint === "rpc" || coin === "LTC" && endpoint === defaults.LTC) return;
+    const observed = Date.now();
+    return walletServer(coin, endpoint, async (net) => {
+      const raw = await net.raw(txid);
+      const tx = coin === "LTC" ? await transaction2(raw, txid) : await parseTransaction(raw, txid, coin);
+      const out = tx.outputs[index];
+      check(!tx.coinbase && out && !out.script.startsWith("6a"));
+      const items = await net.history(await keyFor2(out.script));
+      check(Array.isArray(items) && items.every((row) => hash(row?.tx_hash) && integer(row.height, -1, net.height)));
+      const matches = items.filter((row) => row.tx_hash === txid);
+      if (!matches.length) throw new Unavailable("Transaction not indexed");
+      check(matches.length === 1);
+      const at = matches[0].height;
+      const chain = coin === "LTC" ? await verifyHeaders(net, at > 0 ? at : void 0) : await verify(net, coin);
+      const head = coin === "LTC" ? chain.block(chain.height) : chain.blocks.get(chain.height);
+      check(Math.abs(Date.now() / 1e3 - head.time) < 7200);
+      if (at > 0) {
+        if (coin === "LTC") {
+          const path = await net.proof(txid, at);
+          check(path.block_height === at);
+          await inclusion(txid, path.merkle, path.pos, chain.block(at).root);
+        } else {
+          check(at >= minimum[coin] && (await proof(net, chain, coin, txid, at)).pos > 0);
+        }
+      }
+      if (Date.now() - observed > 24e3) throw new Unavailable("Electrum display timeout");
+      check(Date.now() >= observed);
+      return { observed, coin, txid, index, count: at > 0 ? chain.height - at + 1 : 0 };
+    }, 1e4);
+  }
+  async function explorerCount(msg, base) {
+    const { coin } = msg, observed = Date.now();
+    const net = await esplora(coin, base);
+    const chain = await verify(net, coin);
+    check(Math.abs(Date.now() / 1e3 - chain.blocks.get(chain.height).time) < 7200);
+    const result = await output2(net, chain, coin, msg);
+    check(await net.latestTip() === chain.tip && integer(Date.now() - observed, 0, 25e3));
+    return { observed, ...result };
+  }
   async function witness2(request2) {
     const msg = structuredClone(request2);
     check(typeof msg.type === "string");
@@ -24466,8 +24522,8 @@ zoo`.split("\n"));
     const count = msg.type === "swap-confirmations", preview = msg.type === "xbt-lock-preview";
     check(count || preview || msg.type === "xbt-funding" || msg.type === "tips" || msg.type === "xbt-lock-scan" || /^(btc|xbt|ltc)-(output|spend)$/.test(msg.type));
     const coin = count ? msg.coin : msg.type === "tips" ? null : msg.type.slice(0, 3).toUpperCase();
-    if (coin === "LTC") return ltc(msg);
-    check(coin === null || ["BTC", "XBT"].includes(coin));
+    if (coin === "LTC" && !count) return ltc(msg);
+    check(msg.type === "tips" || ["BTC", "XBT", "LTC"].includes(coin));
     if (msg.type === "tips") exact(msg, ["type"]);
     else if (msg.type.startsWith("xbt-lock-")) {
       exact(msg, ["type", "anchor", "script"]);
@@ -24487,23 +24543,39 @@ zoo`.split("\n"));
       exact(msg, fields);
       check(hash(msg.txid) && integer(msg.index, 0, 65535));
     }
-    return observation(msg, coin, count, preview);
+    if (count) {
+      check(msg.txid !== "0".repeat(64));
+      try {
+        const result = await electrumCount(msg);
+        if (result) return result;
+      } catch (error) {
+        if (!(error instanceof Unavailable)) throw error;
+      }
+      if (coin === "LTC") return ltc(msg);
+      try {
+        return await explorerCount(msg, origins[coin]);
+      } catch (error) {
+        if (!(error instanceof Unavailable || error.name === "AbortError")) throw error;
+        return explorerCount(msg, coin === "XBT" ? xbtPeer.slice(0, -1) : btcFallback);
+      }
+    }
+    return observation(msg, coin, preview);
   }
-  async function observation(msg, coin, count, preview, prior) {
+  async function observation(msg, coin, preview, prior) {
     const observed = Date.now(), start = performance.now();
     const budget = () => check(performance.now() - start <= 24e3 && integer(Date.now() - observed, 0, 25e3));
-    const funding = msg.type === "xbt-funding", single = count || preview || funding;
+    const funding = msg.type === "xbt-funding", single = preview || funding;
     const peer = single ? null : btcPeer(start + 24e3);
     const rows = await Promise.all((single ? [coin] : ["XBT", "BTC"]).map((c, i) => observe2(c, msg, c === coin, budget, peer, prior?.[i])));
     budget();
     const allowAdvance = !prior && (funding || msg.type === "xbt-output" || msg.type === "btc-output");
     const anchors = await Promise.all(rows.map((r) => currentTip(r, peer, allowAdvance)));
     budget();
-    if (anchors.some((a) => a.length > 1)) return observation(msg, coin, count, preview, anchors);
+    if (anchors.some((a) => a.length > 1)) return observation(msg, coin, preview, anchors);
     if (funding) return { observed, XBT: rows[0] };
     if (single) {
-      const { txid, index, count: count2, script, amount } = rows[0];
-      return { observed, coin, txid, index, count: count2, ...preview ? { script, amount } : {} };
+      const { txid, index, count, script, amount } = rows[0];
+      return { observed, coin, txid, index, count, ...preview ? { script, amount } : {} };
     }
     return { observed, XBT: rows[0], BTC: rows[1] };
   }

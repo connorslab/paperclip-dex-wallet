@@ -1,4 +1,4 @@
-# Paperclip DEX Wallet · Browser beta 0.8.79
+# Paperclip DEX Wallet · Browser beta 0.8.80 (preview)
 
 **For testing in a fresh, empty browser profile only. This build can sign and broadcast on mainnet. Do not import an existing wallet, deposit funds or use it to manage an active swap.** The invite-only [Paperclip DEX](https://dex.paperclip-xbt.xyz/) uses BasicSwap-compatible orders advertised over Nostr.
 
@@ -101,6 +101,8 @@ For **BTC, XBT or LTC**, use a synced Electrum server for that coin. The extensi
 Use **Check swap setup** to test a pair without funding it. The checklist shows saved servers, local backup storage and the verification services for that pair. A skipped check needs a retry after fixing the earlier failure. No bid or payment is sent.
 
 Custom wallet queries go directly to your endpoint. If it fails, the wallet won’t switch to a public server for the scan or retry a broadcast elsewhere. Swap checks still use independent public sources.
+
+The swap confirmation counter tries your selected Electrum server first for BTC, XBT and custom LTC connections. It checks the transaction ID, output and inclusion proof against verified headers. If the server is unavailable or hasn’t indexed the transaction yet, the wallet can look up the public transaction ID on an explorer. Invalid proofs stop the check. LTC uses public services by default. The counter never authorizes a payment or replaces the separate settlement checks.
 
 ### Network services
 

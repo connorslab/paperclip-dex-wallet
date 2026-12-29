@@ -1,4 +1,4 @@
-import {esplora,read,readBlock,mapLimit,Unavailable,btcPeerCoolingDown} from '../browser-net/transport.mjs';
+import {esplora,read,readBlock,mapLimit,Unavailable,btcPeerCoolingDown,defaults,walletServer} from '../browser-net/transport.mjs';
 import {cypher,shared} from '../browser-net/blockcypher.mjs';
 import {origins,btcFallback} from '../browser-net/blocks.mjs';
 import {decode,verify,proof,minimum,lastHeight} from '../browser-net/headers.mjs';
@@ -6,7 +6,8 @@ import {check,hash,hex,integer,reverse,sha} from '../browser-net/bytes.mjs';
 import {blockTransactions,parseTransaction} from '../browser-net/transaction.mjs';
 import {xbtPeer,snapshot,pendingTransactions} from '../browser-net/xbt-index.mjs';
 import {lockScan,root} from "./lock-scan.mjs";
-import {START,END} from "../browser-ltc/headers.mjs";
+import {inclusion,transaction as ltcTransaction} from "../browser-ltc/proof.mjs";
+import {START,END,verifyHeaders} from "../browser-ltc/headers.mjs";
 import {ltc,lockChain,readiness as ltcReady} from '../browser-ltc/index.mjs';
 
 const lookup=async (coin,path,max)=>JSON.parse(await read(origins[coin]+'/'+path,undefined,max));
@@ -303,9 +304,9 @@ async function walletInput(net,chain,txid,index,at,out){
 }
 async function output(net,chain,coin,{type,txid,index,height,script},budget,peer){
   check(hash(txid)&&integer(index,0,65535));
-  const status=await lookup(coin,'tx/'+txid+'/status');
   const spend=type.endsWith('-spend'), count=type==='swap-confirmations';
-  if(count&&coin==='BTC'&&status.confirmed===false){
+  const status=count?await net.txStatus(txid):await lookup(coin,'tx/'+txid+'/status');
+  if(count&&status.confirmed===false){
     const tx=await parseTransaction(await net.raw(txid),txid);
     check(!tx.coinbase&&tx.outputs[index]&&!tx.outputs[index].script.startsWith('6a')&&
       status.block_height===undefined&&status.block_hash===undefined);
@@ -316,22 +317,23 @@ async function output(net,chain,coin,{type,txid,index,height,script},budget,peer
   if(spend)check(height===at);
   const depth=chain.height-at+1;
   check(count||depth>=6);
-  const displayBtc=count&&coin==='BTC';
   const funding=type==='xbt-funding';
   const header=funding?chain.blocks.get(at).wire:null;
-  const [raw,origin,path]=await Promise.all([net.raw(txid),displayBtc?null:header??net.header(at),proof(net,chain,coin,txid,at)]);
-  if(!displayBtc)check((await decode(coin,at,origin)).digest===status.block_hash);
+  const [raw,origin,path]=await Promise.all([net.raw(txid),count?null:header??net.header(at),proof(net,chain,coin,txid,at)]);
+  if(!count)check((await decode(coin,at,origin)).digest===status.block_hash);
   const tx=await parseTransaction(raw,txid),out=tx.outputs[index];
   check(out&&tx.coinbase===(path.pos===0)&&(!tx.coinbase||(!spend&&!count)));
   check(tx.outputs.reduce((sum,o)=>sum+o.amount,0n)<=2100000000000000n);
   check(!out.script.startsWith('6a'));
-  if(displayBtc)return {coin,txid,index,count:depth};
+  // A later spend of the payout does not undo the claim's inclusion.
+  // Never use this display-only result for an unspent or settlement check.
+  if(count)return {coin,txid,index,count:depth};
   const {pos,branch,parentMtp}=path;
   let spent;
   if(funding){
     check(coin==='XBT'&&script===out.script);
     spent=await walletInput(net,chain,txid,index,at,out);
-  }else if(coin==='XBT'&&!count){
+  }else if(coin==='XBT'){
     const {points}=await history(net,chain,at,out.script,budget,{txid,index,amount:spend?undefined:out.amount});
     const point=points.get(pointKey(txid,index));
     check(point.height===at&&point.amount===out.amount&&point.coinbase===tx.coinbase);
@@ -340,7 +342,6 @@ async function output(net,chain,coin,{type,txid,index,height,script},budget,peer
   if(spent.spent&&spent.status.confirmed)check(spent.status.block_height>=at);
   const utxo=[!spent.spent||!spent.status.confirmed,!spent.spent];
   if(!spend)check(utxo.every(Boolean));
-  if(count)return {coin,txid,index,count:depth};
   if(coin==='BTC'&&spent.spent){
     const other=await parseTransaction(await net.raw(spent.txid),spent.txid);
     const input=other.inputs[spent.vin];
@@ -376,7 +377,7 @@ async function observe(coin,msg,selected,budget,peer,prior){
     check(Math.abs(Date.now()/1000-chain.blocks.get(chain.height).time)<7200);
     const row={chain:coin,height:chain.height,hash:chain.tip,headerVerified:true};
     if(funding)Object.assign(row,await shared("xbt-funding:fees",()=>policy(coin,peer,chain)));
-    else if(msg.type!=='swap-confirmations')Object.assign(row,await policy(coin,peer,chain));
+    else Object.assign(row,await policy(coin,peer,chain));
     if(selected)Object.assign(row,msg.type.startsWith('xbt-lock-')?await scan(net,chain,msg,budget):await output(net,chain,coin,msg,budget,peer));
     return row;
   }finally{net.close()}
@@ -413,6 +414,54 @@ async function payerWitness(msg,coin){
     return {observed,[coin]:row};
   }finally{net?.close()}
 }
+// Read-only popup count. Never return raw transactions, spendability or a
+// settlement snapshot. The approval worker still requires full evidence.
+async function electrumCount({coin,txid,index}){
+  const store=(globalThis.browser??globalThis.chrome)?.storage?.local;
+  if(!store)return;
+  const {servers={}}=await store.get("servers");
+  const endpoint=servers[coin]||defaults[coin];
+  if(endpoint==="rpc"||coin==="LTC"&&endpoint===defaults.LTC)return;
+  const observed=Date.now();
+  return walletServer(coin,endpoint,async net=>{
+    const raw=await net.raw(txid);
+    const tx=coin==="LTC"?await ltcTransaction(raw,txid):await parseTransaction(raw,txid,coin);
+    const out=tx.outputs[index];
+    check(!tx.coinbase&&out&&!out.script.startsWith("6a"));
+    const items=await net.history(await keyFor(out.script));
+    check(Array.isArray(items)&&items.every(row=>hash(row?.tx_hash)&&integer(row.height,-1,net.height)));
+    const matches=items.filter(row=>row.tx_hash===txid);
+    if(!matches.length)throw new Unavailable("Transaction not indexed");
+    check(matches.length===1);
+    const at=matches[0].height;
+    const chain=coin==="LTC"?await verifyHeaders(net,at>0?at:undefined):await verify(net,coin);
+    const head=coin==="LTC"?chain.block(chain.height):chain.blocks.get(chain.height);
+    check(Math.abs(Date.now()/1000-head.time)<7200);
+    if(at>0){
+      if(coin==="LTC"){
+        const path=await net.proof(txid,at);
+        check(path.block_height===at);
+        await inclusion(txid,path.merkle,path.pos,chain.block(at).root);
+      }else{
+        check(at>=minimum[coin]&&(await proof(net,chain,coin,txid,at)).pos>0);
+      }
+    }
+    if(Date.now()-observed>24000)throw new Unavailable("Electrum display timeout");
+    check(Date.now()>=observed);
+    return {observed,coin,txid,index,count:at>0?chain.height-at+1:0};
+  },10000);
+}
+// Restart the complete display lookup on a single explorer. Do not mix a
+// transaction, block height or proof from one server with another's tip.
+async function explorerCount(msg,base){
+  const {coin}=msg,observed=Date.now();
+  const net=await esplora(coin,base);
+  const chain=await verify(net,coin);
+  check(Math.abs(Date.now()/1000-chain.blocks.get(chain.height).time)<7200);
+  const result=await output(net,chain,coin,msg);
+  check(await net.latestTip()===chain.tip&&integer(Date.now()-observed,0,25000));
+  return {observed,...result};
+}
 export async function witness(request){
   const msg=structuredClone(request);
   check(typeof msg.type==='string');
@@ -421,8 +470,8 @@ export async function witness(request){
   const count=msg.type==='swap-confirmations',preview=msg.type==='xbt-lock-preview';
   check(count||preview||msg.type==='xbt-funding'||msg.type==='tips'||msg.type==='xbt-lock-scan'||/^(btc|xbt|ltc)-(output|spend)$/.test(msg.type));
   const coin=count?msg.coin:msg.type==='tips'?null:msg.type.slice(0,3).toUpperCase();
-  if(coin==='LTC')return ltc(msg);
-  check(coin===null||['BTC','XBT'].includes(coin));
+  if(coin==='LTC'&&!count)return ltc(msg);
+  check(msg.type==='tips'||['BTC','XBT','LTC'].includes(coin));
   if(msg.type==='tips')exact(msg,['type']);
   else if(msg.type.startsWith('xbt-lock-')){
     exact(msg,['type','anchor','script']);
@@ -443,12 +492,29 @@ export async function witness(request){
     exact(msg,fields);
     check(hash(msg.txid)&&integer(msg.index,0,65535));
   }
-  return observation(msg,coin,count,preview);
+  if(count){
+    check(msg.txid!=='0'.repeat(64));
+    try{
+      const result=await electrumCount(msg);
+      if(result)return result;
+    }catch(error){
+      // An unavailable read can use the existing public explorer path.
+      // Malformed transactions, headers or proofs must fail closed.
+      if(!(error instanceof Unavailable))throw error;
+    }
+    if(coin==='LTC')return ltc(msg);
+    try{return await explorerCount(msg,origins[coin])}
+    catch(error){
+      if(!(error instanceof Unavailable||error.name==='AbortError'))throw error;
+      return explorerCount(msg,coin==='XBT'?xbtPeer.slice(0,-1):btcFallback);
+    }
+  }
+  return observation(msg,coin,preview);
 }
-async function observation(msg,coin,count,preview,prior){
+async function observation(msg,coin,preview,prior){
   const observed=Date.now(),start=performance.now();
   const budget=()=>check(performance.now()-start<=24000&&integer(Date.now()-observed,0,25000));
-  const funding=msg.type==='xbt-funding',single=count||preview||funding;
+  const funding=msg.type==='xbt-funding',single=preview||funding;
   const peer=single?null:btcPeer(start+24000);
   const rows=await Promise.all((single?[coin]:['XBT','BTC']).map((c,i)=>observe(c,msg,c===coin,budget,peer,prior?.[i])));
   budget();
@@ -458,7 +524,7 @@ async function observation(msg,coin,count,preview,prior){
   budget();
   // Both providers must see the same higher tip. Discard the entire old
   // observation, verify continuity and obtain fresh fee and spend evidence.
-  if(anchors.some(a=>a.length>1))return observation(msg,coin,count,preview,anchors);
+  if(anchors.some(a=>a.length>1))return observation(msg,coin,preview,anchors);
   if(funding)return {observed,XBT:rows[0]};
   if(single){
     const {txid,index,count,script,amount}=rows[0];

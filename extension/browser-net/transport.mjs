@@ -35,11 +35,10 @@ async function download(url,body,limit,timeout) {
     const response=await fetch(url,{credentials:"omit",redirect:"error",cache:"no-store",
       referrerPolicy:"no-referrer",signal:controller.signal,
       ...(body===undefined ? {} : {method:"POST",body,headers:{"Content-Type":"text/plain"}})}).catch(error=>{
-        // A connection failure before a response can use the independent
-        // BTC peer. Never switch on malformed data or a contrary spend.
+        // Distinguish a failed read from malformed data or a contrary spend.
         if(body===undefined&&error instanceof TypeError&&(
           url.startsWith(btcFallback+"/")||url===origins.BTC+"/fee-estimates"||
-          url.startsWith(origins.XBT+"/scripthash/")||url.startsWith("https://mempool.kilombino.com/api/scripthash/")
+          url.startsWith(origins.XBT+"/")||url.startsWith("https://mempool.kilombino.com/api/")
         ))throw new Unavailable();
         throw error;
       });
@@ -146,6 +145,8 @@ export async function esplora(coin,origin=origins[coin]) {
   };
   return {
     height,tip,header,close(){},
+    txStatus:id=>json(tx(id)+"/status"),
+    latestTip:()=>get("blocks/tip/hash"),
     async batch(lo,n) {
       check(integer(lo,1,height) && integer(n,1,512) && lo+n-1<=height);
       const ends=[];
@@ -225,8 +226,8 @@ export function wsURL(endpoint) {
   return url.href;
 }
 
-export async function walletServer(coin,endpoint,operation) {
-  const net=await connect(coin,endpoint);
+export async function walletServer(coin,endpoint,operation,timeout) {
+  const net=await connect(coin,endpoint,timeout);
   try { return await operation(net,net.broadcast); }
   finally { net.close(); }
 }
@@ -244,22 +245,23 @@ export function boundedRate(estimate,relay) {
   return rate;
 }
 class EstimateUnavailable extends Error {}
-async function electrum(coin,endpoint,publicServer=false) {
+async function electrum(coin,endpoint,publicServer=false,timeout=45000) {
   const ws=new WebSocket(wsURL(endpoint));
   ws.binaryType="arraybuffer";
-  let serial=0, stopped=false, stage="socket";
+  let serial=0, stopped=false, stage="socket",failure;
   const pending=new Map();
   let currentTip;
-  const timer=setTimeout(close,45000);
-  function close() {
+  const timer=setTimeout(close,timeout);
+  function close(invalid=false) {
     if (stopped) return;
     stopped=true;
     clearTimeout(timer);
-    for (const {reject} of pending.values()) reject(Error("Electrum unavailable"));
+    failure=invalid?Error("Invalid Electrum response"):new Unavailable("Electrum unavailable");
+    for (const {reject} of pending.values()) reject(failure);
     pending.clear();
     ws.close();
   }
-  ws.onerror=ws.onclose=close;
+  ws.onerror=ws.onclose=()=>close();
   ws.onmessage=event=>{
     try {
       const data=event.data;
@@ -285,14 +287,21 @@ async function electrum(coin,endpoint,publicServer=false) {
           pending.delete(msg.id);
           continue;
         }
+        if(msg.error&&integer(msg.id,1,serial)&&pending.has(msg.id)&&msg.result==null&&
+            Number.isInteger(msg.error.code)&&["blockchain.transaction.get","blockchain.transaction.get_merkle",
+              "blockchain.scripthash.get_history","blockchain.block.headers"].includes(pending.get(msg.id).method)){
+          close();
+          return;
+        }
         check(integer(msg.id,1,serial) && pending.has(msg.id) && !msg.error && "result" in msg);
         pending.get(msg.id).resolve(msg.result);
         pending.delete(msg.id);
       }
-    } catch { close(); }
+    } catch { close(true); }
   };
   const ask=(method,...params)=>new Promise((resolve,reject)=>{
-    check(!stopped && ws.readyState===1);
+    if(stopped)throw failure;
+    check(ws.readyState===1);
     const id=++serial;
     pending.set(id,{resolve,reject,method});
     ws.send(JSON.stringify({id,jsonrpc:"2.0",method,params})+"\n");
@@ -381,15 +390,16 @@ async function electrum(coin,endpoint,publicServer=false) {
     };
   } catch (e) {
     close();
-    throw Object.assign(new Error("Electrum connection failed"),{stage});
+    const error=e instanceof Unavailable?new Unavailable("Electrum connection failed"):new Error("Electrum connection failed");
+    throw Object.assign(error,{stage});
   }
 }
 
-export function connect(coin,endpoint) {
+export function connect(coin,endpoint,timeout) {
   check(Object.hasOwn(defaults,coin));
   // Existing saved public selections retain their identifiers. Custom WebSocket
   // connections always go directly to the selected host, even on failure.
-  if (endpoint!==defaults[coin]) return electrum(coin,endpoint);
+  if (endpoint!==defaults[coin]) return electrum(coin,endpoint,false,timeout);
   if (coin==="LTC") return esplora(coin);
-  return electrum(coin,"wss://dex.paperclip-xbt.xyz/electrum/"+coin.toLowerCase(),true);
+  return electrum(coin,"wss://dex.paperclip-xbt.xyz/electrum/"+coin.toLowerCase(),true,timeout);
 }
