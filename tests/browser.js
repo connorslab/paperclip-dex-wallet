@@ -305,6 +305,18 @@ async () => {
         check(tx.outputs.reduce((t,o)=>t+o.amount,p.fee)===40000n*BigInt(tx.inputs.length));
         await rejects(()=>validate({coin,op:"swap-broadcast",txid:signed.txid,raw:signed.raw}));
       }
+      const {withdrawalRate}=await import("./withdrawal-fee.mjs");
+      const policy={rate:4900,floor:1200};
+      const manual={...snap,rate:withdrawalRate(coin,policy,"2.125")};
+      for(const qty of ["max",25000n]){
+        const p=planTransfer(coin,keys,manual,recipient,qty,1);
+        const signed=await signTransfer(raw,p,proofs);
+        const tx=transaction(unhex(signed.raw));
+        check(signed.vbytes<=p.vbytes&&p.vbytes-signed.vbytes<=1);
+        check(p.fee===(qty==="max"?379n:300n)&&p.addedFee===0n);
+        check(tx.outputs[0].amount===(qty==="max"?79621n:qty));
+        check(await validate({coin,op:"broadcast",raw:signed.raw})===signed.txid);
+      }
       await rejects(()=>plan(80000n));
       await rejects(()=>signTransfer(raw,plan("max"),new Map([[rows[0].txid,proofs.get(rows[0].txid)]])));
       await rejects(()=>planTransfer(coin,keys,{...snap,rows:[rows[0],rows[0]]},recipient,"max",0));
@@ -424,6 +436,15 @@ async () => {
       await rejects(()=>transfer({...mock,sweepUnlocked:()=>[tx,tx]},monero,draft,consent));
       check(relays===0);
       check((await transfer(mock,monero,draft,consent)).txid===txid&&relays===1);
+      for(const priority of [0,1,2,3]){
+        const checkQuote=async q=>{check(q.priority===priority);return consent(q)};
+        const checkTx=opts=>{check(opts.priority===priority&&opts.relay===false);return tx};
+        const wallet={...mock,createTx:checkTx,sweepUnlocked:opts=>[checkTx(opts)]};
+        await transfer(wallet,monero,{...draft,amount:"9900",priority},checkQuote);
+        await transfer(wallet,monero,{...draft,priority},checkQuote);
+      }
+      for(const priority of [-1,"2",1.2,4])await rejects(()=>transfer(mock,monero,{...draft,priority},consent));
+      check(relays===9);
       stage = "Monero subaddresses";
       for (let i=1; i<=100; ++i)
         check((await w.createSubaddress(0)).getAddress() === k.subaddress(i));

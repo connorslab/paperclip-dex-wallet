@@ -1,3 +1,4 @@
+import {withdrawalFee,withdrawalRate,rateUnit} from "./withdrawal-fee.mjs";
 import {sendMax} from "./send-max.mjs";
 import {open,storage,sessionRaw,canSend} from "./vault.mjs";
 import {moneroCard} from "./monero.mjs";
@@ -108,7 +109,10 @@ export function coinActions(account,active,balance=()=>null){
       const key=locks+"-"+coin;
       const lastTransfer=key+"-last";
       function fail(message){
-        if(live())note.textContent=message;
+        if(live()){
+          note.classList.remove("address-balance");
+          note.textContent=message;
+        }
       }
       async function receive(fresh=false){
         await navigator.locks.request(locks,async()=>{
@@ -143,6 +147,7 @@ export function coinActions(account,active,balance=()=>null){
               sum[kind]+=BigInt(r.amount);
               return sum;
             },{pending:0n,immature:0n,confirmed:0n});
+            note.classList.add("address-balance");
             note.textContent=[["Pending",pending],["Immature",immature],["Confirmed",confirmed]]
               .filter(([,n])=>n).map(([label,n])=>label+" · "+formatAmount(n)+" "+coin).join(" · ");
             if(immature){
@@ -211,7 +216,7 @@ export function coinActions(account,active,balance=()=>null){
         return {snap,endpoint};
       }
       function explain(e){
-        fail(/^(Insufficient spendable|Network fee exceeds|Local RPC|Selected input|No fresh)/.test(e.message)?e.message:
+        fail(/^(Insufficient spendable|Network fee|Network minimum|Enter a fee rate|Local RPC|Selected input|No fresh)/.test(e.message)?e.message:
           "Could not verify funds and fees. Check Connections and the selected server.");
       }
       async function proofsFor(p,endpoint){
@@ -226,29 +231,54 @@ export function coinActions(account,active,balance=()=>null){
         await Promise.all(Array.from({length:Math.min(3,pending.length)},next));
         return proofs;
       }
-      function form(to="",value=""){
+      function form(to="",value="",custom,previousMax){
         body.replaceChildren();
-        if(selected)body.append(el("strong","Selected input · "+amount(BigInt(selected.amount))),el("code",point(selected),"receive-address"));
+        if(selected)body.append(el("strong","Selected input · "+amount(BigInt(selected.amount)),"output-value"),el("code",point(selected),"receive-address"));
         const addr=field("Recipient address",coin==="LTC"?"ltc1q…":"bc1q…");
         addr.value=to;
         const qty=field("Amount in "+coin,"0.00");
         qty.inputMode="decimal";qty.value=value;
-        const busy=state=>{max.disabled=reviewButton.disabled=addr.disabled=qty.disabled=state};
+        let maximum=previousMax;
+        const fee=withdrawalFee(coin,custom,()=>{
+          fail(spendHint);
+          if(qty.readOnly&&maximum)previewMax();
+        });
+        body.append(fee.root);
+        const busy=state=>{fee.root.disabled=max.disabled=reviewButton.disabled=addr.disabled=qty.disabled=state};
+        // Estimates never authorize a transfer. Max and review refresh the inputs and rate.
+        if(maximum)fee.update(maximum);
+        else connection(coin).then(server=>query(coin,server,"fees")).then(
+          data=>{if(!maximum&&fee.root.isConnected)fee.update(data)},
+          ()=>fee.update(null)
+        );
+        function priced(snap){
+          return {...snap,rate:withdrawalRate(coin,snap,fee.value())};
+        }
+        function previewMax(){
+          try{
+            const quote=selectTransfer(pair,priced(maximum),"max");
+            qty.value=formatAmount(quote.amount);
+            fail((selected?"Selected output":quote.inputs.length+" spendable output"+(quote.inputs.length===1?"":"s"))+
+              " · "+amount(quote.fee)+" fee deducted."+(quote.inputs.length>1?" Combining inputs can link addresses.":""));
+          }catch(e){qty.value="";explain(e)}
+        }
         const max=sendMax(qty,button,el,async enabled=>{
           fail(spendHint);
           if(!enabled)return;
           busy(true);
           fail("Checking spendable funds and fees…");
           try{
-            const {snap}=await funds();
-            const quote=selectTransfer(pair,snap,"max");
-            qty.value=formatAmount(quote.amount);
-            fail((selected?"Selected output":quote.inputs.length+" spendable output"+(quote.inputs.length===1?"":"s"))+
-              " · "+amount(quote.fee)+" fee deducted."+(quote.inputs.length>1?" Combining inputs can link addresses.":""));
+            maximum=(await funds()).snap;
+            fee.update(maximum);
+            previewMax();
           }catch(e){
             qty.readOnly=false;max.setAttribute("aria-pressed","false");qty.placeholder="0.00";explain(e);
           }finally{busy(false)}
         });
+        if(maximum){
+          qty.readOnly=true;
+          max.setAttribute("aria-pressed","true");
+        }
         const reviewButton=button("Review transfer",async b=>{
           const to=addr.value.trim(),value=qty.value.trim();
           let sum;
@@ -257,19 +287,25 @@ export function coinActions(account,active,balance=()=>null){
               return fail("That address belongs to a different coin in this wallet.");
             destination(coin,to);
           }catch{return fail("Use a valid "+coin+" native SegWit address starting with "+(coin==="LTC"?"ltc1q.":"bc1q."))}
+          if(fee.value()!==undefined){
+            try{withdrawalRate(coin,{rate:1000,floor:1000},fee.value())}catch(e){return explain(e)}
+          }
+          if(qty.readOnly&&!value)return fail("Check the fee rate or turn off Send max.");
           try{sum=parseAmount(value)}catch{return fail("Enter at least 0.00000546 with up to eight decimal places.")}
           busy(true);
           fail("Checking confirmed funds and fees…");
           try{
             const {snap,endpoint}=await funds();
-            const p=planTransfer(coin,pair,snap,to,qty.readOnly?"max":sum,await changeIndex(key,pair[1]));
+            fee.update(snap);
+            if(qty.readOnly)maximum=snap;
+            const p=planTransfer(coin,pair,priced(snap),to,qty.readOnly?"max":sum,await changeIndex(key,pair[1]));
             if(p.max&&p.amount!==sum){
               qty.value=formatAmount(p.amount);
               return fail("Funds or fees changed. Check the updated maximum before continuing.");
             }
             const proofs=await proofsFor(p,endpoint);
             for(const {row} of p.inputs)verifyPrevious(coin,row,proofs.get(row.txid));
-            if(live())await review(p,endpoint,proofs);
+            if(live())await review(p,endpoint,proofs,fee.value(),p.max?snap:undefined);
           }catch(e){explain(e)}
           finally{busy(false)}
         },"primary");
@@ -288,7 +324,7 @@ export function coinActions(account,active,balance=()=>null){
           if(balance(coin)?.rows?.some(r=>r.txid===receipt.txid))onBalance?.();
         });
       }
-      async function review(p,endpoint,proofs){
+      async function review(p,endpoint,proofs,custom,maximum){
         const vault=await storage();let useSession=await canSend(vault);
         if(!live())return;
         const step=el("strong","1 of 2 · Review before signing","approval-step");
@@ -302,6 +338,11 @@ export function coinActions(account,active,balance=()=>null){
         for(const [label,n] of [["Recipient",p.amount],["Network fee",p.fee],["Total debit",p.amount+p.fee]]){
           const line=el("div",label,"coin-head");line.append(el("b",amount(n)));body.append(line);
         }
+        const rate=el("p","","fee-breakdown");
+        const description=(custom===undefined?"Automatic":"Custom")+" · "+p.rate/1000+" "+rateUnit(coin);
+        rate.textContent=description+" · ~"+p.vbytes+" vB";
+        body.append(rate);
+        if(p.addedFee)body.append(el("p",amount(p.addedFee)+" included in the fee because the change would be too small.","network-hint"));
         const expires=Date.now()+90000;
         const reservations=p.inputs.map(({row})=>held(row));
         const keys=[...reservations,...p.inputs.map(({row})=>frozen(coin,row))];
@@ -309,7 +350,7 @@ export function coinActions(account,active,balance=()=>null){
           const flags=await chrome.storage.local.get(keys);
           return keys.some(k=>flags[k]);
         };
-        const edit=button("Edit",()=>form(p.address,formatAmount(p.amount)),"quiet");
+        const edit=button("Edit",()=>form(p.address,formatAmount(p.amount),custom,maximum),"quiet");
         const pass=field("Wallet password","Unlock to sign","password");
         pass.parentElement.hidden=useSession;
         const sign=button("Sign transfer",async b=>{
@@ -347,6 +388,7 @@ export function coinActions(account,active,balance=()=>null){
                      (p.change&&await changeIndex(key,pair[1])!==p.changeIndex)||await blocked())throw Error();
                   const scripts=[...new Set(p.inputs.map(({row})=>row.script))];
                   const current=await query(coin,endpoint,"coins",{scripts});
+                  if(current.floor>p.rate)throw Error();
                   const available=new Map(current.rows.map(r=>[point(r),r]));
                   for(const {row} of p.inputs){
                     const r=available.get(point(row));
@@ -377,6 +419,8 @@ export function coinActions(account,active,balance=()=>null){
             },"primary");
             send.disabled=true;
             confirm.onchange=()=>{send.disabled=!confirm.checked};
+            rate.textContent=description+" · "+signed.vbytes+" vB · "+
+              (Number(p.fee)/signed.vbytes).toFixed(3)+" "+rateUnit(coin)+" actual";
             step.textContent="2 of 2 · Confirm broadcast";
             confirmLabel.classList.add("approval-check");
             body.append(confirmLabel,send,cancel);

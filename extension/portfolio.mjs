@@ -52,6 +52,14 @@ export function summarize(balances, rates) {
   return { rows, count, total: count && (total || !missing) ? usd(total) : "—" };
 }
 
+export function balanceToggle(){
+  const eye=document.createElement("button");
+  eye.className="balance-eye";
+  eye.type="button";
+  eye.title=eye.ariaLabel=document.documentElement.classList.contains("mask-balances")?"Show balances":"Hide balances";
+  return eye;
+}
+
 export function overview(balances = {}, rates = {}, state = "ready", paused = [], checked = Date.now()) {
   const { rows, count, total } = summarize(balances, rates);
   const container = document.createElement("div");
@@ -65,8 +73,10 @@ export function overview(balances = {}, rates = {}, state = "ready", paused = []
   };
   const locked = state === "locked", busy = state === "busy";
   const hero = add(container, "div", "", "net");
-  add(hero, "span", "Confirmed balance · USD", "caption");
-  add(hero, "strong", locked ? "••••••" : total, "total");
+  const caption=add(hero,"div","Confirmed balance · USD","caption");
+  if(!locked)caption.append(balanceToggle());
+  const value=add(hero,"strong","","total");
+  add(value,"span",locked?"••••••":total,"balance-figure");
   add(hero, "span", locked ? "Wallet locked" : busy ? "Checking balances…" :
     count ? count + " of " + rows.length + " assets included · " + new Date(checked).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) :
     state === "done" ? "No balances could be priced" : "Refresh to check balances", "coverage");

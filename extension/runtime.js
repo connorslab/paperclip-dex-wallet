@@ -12071,14 +12071,17 @@ zoo`.split("\n"));
       raw: (id) => get2(tx(id) + "/hex", 8e6),
       broadcast: (raw) => read(base + "tx", raw, 4096),
       async rate() {
+        return (await this.feePolicy()).rate;
+      },
+      async feePolicy() {
         if (coin === "BTC") {
           const rates = await json3("fee-estimates");
           check(typeof rates[6] === "number" && rates[6] > 0);
-          return Math.ceil(Math.max(1, rates[6]) * 1e3);
+          return { rate: Math.ceil(Math.max(1, rates[6]) * 1e3), floor: 1e3 };
         }
         const r = await json3("v1/fees/recommended");
         check([r.hourFee, r.minimumFee].every((n) => typeof n === "number" && n > 0));
-        return Math.ceil(Math.max(r.hourFee, r.minimumFee) * 1e3);
+        return { rate: Math.ceil(Math.max(r.hourFee, r.minimumFee) * 1e3), floor: Math.ceil(r.minimumFee * 1e3) };
       }
     };
   }
@@ -12725,9 +12728,12 @@ zoo`.split("\n"));
     if (op === "balance") return balance(rows, height, includeRows);
     if (op === "inventory") return { rows, height, minimum: min2, rewardFloor: floor };
     const eligible = rows.filter((r) => r.height <= height - 5 && (r.matures === void 0 ? r.height >= min2 : rewards && r.height >= floor && r.matures <= height));
-    const rate2 = await net.rate();
-    check(integer(rate2, 1, 1e6));
-    return { rows: eligible, height, rate: rate2 };
+    return { rows: eligible, height, ...await fees(net) };
+  }
+  async function fees(net) {
+    const { rate: rate2, floor } = await net.feePolicy();
+    check(integer(rate2, 1, 1e6) && integer(floor, 1, rate2));
+    return { rate: rate2, floor };
   }
   async function previous(net, chain, coin, txid, at, rewards, legacy2) {
     const { height, tip: tip2, mtp } = chain;
@@ -12750,12 +12756,13 @@ zoo`.split("\n"));
     check(Object.hasOwn(defaults, coin) && typeof coin === "string");
     const multiple = ["balance", "inventory", "coins", "used"].includes(op);
     const submit = op === "broadcast" || op === "swap-broadcast";
-    check(multiple || submit || ["test", "previous", "swap-history"].includes(op));
+    check(multiple || submit || ["test", "previous", "swap-history", "fees"].includes(op));
     check(Array.isArray(scripts) && scripts.length <= 40 && new Set(scripts).size === scripts.length && scripts.every(keyScript) && scripts.length > 0 === multiple);
     if (op === "swap-history") check(keyScript(script) || typeof script === "string" && /^0020[a-f0-9]{64}$/.test(script));
     if (op === "previous") check(hash(txid) && integer(at, rewards ? rewardFloor(coin) : minimum[coin], 2147483647));
     const expected = submit ? await validate(msg) : null;
     return walletServer(coin, endpoint, async (net, broadcast) => {
+      if (op === "fees") return fees(net);
       if (op === "previous") check(at <= net.height - 5);
       const chain = await verify(net, coin, op === "previous" ? at : void 0);
       if (op === "test") {
@@ -13051,7 +13058,7 @@ zoo`.split("\n"));
   init_transaction();
   init_crypto_lib();
   init_swap_sign();
-  var fees = Object.freeze({
+  var fees2 = Object.freeze({
     BTC: "0014655c537dfab000a3864e926dfbc9c796ea684bde",
     XBT: "0014fa654b8076f0de2315aea28a3a9276e02bd3e571",
     LTC: "001486c4d7e8f7dba28e55e6e65e0e17b2156d61c1ce"
@@ -25745,10 +25752,10 @@ zoo`.split("\n"));
       if (!display) {
         if (net.protocol) ({ floor, rate: rate2 } = await net.feePolicy());
         else {
-          const fees2 = await json2(SPACE + "/v1/fees/recommended");
-          check(typeof fees2.minimumFee === "number" && typeof fees2.hourFee === "number");
-          floor = sats(fees2.minimumFee * 1e3);
-          rate2 = sats(fees2.hourFee * 1e3);
+          const fees3 = await json2(SPACE + "/v1/fees/recommended");
+          check(typeof fees3.minimumFee === "number" && typeof fees3.hourFee === "number");
+          floor = sats(fees3.minimumFee * 1e3);
+          rate2 = sats(fees3.hourFee * 1e3);
         }
         const estimate = backup ? await rate(until) : Math.max(sats(head2.medium_fee_per_kb), sats(head2.low_fee_per_kb));
         rate2 = Math.max(floor, rate2, estimate);
@@ -26297,12 +26304,12 @@ zoo`.split("\n"));
     return Math.ceil(rate2 * 1e3);
   }
   async function policy(coin, peer, chain) {
-    const [estimates, fees2] = await Promise.all([
+    const [estimates, fees3] = await Promise.all([
       coin === "BTC" ? peer.estimates(chain) : read(xbtPeer + "fee-estimates").then(JSON.parse),
       coin === "BTC" ? peer.fees() : lookup2(coin, "v1/fees/recommended")
     ]);
-    const floor = Math.max(coin === "BTC" ? 1e3 : 1, perKvb(fees2.minimumFee));
-    const rate2 = Math.max(floor, perKvb(estimates[6]), perKvb(fees2.hourFee));
+    const floor = Math.max(coin === "BTC" ? 1e3 : 1, perKvb(fees3.minimumFee));
+    const rate2 = Math.max(floor, perKvb(estimates[6]), perKvb(fees3.hourFee));
     return { floor, rate: rate2 };
   }
   async function observe2(coin, msg, selected, budget, peer, prior) {

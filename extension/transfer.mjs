@@ -19,8 +19,11 @@ export function formatAmount(n){
 }
 
 // P2WPKH inputs use at most 68 vbytes. Include the marker, flag and compact input count.
+function virtualSize(count,outputs){
+  return 11+68*count+31*outputs+(count>=253?2:0);
+}
 function networkFee(rate,count,outputs){
-  const size=11+68*count+31*outputs+(count>=253?2:0);
+  const size=virtualSize(count,outputs);
   return (BigInt(Math.max(rate,1000))*BigInt(size)+999n)/1000n;
 }
 export function selectTransfer(account,{rows,height,rate},requested){
@@ -57,7 +60,9 @@ export function selectTransfer(account,{rows,height,rate},requested){
   const change=remaining>=546n?remaining:0n;
   const fee=total-amount-change;
   if(fee>100000n)throw Error("Network fee exceeds the wallet limit. Try again when fees are lower.");
-  return {inputs,amount,fee,change,max};
+  const outputs=change?2:1;
+  return {inputs,amount,fee,change,max,rate:Math.max(rate,1000),vbytes:virtualSize(inputs.length,outputs),
+    addedFee:fee-networkFee(rate,inputs.length,outputs)};
 }
 
 export function planTransfer(coin,account,snapshot,address,requested,changeIndex){
@@ -111,5 +116,6 @@ export async function signTransfer(raw,p,proofs){
   const txid=hex(sha256(sha256(fundingBytes(tx))).reverse());
   requireThat(decoded.id===txid&&decoded.inputs.length===inputs.length&&decoded.outputs.length===outputs.length&&
     outputs.every((o,i)=>o.amount===decoded.outputs[i].amount&&hex(o.script)===hex(decoded.outputs[i].script)));
-  return {raw:hex(bytes),txid};
+  const vbytes=Math.ceil((decoded.strippedSize*3+bytes.length)/4);
+  return {raw:hex(bytes),txid,vbytes};
 }

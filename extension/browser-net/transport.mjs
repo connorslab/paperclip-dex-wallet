@@ -208,15 +208,16 @@ export async function esplora(coin,origin=origins[coin]) {
     // Wallet "previous" retains its smaller native message bound.
     raw:id=>get(tx(id)+"/hex",8000000),
     broadcast:raw=>read(base+"tx",raw,4096),
-    async rate() {
+    async rate() { return (await this.feePolicy()).rate; },
+    async feePolicy() {
       if (coin==="BTC") {
         const rates=await json("fee-estimates");
         check(typeof rates[6]==="number" && rates[6]>0);
-        return Math.ceil(Math.max(1,rates[6])*1000);
+        return {rate:Math.ceil(Math.max(1,rates[6])*1000),floor:1000};
       }
       const r=await json("v1/fees/recommended");
       check([r.hourFee,r.minimumFee].every(n=>typeof n==="number" && n>0));
-      return Math.ceil(Math.max(r.hourFee,r.minimumFee)*1000);
+      return {rate:Math.ceil(Math.max(r.hourFee,r.minimumFee)*1000),floor:Math.ceil(r.minimumFee*1000)};
     }
   };
 }

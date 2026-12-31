@@ -27,4 +27,4 @@
 #review.smart-review .smart-amounts b{max-width:100%;text-align:left}
 .smart-review #draft{order:2;min-height:44px;border-radius:12px;background:linear-gradient(106deg,#ff702d,#ff914e);font-size:14px;font-weight:800;color:#102741}
 .smart-review #draft:disabled{opacity:.6}
-.smart-review #discard{width:100%;margin-top:6px;min-height:34px;background:transparent;border:0;box-shadow:none;color:#ae410e}
+.smart-review #discard{width:100%;margin-top:6px;min-height:34px;background:transparent;border:0;box-shadow:none;color:var(--ui-warning,#ae410e)}

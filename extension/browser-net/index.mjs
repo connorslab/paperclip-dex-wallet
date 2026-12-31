@@ -87,9 +87,13 @@ async function outputs(net,chain,{op,coin,includeRows,scripts},rewards) {
   if (op==="inventory") return {rows,height,minimum:min,rewardFloor:floor};
   const eligible=rows.filter(r=>r.height<=height-5 &&
     (r.matures===undefined ? r.height>=min : rewards && r.height>=floor && r.matures<=height));
-  const rate=await net.rate();
-  check(integer(rate,1,1000000));
-  return {rows:eligible,height,rate};
+  return {rows:eligible,height,...await fees(net)};
+}
+
+async function fees(net) {
+  const {rate,floor}=await net.feePolicy();
+  check(integer(rate,1,1000000)&&integer(floor,1,rate));
+  return {rate,floor};
 }
 
 async function previous(net,chain,coin,txid,at,rewards,legacy) {
@@ -114,13 +118,14 @@ async function wallet(msg) {
   check(Object.hasOwn(defaults,coin) && typeof coin==="string");
   const multiple=["balance","inventory","coins","used"].includes(op);
   const submit=op==="broadcast" || op==="swap-broadcast";
-  check(multiple || submit || ["test","previous","swap-history"].includes(op));
+  check(multiple || submit || ["test","previous","swap-history","fees"].includes(op));
   check(Array.isArray(scripts) && scripts.length<=40 && new Set(scripts).size===scripts.length &&
         scripts.every(keyScript) && (scripts.length>0)===multiple);
   if (op==="swap-history") check(keyScript(script) || (typeof script==="string" && /^0020[a-f0-9]{64}$/.test(script)));
   if (op==="previous") check(hash(txid) && integer(at,rewards?rewardFloor(coin):minimum[coin],0x7fffffff));
   const expected=submit ? await validate(msg) : null;
   return walletServer(coin,endpoint,async(net,broadcast)=>{
+    if (op==="fees") return fees(net);
     if (op==="previous") check(at<=net.height-5);
     const chain=await verify(net,coin,op==="previous"?at:undefined);
     if (op==="test") {

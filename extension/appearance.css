@@ -1,0 +1,116 @@
+/* Shared by the popup, wallet tabs, Connections and profile transfer. */
+:root.dark {
+  color-scheme:dark;
+  --ui-page:#0b1929;
+  --ui-page-glow:#12364c77;
+  --ui-card:#142a40;
+  --ui-field:#1c364d;
+  --ui-raised:#294760;
+  --ui-line:#365169;
+  --ui-text:#f1f6fb;
+  --ui-muted:#b8cbdc;
+  --ui-link:#82d6ff;
+  --ui-warning:#ffaf7d;
+  --ui-warn-bg:#472e28;
+  --ui-success:#81e6c4;
+  --ui-success-bg:#123d3b;
+}
+.dark body {
+  background:radial-gradient(ellipse at 100% 0,var(--ui-page-glow),transparent 430px) no-repeat fixed,var(--ui-page);
+  color:var(--ui-text);
+  --navy:#234762;
+  --card-shadow:0 4px 16px #02091338;
+}
+.dark body :where(input,select,textarea,option){color:var(--ui-text);background:var(--ui-field)}
+.dark ::placeholder{color:#a0b7cc;opacity:1}
+.dark a{color:var(--ui-link)}
+.dark :focus-visible{outline:2px solid #7cd4ff;outline-offset:2px}
+.dark .receive-qr{background:#fff}
+.dark ::selection{color:white;background:#1c638d}
+
+body>header #appearance,#setup .portfolio .balance-eye {
+  position:relative;
+  display:inline-grid;
+  place-items:center;
+  flex:0 0 auto;
+  padding:0;
+  margin:0;
+  width:32px;
+  height:32px;
+  border:0;
+  border-radius:50%;
+  color:inherit;
+  background:#91b4cd24;
+  box-shadow:none;
+  cursor:pointer;
+  vertical-align:middle;
+}
+body>header #appearance{margin-left:auto}
+body.popup>header #appearance~:is(#settings,#back-wallet){margin-left:0}
+body>header #appearance:hover,#setup .portfolio .balance-eye:hover{background:#91b4cd45}
+#appearance:before,.balance-eye:before {
+  content:"";
+  width:18px;height:18px;background:currentColor;
+  mask:url("moon.svg") center/contain no-repeat;
+}
+.dark #appearance:before{mask-image:url("sun.svg")}
+@container (max-width:368px){.popup header #wallet-home span{display:none}}
+@container (min-width:330px) {
+  .popup:has(#setup:not([hidden]) .portfolio:not([hidden],.managing) .assets:not([hidden])) header #wallet-home span{display:inline-block}
+}
+@container (max-width:310px){
+  .popup header #settings{width:32px;height:32px;overflow:hidden;font-size:0;padding:0}
+  .popup header #settings:before{content:"";display:block;width:18px;height:18px;margin:auto;background:currentColor;mask:url("connections.svg") center/contain no-repeat}
+}
+#setup .net .caption{display:flex;align-items:center;gap:5px}
+#setup .portfolio .balance-eye{width:28px;height:28px;background:transparent;margin-block:-5px}
+#setup .balance-eye:before{mask-image:url("eye.svg")}
+.mask-balances .balance-eye:after {
+  content:"";position:absolute;background:currentColor;width:21px;height:1.8px;
+  transform:rotate(45deg);border-radius:2px;box-shadow:0 -1px #12293c;
+}
+/* Don't hide the active sync controls, payment amounts or fee review. */
+.mask-balances #setup :is(.balance-figure,.asset-details,.amount:has(.quantity)>*,.address-balance,.output-value){display:none!important}
+.mask-balances #setup :is(.total,.amount:has(.quantity)):after,
+.mask-balances #setup summary:has(.output-value):before {
+  content:"••••••";letter-spacing:.06em;line-height:1.2;
+}
+.mask-balances #setup .amount:has(.quantity):after{font-size:16px;align-self:center}
+
+#setup .transfer-form .fee-picker {
+  border:1px solid var(--ui-line,#dce3e5);
+  border-radius:12px;
+  margin:12px 0;
+  padding:10px 12px;
+  min-width:0;
+  display:grid;
+  gap:6px;
+  background:var(--ui-field,#f1f5f7);
+}
+#setup .fee-picker label {
+  display:flex;align-items:center;justify-content:space-between;
+  gap:6px;margin:0;min-width:0;font-size:12px;font-weight:700;
+}
+#setup .fee-picker select,#setup .fee-picker input {
+  border:1px solid var(--ui-line,#ccd9df);
+  background:var(--ui-card,#fffefa);
+  color:var(--ui-text,#102840);
+  border-radius:9px;
+  font:inherit;min-width:0;
+  padding:7px 9px;
+  margin:0;
+  width:auto;
+  min-height:34px;
+}
+#setup .fee-picker input{width:100%;font-variant-numeric:tabular-nums}
+#setup .fee-picker small,#setup .fee-breakdown {
+  display:block;
+  font-size:12px;
+  font-weight:600;
+  color:var(--ui-muted,#475e72);
+  line-height:1.45;
+  font-variant-numeric:tabular-nums;
+}
+#setup .fee-picker .invalid{color:var(--ui-warning,#973507)}
+#setup .fee-picker input[aria-invalid=true]{border-color:var(--ui-warning,#ba4413)}
+#setup .fee-breakdown{margin:8px 0 12px}

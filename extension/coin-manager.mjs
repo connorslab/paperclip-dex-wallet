@@ -1,3 +1,4 @@
+import {balanceToggle} from "./portfolio.mjs";
 import {formatAmount} from "./transfer.mjs";
 import {receiveCard} from "./receive-card.mjs";
 
@@ -39,7 +40,7 @@ export async function manageCoin({coin,account,row,body,note,button,el,live,go,l
   if(!live())return;
   const hero=el("div","","coin-summary"),actions=el("div","","coin-buttons");
   const nav=el("div","","coin-tabs"),content=el("div");
-  const update=()=>hero.replaceChildren(row.querySelector("img").cloneNode(),el("strong",coin),
+  const update=()=>hero.replaceChildren(row.querySelector("img").cloneNode(),el("strong",coin),balanceToggle(),
     row.querySelector(".amount").cloneNode(true),row.querySelector(".asset-details").cloneNode(true));
   update();
   body.addEventListener("balance",update);
@@ -132,6 +133,7 @@ export async function manageCoin({coin,account,row,body,note,button,el,live,go,l
         const badge=el("span",a.address.slice(0,9)+"…"+a.address.slice(-7));
         head.append(el("strong",outputs?formatAmount(BigInt(r.amount))+" "+coin:
           title+(used(a)?" · Used":!kind&&current===a.index?" · Current":"")),badge,el("small",flags[k]||"","item-label"));
+        if(outputs)head.firstChild.className="output-value";
         item.append(head,el("code",a.address,"receive-address"));
         if(a.path)item.append(el("small",a.path));
         items.append(item);

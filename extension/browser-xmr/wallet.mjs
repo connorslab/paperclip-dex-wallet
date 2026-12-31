@@ -24,7 +24,8 @@ export async function summary(w,uri){
   return {height:await w.getHeight(),amount:String(free),balance:String(balance),locked:String(balance-free),
     pending:String(pending),used,scanned:subs.length-1,server:new URL(uri).hostname,verified:true};
 }
-export async function transfer(w,m,{to,amount,account},review,now=Date.now){
+export async function transfer(w,m,{to,amount,account,priority=0},review,now=Date.now){
+  check(Number.isInteger(priority)&&priority>=0&&priority<=3);
   const sweep=amount==="max";
   check(address(to)&&(sweep||typeof amount==="string"&&/^[1-9][0-9]{0,19}$/.test(amount)&&uint(BigInt(amount))));
   await m.MoneroUtils.validateAddress(to,m.MoneroNetworkType.MAINNET);
@@ -32,7 +33,7 @@ export async function transfer(w,m,{to,amount,account},review,now=Date.now){
   check(uint(funds)&&funds>0n);
   let tx;
   if(sweep){
-    const txs=await w.sweepUnlocked({accountIndex:0,address:to,relay:false,sweepEachSubaddress:false});
+    const txs=await w.sweepUnlocked({accountIndex:0,address:to,priority,relay:false,sweepEachSubaddress:false});
     // A single review and receipt must cover the entire sweep.
     check(txs.length===1);
     tx=txs[0];
@@ -40,7 +41,7 @@ export async function transfer(w,m,{to,amount,account},review,now=Date.now){
     amount=String(funds-tx.getFee());
   }else{
     check(funds>BigInt(amount));
-    tx=await w.createTx({accountIndex:0,address:to,amount:BigInt(amount),relay:false,canSplit:false});
+    tx=await w.createTx({accountIndex:0,address:to,amount:BigInt(amount),priority,relay:false,canSplit:false});
   }
   const value=BigInt(amount);
   const txid=tx.getHash(),fee=tx.getFee(),out=tx.getOutgoingTransfer(),dest=out.getDestinations();
@@ -48,7 +49,7 @@ export async function transfer(w,m,{to,amount,account},review,now=Date.now){
     value+fee<=funds&&out.getAccountIndex()===0&&dest.length===1&&
     dest[0].getAddress()===to&&dest[0].getAmount()===value&&out.getAmount()===value);
   const expires=now()+50000;
-  const consent=await review({txid,to,amount,fee:String(fee),expires});
+  const consent=await review({txid,to,amount,priority,fee:String(fee),expires});
   check(consent?.type==="monero"&&consent.op==="relay"&&consent.account===account&&
     consent.txid===txid&&Object.keys(consent).length===4&&now()<expires&&tx.getHash()===txid);
   check(await w.relayTx(tx)===txid);

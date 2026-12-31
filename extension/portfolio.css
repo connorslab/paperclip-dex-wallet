@@ -1,7 +1,7 @@
 .popup { width: 380px; padding: 14px 16px; }
 .popup header { font-size: 17px; margin-bottom: 10px; }
 .popup header img { width: 26px; }
-.popup #settings { margin: 0 0 0 auto; width: auto; color: #344d63; background: transparent; border: none; padding: 6px; font-size: 12px; }
+.popup #settings { margin: 0 0 0 auto; width: auto; color: var(--ui-muted,#344d63); background: transparent; border: none; padding: 6px; font-size: 12px; }
 .popup #settings:hover { text-decoration: underline; }
 .popup #status:not(:empty) { font-size: 12px; padding: 5px 0; }
 .popup .actions { display: flex; gap: 7px; }
@@ -16,14 +16,14 @@
 .caption { font-weight: 650; font-size: 13px; color:#fef4df; }
 .total { font-size: 34px; line-height:1.2; letter-spacing:-1px; overflow-wrap:anywhere; }
 .coverage { color:#d6e4ee; font-size:12px; }
-.assets { list-style:none; margin:10px 0 0; padding:0 16px; border:1px solid #dbded5; border-radius:14px; background:#fffef9; }
+.assets { list-style:none; margin:10px 0 0; padding:0 16px; border:1px solid var(--ui-line,#dbded5); border-radius:14px; background:var(--ui-card,#fffef9); }
 .asset { display:flex; align-items:center; gap:11px; padding:10px 0; }
-.asset + .asset { border-top:1px solid #e5e4dc; }
+.asset + .asset { border-top:1px solid var(--ui-line,#e5e4dc); }
 .asset-icon { width:30px; height:30px; object-fit:contain; }
 .symbol,.amount { display:grid; line-height:1.35; font-size:14px; }
 .amount { margin-left:auto; text-align:right; overflow-wrap:anywhere; min-width:0; }
 .symbol { flex-shrink:0; }
-.asset-name,.masked { color:#53677b; font-size:12px; }
+.asset-name,.masked { color:var(--ui-muted,#53677b); font-size:12px; }
 .masked { letter-spacing:2px; }
 .popup .net { padding:11px 15px; gap:0; }
 .popup .asset { padding:6px 0; }
@@ -33,28 +33,28 @@
 .popup .symbol,.popup .amount { font-size:13px; }
 .popup .asset-name { font-size:12px; }
 .popup .info, .popup details { font-size:12px; margin:5px 0; }
-#setup details { color:#465970; font-size:13px; }
-#setup summary { cursor:pointer; color:#944213; font-weight:650; }
-#setup .notice { font-size:12px; line-height:1.4; margin:7px 0; color:#465970; }
+#setup details { color:var(--ui-muted,#465970); font-size:13px; }
+#setup summary { cursor:pointer; color:var(--ui-warning,#944213); font-weight:650; }
+#setup .notice { font-size:12px; line-height:1.4; margin:7px 0; color:var(--ui-muted,#465970); }
 #setup .notice:empty { display:none; }
-#setup .identifier { font-size:12px; margin:5px 0; color:#52667a; }
+#setup .identifier { font-size:12px; margin:5px 0; color:var(--ui-muted,#52667a); }
 #setup details label { margin:8px 0; }
 #setup details input[type=checkbox] { vertical-align:middle; }
 #setup details input[type=text] { font-family:monospace; }
 #setup .lookup { word-break:break-word; }
 .portfolio .asset{flex-wrap:wrap;gap:8px}
-.portfolio .asset.chosen{background:#fff5e9}
+.portfolio .asset.chosen{background:var(--ui-warn-bg,#fff5e9)}
 .coin-buttons,.coin-head{display:flex;align-items:center;gap:6px}
 .coin-head{justify-content:space-between;margin-bottom:8px}
 .coin-head strong{font-size:18px}
 .portfolio button{width:auto;font-size:13px;padding:8px 12px}
 .portfolio .tint,.portfolio .primary{background:#ff762e;color:#102840;border:none}
-.portfolio .quiet{background:#fffef9;color:#102840}
-.portfolio button:hover{background:#f8dfca;color:#102840}
+.portfolio .quiet{background:var(--ui-card,#fffef9);color:var(--ui-text,#102840)}
+.portfolio button:hover{background:var(--ui-warn-bg,#f8dfca);color:var(--ui-text,#102840)}
 .portfolio .asset .coin-buttons{margin-left:5px}
-.coin-card{margin-top:12px;border:1px solid #dbded5;border-radius:14px;background:#fffef9;padding:16px;font-size:14px;overflow-wrap:anywhere}
-.coin-card .network-hint{color:#943309;font-size:13px;margin:4px 0 12px}
-.coin-card .receive-address{display:block;padding:12px;background:#f5f2e9;border:1px solid #dbded5;border-radius:9px;color:#102840;user-select:all;overflow-wrap:anywhere;margin:7px 0 10px;font:14px/1.45 monospace}
+.coin-card{margin-top:12px;border:1px solid var(--ui-line,#dbded5);border-radius:14px;background:var(--ui-card,#fffef9);padding:16px;font-size:14px;overflow-wrap:anywhere}
+.coin-card .network-hint{color:var(--ui-warning,#943309);font-size:13px;margin:4px 0 12px}
+.coin-card .receive-address{display:block;padding:12px;background:var(--ui-field,#f5f2e9);border:1px solid var(--ui-line,#dbded5);border-radius:9px;color:var(--ui-text,#102840);user-select:all;overflow-wrap:anywhere;margin:7px 0 10px;font:14px/1.45 monospace}
 .coin-card .coin-buttons button{flex:1}
 .coin-card label{font-size:13px;display:block;margin:8px 0}
 .coin-card input:not([type=checkbox]){width:100%;display:block;margin:4px 0}

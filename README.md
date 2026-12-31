@@ -1,4 +1,4 @@
-# Paperclip DEX Wallet · Browser beta 0.8.88
+# Paperclip DEX Wallet · Browser beta 0.8.89
 
 **For testing in a fresh, empty browser profile only. This build can sign and broadcast on mainnet. Do not import an existing wallet, deposit funds or use it to manage an active swap.** The invite-only [Paperclip DEX](https://dex.paperclip-xbt.xyz/) uses BasicSwap-compatible orders advertised over Nostr.
 
@@ -44,7 +44,7 @@ If a transfer is interrupted, reopen the same file in the destination if it is s
 
 ## Setup
 
-Download the browser ZIP and SHA256SUMS from the [0.8.88 release](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.88). Compare the SHA-256 digest for your file before loading it.
+Download the browser ZIP and SHA256SUMS from the [0.8.89 release](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.89). Compare the SHA-256 digest for your file before loading it.
 
 - **Chromium-based desktop browsers** · Extract paperclip-dex-wallet-chromium.zip to a permanent folder. Open the browser's Extensions manager, enable developer mode, select Load unpacked and choose the folder containing manifest.json. Use a new profile. The Chromium extension ID matches the older desktop build.
 - **Firefox desktop** · In a new test profile, open about:debugging, choose This Firefox, then Load Temporary Add-on and select paperclip-dex-wallet-firefox.zip. This build is unsigned. [Mozilla signing](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/) is required for normal installation. Temporary installations can disappear on restart.
@@ -73,9 +73,15 @@ When paying ETH or Arc USDC for BTC, LTC or XBT, or paying BTC, XBT or LTC for M
 
 Keep the browser open and wallet unlocked. Follow each bid in **Swaps**. If a bid is delayed, check its saved status before starting another order. Each funded swap has its own deadlines and recovery steps.
 
+## Wallet display
+
+The wallet follows your system theme until you choose light or dark mode in the header. The eye beside the confirmed balance hides or shows balances. Both preferences stay on this installation. Balances are visible by default. Always check the amounts shown during transfers and swaps, even when balances are hidden.
+
 ## Sending funds
 
 Enter a recipient and amount or choose **Send max**. BTC, XBT and LTC transfers can combine spendable outputs across wallet addresses. Outputs need six confirmations and any mining reward must have matured. Frozen and reserved outputs stay out of the transfer. When sending from a selected UTXO, Send max applies only to that output. Combining outputs can reveal that addresses belong to the same wallet.
+
+**Network fee** defaults to Automatic. For BTC and XBT, choose Custom rate to enter sat/vB. For LTC, enter litoshi/vB. The wallet accepts 1–100 with up to three decimal places, subject to the network minimum and the wallet’s total fee limit. Review the fee and any small change added to it before signing. The final screen shows the signed transaction’s size and effective rate. For built-in XMR, choose a fee priority and check the exact fee before broadcast. These controls apply to withdrawals only.
 
 Send max deducts the network fee before displaying the recipient amount for approval. The built-in Monero wallet sweeps unlocked XMR when it fits in one transaction. Check the recipient, fee and total before broadcasting.
 
