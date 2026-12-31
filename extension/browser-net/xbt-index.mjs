@@ -1,7 +1,7 @@
 // Require two independent observations, including on a rate-limited read.
 import {check,hash,integer,reverse,sha} from "./bytes.mjs";
 import {origins} from "./blocks.mjs";
-import {mapLimit,read,Unavailable,walletServer,defaults} from "./transport.mjs";
+import {mapLimit,read,Unavailable,independentXbtRead,defaults} from "./transport.mjs";
 import {parseTransaction} from "./transaction.mjs";
 
 export const xbtPeer="https://mempool.kilombino.com/api/";
@@ -86,7 +86,7 @@ export async function snapshot(script,lock) {
   const {servers={}}=await (globalThis.browser??chrome).storage.local.get("servers");
   // Do not redirect a custom server selection or count an unknown operator twice.
   check(!servers.XBT||servers.XBT===defaults.XBT);
-  await walletServer("XBT",defaults.XBT,net=>confirmQuietLock(net,reverse(key),lock));
+  await independentXbtRead(a?"Lazarus":"Kilombino",net=>confirmQuietLock(net,reverse(key),lock));
   return [];
 }
 

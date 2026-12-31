@@ -22,7 +22,7 @@ For Fulcrum, enable its own **wss** listener and configure a browser-trusted cer
 
 ### What the wallet verifies
 
-- BTC requests 1.4 to use the widely supported scripthash API. Private XBT connections negotiate 1.4 through 1.8. The public XBT server uses 1.8. Both packed hex and individual header lists are checked. The wallet verifies genesis, the fork block at 961640, header sizes, proof of work, a pinned checkpoint and subsequent chain links, timestamps and difficulty. Sharing Bitcoin’s genesis is insufficient.
+- BTC requests 1.4 to use the widely supported scripthash API. Private XBT connections negotiate 1.4 through 1.8. The public Paperclip and Lazarus servers use 1.8. Kilombino supports full headers at 1.6. Both packed hex and individual header lists are checked. The wallet verifies genesis, the fork block at 961640, header sizes, proof of work, a pinned checkpoint and subsequent chain links, timestamps and difficulty. Sharing Bitcoin’s genesis is insufficient.
 - **Test** also checks history, unspent outputs and a fee rate with a random script hash. It sends no wallet scripts or transactions. A pass does not guarantee that the server retains every historical transaction.
 - Address use needs get_history. Balances and input selection use listunspent. Recent rewards and spends need Merkle proofs. Signing requires the original transaction and appropriate maturity. A pruned or incomplete index can pass the connection test but fail these later reads. The wallet stops when proof data is missing.
 - A signed transaction goes to the chosen server using blockchain.transaction.broadcast. The connection layer does not retry an uncertain submission on another provider. Broadcast failure was simulated. No funds moved in the compatibility tests.
@@ -31,5 +31,7 @@ For Fulcrum, enable its own **wss** listener and configure a browser-trusted cer
 ## TCP-only nodes
 
 Follow the [adapter setup guide](https://github.com/connorslab/paperclip-electrum-adapter#quick-start) on your node. Copy [config.example.toml](https://github.com/connorslab/paperclip-electrum-adapter/blob/main/config.example.toml) to `config.toml`, enable the coins you use and choose direct WSS or a reverse proxy. The adapter works with both browser builds.
+
+The hosted bridge in `electrum.py` keeps the existing `ELECTRUM_BTC` and `ELECTRUM_XBT` destinations. Optional fixed routes use `ELECTRUM_BTC_ACINQ`, `ELECTRUM_BTC_BLUEWALLET`, `ELECTRUM_XBT_LAZARUS` and `ELECTRUM_XBT_KILOMBINO`. Only configured names are accepted for the matching chain. The wallet selects one upstream per connection. Custom connections do not use this routing.
 
 Use the full URL in **Custom Electrum**. For example, a direct WSS listener on port 8796 uses `wss://node.example:8796/electrum/btc`. Replace the hostname and use `/electrum/xbt` or `/electrum/ltc` for the other chains. The older script in this directory uses environment variables and lacks the subscription method used by **Test**.

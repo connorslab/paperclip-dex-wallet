@@ -87,6 +87,21 @@ for(const [coin,fixture] of Object.entries(fixtures)){
       assert.ok(requests.includes("litecoinspace.org"));
       return;
     }
+    // Public reads also stop on corrupt evidence, but can still reach
+    // the explorer after every Electrum provider lacks the transaction.
+    const custom=servers[coin];
+    delete servers[coin];
+    sockets.length=0;
+    failure="proof";
+    await assert.rejects(witness(msg));
+    assert.equal(sockets.length,1);
+    assert.deepEqual(requests,[]);
+    sockets.length=0;
+    failure="missing";
+    assert.equal((await witness(msg)).count,6);
+    assert.equal(new Set(sockets).size,3);
+    assert.equal(requests[0],publicHost);
+    servers[coin]=custom;
     for(failure of ["missing","rpc"])assert.equal((await witness(msg)).count,6);
     failure="stale";
     await assert.rejects(witness(msg));

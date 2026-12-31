@@ -182,10 +182,17 @@ test("XBT script fallback only substitutes for a single unavailable quiet index 
   const lock={tip:anchor,height,txid,index,amount:BigInt(value)};
   const original={chrome:globalThis.chrome,WebSocket:globalThis.WebSocket};
   t.after(()=>{for(const [k,v] of Object.entries(original))if(v===undefined)delete globalThis[k];else globalThis[k]=v});
-  const servers={},queries=[];
+  const servers={},queries=[],urls=[];
+  let now=(await decode("XBT",height,at(height))).time*1000;
+  t.mock.method(Date,"now",()=>now);
+  let down=false;
   globalThis.chrome={storage:{local:{get:async()=>({servers})}}};
   globalThis.WebSocket=class {
-    constructor(){this.readyState=1;queueMicrotask(()=>this.onopen())}
+    constructor(url){
+      urls.push(url);
+      this.readyState=1;
+      queueMicrotask(()=>down&&(down==="all"||!url.includes("?"))?this.onerror():this.onopen());
+    }
     close(){this.readyState=3}
     send(raw){
       const {id,method,params}=JSON.parse(raw);
@@ -202,7 +209,7 @@ test("XBT script fallback only substitutes for a single unavailable quiet index 
   let mode="limited";
   t.mock.method(globalThis,"fetch",async url=>{
     const {hostname,pathname}=new URL(url);
-    const limited=hostname==="mempool.lazarus-xbt.xyz";
+    const limited=hostname===(mode==="other"?"mempool.kilombino.com":"mempool.lazarus-xbt.xyz");
     if(pathname.endsWith("/txs")){
       if(limited&&mode==="malformed")return Response.json({});
       if(limited||mode==="both")return new Response("",{status:429});
@@ -220,4 +227,15 @@ test("XBT script fallback only substitutes for a single unavailable quiet index 
   delete servers.XBT;
   assert.deepEqual(await snapshot(script,lock),[]);
   assert.deepEqual(queries,[[reverse(key)],[reverse(key)]]);
+  const primary="wss://dex.paperclip-xbt.xyz/electrum/xbt";
+  for(const [failure,independent] of [["limited","lazarus"],["other","kilombino"]]){
+    mode=failure;
+    for(down of ["primary","all"]){
+      now+=46000;
+      urls.length=0;
+      if(down==="primary")assert.deepEqual(await snapshot(script,lock),[]);
+      else await assert.rejects(snapshot(script,lock));
+      assert.deepEqual(urls,[primary,primary+"?provider="+independent]);
+    }
+  }
 });

@@ -40,6 +40,10 @@ Secure WebSockets support user-selected Electrum servers and Nostr relays. Plain
 
 Wallet passwords and recovery words are processed locally. Keep the browser running and the wallet unlocked for an approved swap. Recovery words alone cannot restore an active swap.
 
+## Public Electrum routing
+
+The BTC and XBT defaults route through the existing Paperclip bridge. BTC tries Stack Wallet, ACINQ and BlueWallet in order. XBT tries Paperclip, Lazarus and Kilombino. A backup may receive the same queries after an unavailable read. During independent lock checks, the operator whose explorer already answered is excluded. Custom wallet queries stay on the chosen endpoint. No additional browser permission is required.
+
 ## Monero runtime
 
 The worker loads the pinned monero-ts release as a locally bundled classic script. Its Emscripten callbacks use the worker global. The bundler adapts module resolution for unavailable Node APIs without source replacements. No remote script or JavaScript string evaluation permission is added. The worker has no DOM. CSP allows local WebAssembly compilation. Build with the locked dependencies in tools/monero and see the [upstream release](https://www.npmjs.com/package/monero-ts/v/0.11.23).

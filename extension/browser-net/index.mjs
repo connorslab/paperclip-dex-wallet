@@ -1,5 +1,5 @@
 import {check,hash,hex,integer,reverse,sha} from "./bytes.mjs";
-import {defaults,mapLimit,read,retryAfter,walletServer} from "./transport.mjs";
+import {defaults,mapLimit,read,retryAfter,Unavailable,walletServer} from "./transport.mjs";
 import {verify,proof,minimum,rewardFloor,depth} from "./headers.mjs";
 import {parseTransaction} from "./transaction.mjs";
 import {validate} from "./broadcast.mjs";
@@ -131,8 +131,14 @@ async function wallet(msg) {
         if(net.status)await net.status(key);
         const [utxos,,rate]=await Promise.all([net.unspent(key),history(net,key,128),net.rate()]);
         check(Array.isArray(utxos) && !utxos.length && integer(rate,1,1000000));
-      } catch {return {error:"Wallet request unavailable",stage:"methods"}}
-      return {height:chain.height,protocol:net.protocol};
+      } catch (error) {
+        if(error instanceof Unavailable&&endpoint===defaults[coin]){
+          error.stage="methods";
+          throw error;
+        }
+        return {error:"Wallet request unavailable",stage:"methods"};
+      }
+      return {height:chain.height,protocol:net.protocol,...(net.provider?{provider:net.provider}:{})};
     }
     if (op==="previous") return await previous(net,chain,coin,txid,at,rewards,false);
     if (op==="used") {

@@ -1,4 +1,4 @@
-# Paperclip DEX Wallet · Browser beta 0.8.87
+# Paperclip DEX Wallet · Browser beta 0.8.88
 
 **For testing in a fresh, empty browser profile only. This build can sign and broadcast on mainnet. Do not import an existing wallet, deposit funds or use it to manage an active swap.** The invite-only [Paperclip DEX](https://dex.paperclip-xbt.xyz/) uses BasicSwap-compatible orders advertised over Nostr.
 
@@ -44,7 +44,7 @@ If a transfer is interrupted, reopen the same file in the destination if it is s
 
 ## Setup
 
-Download the browser ZIP and SHA256SUMS from the [0.8.87 release](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.87). Compare the SHA-256 digest for your file before loading it.
+Download the browser ZIP and SHA256SUMS from the [0.8.88 release](https://github.com/connorslab/paperclip-dex-wallet/releases/tag/v0.8.88). Compare the SHA-256 digest for your file before loading it.
 
 - **Chromium-based desktop browsers** · Extract paperclip-dex-wallet-chromium.zip to a permanent folder. Open the browser's Extensions manager, enable developer mode, select Load unpacked and choose the folder containing manifest.json. Use a new profile. The Chromium extension ID matches the older desktop build.
 - **Firefox desktop** · In a new test profile, open about:debugging, choose This Firefox, then Load Temporary Add-on and select paperclip-dex-wallet-firefox.zip. This build is unsigned. [Mozilla signing](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/) is required for normal installation. Temporary installations can disappear on restart.
@@ -81,7 +81,16 @@ Send max deducts the network fee before displaying the recipient amount for appr
 
 ## Connections and privacy
 
-The BTC and XBT wallet defaults use public Electrum over Paperclip’s secure WebSocket bridge. Each scan uses a single connection with multiple requests in flight. The bridge connects over verified TLS to the fixed upstream for that chain. Paperclip can see your IP and script hashes in transit. This route has request logging disabled. The upstream sees the bridge IP and the queries.
+**Public with fallback** is automatic for existing public connections. In **Connections**, select **Test** to see which server answered and its block height.
+
+| Coin | First choice | First backup | Second backup |
+| --- | --- | --- | --- |
+| XBT | Paperclip | Lazarus | Kilombino |
+| BTC | Stack Wallet | ACINQ | BlueWallet |
+
+If a public server is unavailable, the wallet retries the whole read with the next server. An invalid proof stops the check. Once a signed transaction has been submitted, this fallback never sends it again. **Custom Electrum** keeps wallet queries on the server you chose.
+
+All six public routes share Paperclip’s secure WebSocket bridge. The bridge verifies each upstream’s TLS certificate. Paperclip can see your IP and script hashes in transit. Request logging is disabled on this route. Each upstream used sees the bridge IP and the queries it receives. An outage of the bridge itself can still interrupt wallet access.
 
 ### Connect your own Electrum server
 
@@ -112,7 +121,8 @@ The swap confirmation counter tries your selected Electrum server first for BTC,
 
 | Activity | Network services |
 | --- | --- |
-| BTC and XBT default wallet queries | dex.paperclip-xbt.xyz to bitcoin.stackwallet.com or pool.paperclip-xbt.xyz respectively |
+| BTC default wallet queries | dex.paperclip-xbt.xyz to bitcoin.stackwallet.com, electrum.acinq.co or electrum2.bluewallet.io |
+| XBT default wallet queries | dex.paperclip-xbt.xyz to pool.paperclip-xbt.xyz, electrum.lazarus-xbt.xyz or fulcrum.kilombino.com |
 | LTC default wallet queries | litecoinspace.org, with fallback to ltc.electrum1.cipig.net or ltc.electrum2.cipig.net |
 | Independent swap checks, including with custom servers | mempool.space, mempool.lazarus-xbt.xyz, mempool.emzy.de, mempool.kilombino.com and api.blockcypher.com |
 | Monero | us.node.monero.one and node.sethforprivacy.com. If a witness is unavailable, the two-source check can restart using xmr.marritt.ca as a replacement. Choose Public RPC with fallback for swaps. |

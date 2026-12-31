@@ -21,6 +21,17 @@ async () => {
     if (button.disabled || pair.disabled || !note.textContent.includes(text)) throw Error(text);
   };
   try {
+    for(const [coin,pair] of [["BTC","ACINQ → BlueWallet"],["XBT","Lazarus → Kilombino"]]){
+      const card=id(coin).closest("section");
+      const mode=id(coin+"-mode");
+      if(!card.innerText.includes(pair))throw Error(coin+" backup order");
+      for(const value of ["custom","default"]){
+        mode.value=value;
+        mode.dispatchEvent(new Event("change"));
+        if(card.innerText.includes(pair)!==(value==="default"))throw Error(coin+" private connection");
+      }
+    }
+    await id("save").onclick();
     pair.value = "XBT-BTC";
     document.querySelector(".setup-check").open = true;
     button.focus();
@@ -75,9 +86,9 @@ async () => {
     replies[2]({height:100});
     await pending;
     if (!test.disabled || !id("XBT-result").textContent.includes("Checking")) throw Error("stale Electrum response");
-    replies[3]({height:200});
+    replies[3]({height:200,provider:"Lazarus"});
     await retry;
-    if (test.disabled || !id("XBT-result").textContent.includes("200")) throw Error("latest Electrum response");
+    if (test.disabled || !id("XBT-result").textContent.includes("Lazarus · Block 200")) throw Error("latest Electrum response");
     return "passed";
   } catch (e) {
     return "setup check failed at " + e.message;

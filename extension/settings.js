@@ -10,7 +10,7 @@ function clearSetup(){
   $('route-checks').replaceChildren();
 }
 async function init(){
-  const {wsURL}=await import("./browser-net/transport.mjs");
+  const {wsURL,backupNames}=await import("./browser-net/transport.mjs");
   const actions=document.querySelector('.connection-actions');
   // A sticky footer can hide a tab stop that the browser considers visible.
   document.addEventListener("focusin",({target})=>{
@@ -117,7 +117,10 @@ async function init(){
     mode.id=coin+'-mode';
     mode.setAttribute('aria-label',coin+' connection');
     const origin=coin==='LTC'?'LitecoinSpace / CIPIG':def.split(':')[0];
-    mode.add(new Option(coin==='LTC'?'Public with fallback':'Public Electrum','default'));
+    mode.add(new Option('Public with fallback','default'));
+    const backups=make('small');
+    const names=backupNames(coin);
+    if(names.length)backups.textContent='Backups · '+names.join(' → ');
     mode.add(new Option('Custom Electrum','custom'));
     if(servers[coin]==='rpc'){
       const previous=new Option('Previous node RPC','rpc');
@@ -144,6 +147,7 @@ async function init(){
       input.readOnly=mode.value!=='custom';
       input.value=mode.value==='rpc'?'rpc':mode.value==='default'?origin:custom;
       input.hidden=mode.value==='rpc';
+      backups.hidden=mode.value!=='default'||!names.length;
       result.textContent=input.hidden?'Choose a server to replace this unsupported connection.':'';
     };
     apply();
@@ -180,7 +184,7 @@ async function init(){
             headers:"Couldn’t verify the latest headers. Check server sync and connection.",
             methods:"Couldn’t check outputs, history or fees. Check your server’s index and fee estimates."
           };
-          result.textContent=r.height?(r.protocol?"Electrum "+r.protocol:"Connected")+" · Block "+r.height:
+          result.textContent=r.height?(r.provider||(r.protocol?"Electrum "+r.protocol:"Connected"))+" · Block "+r.height:
             reason[r.stage]??"Could not verify this connection.";
         }
       }catch{if(current())result.textContent='Could not verify this server. Check the address and try again.'}
@@ -191,7 +195,7 @@ async function init(){
         }
       }
     };
-    line.append(input,button);card.append(label,mode,line,result);$('servers').append(card);
+    line.append(input,button);card.append(label,mode,line,backups,result);$('servers').append(card);
   }
   $('save').onclick=async()=>{
     $('status').classList.remove('saved');

@@ -11,11 +11,15 @@ from aiohttp import WSMsgType, web
 TLS = ssl.create_default_context()
 ORIGIN = re.compile(r"(?:chrome-extension://[a-p]{32}|moz-extension://[0-9a-f-]{36})")
 TARGETS = {}
-for coin in ("btc", "xbt", "ltc"):
-    target = os.environ.get("ELECTRUM_" + coin.upper())
-    if target:
-        host, port = target.rsplit(":", 1)
-        TARGETS[coin] = (host, int(port), None if host == "127.0.0.1" else TLS)
+# A selector names a fixed upstream. Never use a client-supplied address.
+for coin, backups in {"btc": ("acinq", "bluewallet"), "xbt": ("lazarus", "kilombino"), "ltc": ()}.items():
+    for provider in ("", *backups):
+        suffix = "_" + provider if provider else ""
+        target = os.environ.get("ELECTRUM_" + (coin + suffix).upper())
+        if target:
+            host, port = target.rsplit(":", 1)
+            query = "provider=" + provider if provider else ""
+            TARGETS[coin, query] = (host, int(port), None if host == "127.0.0.1" else TLS)
 
 
 def number(n, low=0, high=2147483647):
@@ -90,11 +94,12 @@ async def replies(ws, reader):
 
 async def socket(request):
     coin = request.match_info["coin"]
-    if coin not in TARGETS or request.query_string or not ORIGIN.fullmatch(request.headers.get("Origin", "")):
+    target = TARGETS.get((coin, request.rel_url.raw_query_string))
+    if not target or not ORIGIN.fullmatch(request.headers.get("Origin", "")):
         raise web.HTTPForbidden()
     ws = web.WebSocketResponse(compress=False, max_msg_size=156000, timeout=2)
     await ws.prepare(request)
-    host, port, tls = TARGETS[coin]
+    host, port, tls = target
     try:
         async with asyncio.timeout(45):
             reader, writer = await asyncio.wait_for(

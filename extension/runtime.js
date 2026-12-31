@@ -11869,6 +11869,8 @@ zoo`.split("\n"));
   var remaining = (origin) => Math.max(0, Math.ceil(((cooldowns.get(origin) ?? 0) - Date.now()) / 1e3));
   var Unavailable = class extends Error {
   };
+  var Offline = class extends Unavailable {
+  };
   var btcPeerCoolingDown = () => remaining(btcFallback) > 0;
   function retryAfter(coin) {
     const primary2 = remaining(origins[coin]);
@@ -12091,7 +12093,8 @@ zoo`.split("\n"));
     return url.href;
   }
   async function walletServer(coin, endpoint, operation, timeout) {
-    if (coin === "LTC" && endpoint === defaults.LTC) return publicLitecoin(operation, timeout);
+    check(Object.hasOwn(defaults, coin));
+    if (endpoint === defaults[coin]) return publicWallet(coin, operation, timeout);
     const net = await connect(coin, endpoint, timeout);
     try {
       return await operation(net, net.broadcast);
@@ -12100,31 +12103,53 @@ zoo`.split("\n"));
     }
   }
   var ltcPeers = ["wss://ltc.electrum1.cipig.net:30063/", "wss://ltc.electrum2.cipig.net:30063/"];
-  async function publicLitecoin(operation, timeout) {
+  var bridge = "wss://dex.paperclip-xbt.xyz/electrum/";
+  var provider = (path, name) => ({ url: bridge + path, name });
+  var publicRoutes = {
+    BTC: [
+      provider("btc", "Stack Wallet"),
+      provider("btc?provider=acinq", "ACINQ"),
+      provider("btc?provider=bluewallet", "BlueWallet")
+    ],
+    XBT: [
+      provider("xbt", "Paperclip"),
+      provider("xbt?provider=lazarus", "Lazarus"),
+      provider("xbt?provider=kilombino", "Kilombino")
+    ],
+    LTC: [origins.LTC, ...ltcPeers].map((url) => ({ url }))
+  };
+  function independentXbtRead(workingExplorer, operation) {
+    const allowed = publicRoutes.XBT.filter((route) => route.name !== workingExplorer);
+    check(allowed.length === 2);
+    return publicWallet("XBT", operation, void 0, allowed);
+  }
+  async function publicWallet(coin, operation, timeout, routes = publicRoutes[coin]) {
     const until = performance.now() + (timeout ?? 45e3);
     let failure;
-    for (const server of [origins.LTC, ...ltcPeers]) {
+    for (const { url: server, name } of routes) {
       if (remaining(server)) continue;
       const left = until - performance.now();
       if (left <= 0) break;
       let net, submitted = false;
       try {
-        net = server === origins.LTC ? await shared("ltc-space", () => esplora("LTC")) : await electrum("LTC", server, true, left);
+        net = server === origins.LTC ? await shared("ltc-space", () => esplora("LTC")) : await electrum(coin, server, true, left);
+        if (name) net.provider = name;
         if (!operation) return net;
-        return await operation(net, (raw) => {
+        const send = (raw) => {
           check(!submitted);
           submitted = true;
           return net.broadcast(raw);
-        });
+        };
+        return await operation({ ...net, broadcast: send }, send);
       } catch (error) {
         if (submitted || !(error instanceof Unavailable)) throw error;
-        cooldowns.set(server, Date.now() + 45e3);
+        if (coin === "LTC" || error instanceof Offline) cooldowns.set(server, Date.now() + 45e3);
         failure = error;
       } finally {
         if (operation) net?.close();
       }
     }
-    throw failure ?? new Unavailable("Litecoin providers unavailable");
+    throw failure ?? new Unavailable(coin + " providers unavailable");
   }
   var feeCache = /* @__PURE__ */ new Map();
   function validStatus(value) {
@@ -12139,20 +12164,19 @@ zoo`.split("\n"));
   var EstimateUnavailable = class extends Error {
   };
   async function electrum(coin, endpoint, publicServer = false, timeout = 45e3) {
-    const ws = new WebSocket(wsURL(endpoint));
+    const ws = new WebSocket(publicServer ? endpoint : wsURL(endpoint));
     ws.binaryType = "arraybuffer";
     let serial = 0, stopped = false, stage = "socket", failure;
     const pending = /* @__PURE__ */ new Map();
     let currentTip2;
     const timer = setTimeout(close, timeout);
-    const publicLtc = publicServer && coin === "LTC";
-    const handshake = publicLtc ? setTimeout(close, Math.min(4500, timeout)) : null;
+    const handshake = publicServer ? setTimeout(close, Math.min(timeout <= 1e4 ? 2800 : 4500, timeout)) : null;
     function close(invalid = false) {
       if (stopped) return;
       stopped = true;
       clearTimeout(timer);
       clearTimeout(handshake);
-      failure = invalid ? Error("Invalid Electrum response") : new Unavailable("Electrum unavailable");
+      failure = invalid ? Error("Invalid Electrum response") : new Offline("Electrum unavailable");
       for (const { reject } of pending.values()) reject(failure);
       pending.clear();
       ws.close();
@@ -12176,23 +12200,25 @@ zoo`.split("\n"));
             }
             continue;
           }
-          if (msg.error && pending.get(msg.id)?.method === "blockchain.estimatefee") {
-            check(integer(msg.id, 1, serial) && msg.result == null && Number.isInteger(msg.error.code));
-            pending.get(msg.id).reject(new EstimateUnavailable());
-            pending.delete(msg.id);
-            continue;
+          const request2 = pending.get(msg.id);
+          check(integer(msg.id, 1, serial) && request2);
+          if (msg.error) {
+            check(msg.result == null && Number.isInteger(msg.error.code));
+            const method = request2.method;
+            if (method === "blockchain.estimatefee") request2.reject(new EstimateUnavailable());
+            else {
+              check(method !== "blockchain.transaction.broadcast" && (publicServer && stage === "ready" || [
+                "blockchain.transaction.get",
+                "blockchain.transaction.get_merkle",
+                "blockchain.scripthash.get_history",
+                "blockchain.block.headers"
+              ].includes(method)));
+              request2.reject(new Unavailable("Electrum read unavailable"));
+            }
+          } else {
+            check("result" in msg);
+            request2.resolve(msg.result);
           }
-          if (msg.error && integer(msg.id, 1, serial) && pending.has(msg.id) && msg.result == null && Number.isInteger(msg.error.code) && [
-            "blockchain.transaction.get",
-            "blockchain.transaction.get_merkle",
-            "blockchain.scripthash.get_history",
-            "blockchain.block.headers"
-          ].includes(pending.get(msg.id).method)) {
-            close();
-            return;
-          }
-          check(integer(msg.id, 1, serial) && pending.has(msg.id) && !msg.error && "result" in msg);
-          pending.get(msg.id).resolve(msg.result);
           pending.delete(msg.id);
         }
       } catch {
@@ -12203,8 +12229,9 @@ zoo`.split("\n"));
       if (stopped) throw failure;
       check(ws.readyState === 1);
       const id = ++serial;
-      if (publicLtc) {
-        const timer2 = setTimeout(close, 5e3);
+      if (publicServer && method !== "blockchain.transaction.broadcast") {
+        const batch = coin !== "LTC" && method === "blockchain.block.headers";
+        const timer2 = setTimeout(close, batch ? 12e3 : timeout <= 1e4 ? 2800 : 5e3);
         pending.set(id, {
           method,
           resolve: (value) => {
@@ -12228,10 +12255,12 @@ zoo`.split("\n"));
         };
       });
       stage = "protocol";
-      const requested = coin !== "XBT" ? "1.4" : publicServer ? "1.8" : ["1.4", "1.8"];
+      const frigate = publicServer && endpoint.endsWith("?provider=kilombino");
+      const requested = coin !== "XBT" ? "1.4" : publicServer && !frigate ? "1.8" : ["1.4", "1.8"];
       const version = await ask("server.version", "Paperclip", requested);
       check(Array.isArray(version) && typeof version[1] === "string");
       const protocol = version[1];
+      if (frigate) check(/^1\.[6-8](\.0)?$/.test(protocol));
       check(Array.isArray(requested) ? /^1\.(4(\.[0-3])?|[5-8](\.0)?)$/.test(protocol) : protocol === requested);
       stage = "chain";
       const header = (h) => ask("blockchain.block.header", h);
@@ -12248,11 +12277,14 @@ zoo`.split("\n"));
       check(integer(height, 1, 2147483647));
       currentTip2 = { height, hex: hex6 };
       const head2 = await decode(coin, height, hex6);
+      if (publicServer && coin !== "LTC" && head2.time < Date.now() / 1e3 - 10800)
+        throw new Unavailable("Electrum server behind");
       if (coin === "LTC") {
         check(head2.time < Date.now() / 1e3 + 7200);
         if (Date.now() / 1e3 - head2.time >= 7200) throw new Unavailable("Litecoin server behind");
       }
       clearTimeout(handshake);
+      stage = "ready";
       const tip2 = head2.digest;
       const history3 = (key) => ask("blockchain.scripthash.get_history", key);
       return {
@@ -12306,7 +12338,7 @@ zoo`.split("\n"));
             ask("blockchain.estimatefee", 6).catch((error) => {
               const cached = feeCache.get(k), age = Date.now() - cached?.time;
               if (!(error instanceof EstimateUnavailable && age >= 0 && age < 6e4 && cached.tip === tip2)) {
-                if (publicLtc && error instanceof EstimateUnavailable) throw new Unavailable("No Litecoin fee estimate");
+                if (publicServer && error instanceof EstimateUnavailable) throw new Unavailable("Fee estimate unavailable");
                 throw error;
               }
               return cached;
@@ -12329,15 +12361,14 @@ zoo`.split("\n"));
       };
     } catch (e) {
       close();
-      const error = e instanceof Unavailable ? new Unavailable("Electrum connection failed") : new Error("Electrum connection failed");
+      const error = e instanceof Unavailable ? e : new Error("Electrum connection failed");
       throw Object.assign(error, { stage });
     }
   }
   function connect(coin, endpoint, timeout) {
     check(Object.hasOwn(defaults, coin));
     if (endpoint !== defaults[coin]) return electrum(coin, endpoint, false, timeout);
-    if (coin === "LTC") return publicLitecoin(null, timeout);
-    return electrum(coin, "wss://dex.paperclip-xbt.xyz/electrum/" + coin.toLowerCase(), true, timeout);
+    return publicWallet(coin, null, timeout);
   }
 
   // browser-net/transaction.mjs
@@ -12734,10 +12765,14 @@ zoo`.split("\n"));
           if (net.status) await net.status(key);
           const [utxos, , rate2] = await Promise.all([net.unspent(key), history(net, key, 128), net.rate()]);
           check(Array.isArray(utxos) && !utxos.length && integer(rate2, 1, 1e6));
-        } catch {
+        } catch (error) {
+          if (error instanceof Unavailable && endpoint === defaults[coin]) {
+            error.stage = "methods";
+            throw error;
+          }
           return { error: "Wallet request unavailable", stage: "methods" };
         }
-        return { height: chain.height, protocol: net.protocol };
+        return { height: chain.height, protocol: net.protocol, ...net.provider ? { provider: net.provider } : {} };
       }
       if (op === "previous") return await previous(net, chain, coin, txid, at, rewards, false);
       if (op === "used") {
@@ -13287,7 +13322,7 @@ zoo`.split("\n"));
     check((a ?? b)?.length === 0);
     const { servers = {} } = await (globalThis.browser ?? chrome).storage.local.get("servers");
     check(!servers.XBT || servers.XBT === defaults.XBT);
-    await walletServer("XBT", defaults.XBT, (net) => confirmQuietLock(net, reverse(key), lock2));
+    await independentXbtRead(a ? "Lazarus" : "Kilombino", (net) => confirmQuietLock(net, reverse(key), lock2));
     return [];
   }
   async function pendingTransactions(net, script, rows, confirmed, budget) {

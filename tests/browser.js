@@ -310,16 +310,18 @@ async () => {
       await rejects(()=>planTransfer(coin,keys,{...snap,rows:[rows[0],rows[0]]},recipient,"max",0));
     }
     stage="Public Electrum and direct private servers";
-    const originalFetch=globalThis.fetch, Socket=globalThis.WebSocket;
+    const originalFetch=globalThis.fetch, Socket=globalThis.WebSocket, now=Date.now;
     try{
       const {defaults,walletServer,wsURL}=await import("./browser-net/transport.mjs");
-      const {genesis}=await import("./browser-net/headers.mjs");
+      const {genesis,decode}=await import("./browser-net/headers.mjs");
       const header="00c0cd2f5020e5d6a59cf5acc8ab25e86ded4c3528c5216205ca01000000000000000000"+
         "317c696ea6df187e55b05be2146a5afffa3d3f7d9c23c8cec147d52d9f8b3e0ea6a6776a3d35021742202ecb";
       const xHeader="000000a0657e02138733654183a2c7320d85ca9d743fe139c4bb01000000000000000000"+
         "c137a8515a0f6b3aaf6049cc7611787c022ad523d51094be0a0363d0dc0bc7684dca936a4f8d001a5671798c84daeb49"+
         "4dca936a00000000b1ccf00d0300000000000000000000001e0300000000000000000000000000000000000068ac0e"+
         "000000000000000000000000000000000000000000000000000000000000000000";
+      const fixtureTime=(await decode("BTC",961640,header)).time;
+      Date.now=()=>fixtureTime*1000;
       let selected=header, negotiated="1.4", chunk, scriptRequests=0;
       const urls=[];
       let posts=0,http=0;
@@ -375,7 +377,7 @@ async () => {
         "ws://localhost.example:123","ws://localhost:123@other.test","ws://127.1:123","ws://localhost.:123",
         "ws://127.0.0.1:123/?secret","ws://192.168.1.1:50003","ws://[::]:123","ws://0.0.0.0:123"])
         await rejects(async()=>wsURL(url));
-    }finally{globalThis.fetch=originalFetch;globalThis.WebSocket=Socket}
+    }finally{globalThis.fetch=originalFetch;globalThis.WebSocket=Socket;Date.now=now}
     stage="compact input count";
     const walletScript=scripts.BTC[0][0].script;
     const many=Array.from({length:253},(_,vout)=>({vout,script:walletScript,txid:"11".repeat(32),amount:"5000",height:95}));
