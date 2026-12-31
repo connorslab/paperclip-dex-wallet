@@ -10,6 +10,7 @@ import {armed,fundedUtxo,privateEvm} from "./operator-peer.mjs";
 import {moneroSummary,publishMonero,checkMoneroPeer,confirmMoneroSweep} from "./operator-xmr.mjs";
 import {xmrFunding} from "./operator-xmr-wallet.mjs";
 export {checkedUnusedFunding} from "./operator-xmr-steps.mjs";
+import {currentReservations,withFundingInputs} from "./swap-inputs.mjs";
 import {quoteXmrChain,advanceXmrChain,pinnedLock,priorLockQuote} from "./operator-xmr-steps.mjs";
 import {quoteXmrEvm,advanceXmrEvm,expiredXmrEvmBid} from "./operator-xmr-evm-steps.mjs";
 
@@ -152,6 +153,8 @@ export async function quoteMonero(raw,row,account,reviewedFees,excluded,progress
   check(!(await moneroRow(s)).autoId);
   // Bound the wallet fee to 5% of the XMR leg and at most 0.01 XMR.
   const xmrFee=feeLimit(row);
+  if(s.stage==="draft"&&s.approved.kind===5&&s.approved.pay!=="XMR")
+    excluded??=await currentReservations();
   const chain=await (s.approved.kind===5?quoteXmrChain:quoteXmrEvm)(raw,s,account,s.approved.kind===5?excluded:reviewedFees);
   check((chain.returnOnly===true)===returnOnly(s)&&chain.offer===row.offer&&chain.bid===row.bid);
   let balance;
@@ -225,7 +228,7 @@ export async function approveMonero(raw,row,account,quote,live,excluded){
   });
   check((next.chain.returnOnly===true)===returnOnly(s));
   if(s.stage==="draft"&&!next.chain.returnOnly)
-    await publishMonero(raw,s,valid,()=>authorized(next.id,monitorUntil,before),authorize,grant);
+    await withFundingInputs(next,()=>publishMonero(raw,s,valid,()=>authorized(next.id,monitorUntil,before),authorize,grant));
   else await authorize();
 }
 export async function stopMonero(raw,row){

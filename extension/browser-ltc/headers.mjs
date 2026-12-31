@@ -6,8 +6,11 @@ import seed from "./seed.mjs";
 
 // Keep the original pin for historical settlement evidence. The newer
 // retarget boundary is also checked by walking forward from the original.
-export const START=3227616, RECENT=3235680, END=RECENT+10*2016-1;
-const RECENT_PIN="3a076d350659bb21304215d8afcf35d19d687aae03561395a0e2e6376914fffa";
+export const START=3227616, RECENT=3237696, END=RECENT+10*2016-1;
+const RECENT_PIN="c8fcaaa10b268dccb50e9ac561254a16d556e0e01cd09154f5f9d272822071df";
+const PREVIOUS=3235680;
+const PREVIOUS_PIN="3a076d350659bb21304215d8afcf35d19d687aae03561395a0e2e6376914fffa";
+export const checkpointFor=h=>h>=RECENT?RECENT:h>=PREVIOUS?PREVIOUS:START;
 const PIN="2faa8c391930b2d9071ca5f2066b55220f78aa5ae6fbef24738403e33f7bf6b9";
 const LIMIT=(1n<<236n)-1n, PERIOD=2016*150;
 
@@ -49,7 +52,7 @@ export async function verifyHeaders(net,at,now=Math.floor(Date.now()/1000)){
   const {height,tip}=net;
   check(integer(height,START,END)&&hash(tip)&&(at===undefined||integer(at,START,height)));
   const blocks=[];
-  const checkpoint=(at??height)>=RECENT?RECENT:START;
+  const checkpoint=checkpointFor(at??height);
   const base=checkpoint-11,from=START-11+seed.length;
   async function append(start,list){
     for(let i=0;i<list.length;i+=32){
@@ -90,6 +93,7 @@ export async function verifyHeaders(net,at,now=Math.floor(Date.now()/1000)){
     const h=base+i;
     check((!last||b.prev===last.digest)&&b.time<=now+7200);
     if(h===START)check(b.digest===PIN);
+    if(h===PREVIOUS)check(b.digest===PREVIOUS_PIN);
     if(h===RECENT)check(b.digest===RECENT_PIN);
     const parent=times.length===11?median(times):null;
     medians.push(parent);

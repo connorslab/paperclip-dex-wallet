@@ -29030,9 +29030,9 @@ zoo`.split("\n"));
     check7(Number.isSafeInteger(start) && start > 0 && start < 1e11, "Invalid chain time");
     const duration = input.duration ?? 86400;
     check7(Number.isSafeInteger(duration) && duration >= 14400 && duration <= 345600, "Invalid lock duration");
-    const deadline2 = input.deadline ?? start + 3600;
-    check7(Number.isSafeInteger(deadline2) && deadline2 > start + 1800 && deadline2 <= start + duration - 7200, "Invalid funding deadline");
-    return Object.freeze({ chain: chain2, owner, claimer: claimer2, claim, refund, atoms: atoms6, nonce, start, deadline: deadline2, duration });
+    const deadline3 = input.deadline ?? start + 3600;
+    check7(Number.isSafeInteger(deadline3) && deadline3 > start + 1800 && deadline3 <= start + duration - 7200, "Invalid funding deadline");
+    return Object.freeze({ chain: chain2, owner, claimer: claimer2, claim, refund, atoms: atoms6, nonce, start, deadline: deadline3, duration });
   }
   function create(input, abi2, provider) {
     return buildEngine(terms2(input), abi2, provider, chains[input.chain], false);
@@ -30997,10 +30997,10 @@ zoo`.split("\n"));
     check10(Number.isSafeInteger(start) && start > 0 && start <= now5 + 5);
     const times = [start + d, start + 2 * d, start + 3 * d], [first2, second, third] = times;
     const tuple = [t2.owner, t2.claimer, t2.claim, t2.refund, ...times, ...arc4 ? [] : [ZeroAddress], value2, t2.nonce];
-    const deadline2 = claim ? t2.deadline : Math.min(start + 7200 + confirmationAllowance(a.get), first2 - 7200);
+    const deadline3 = claim ? t2.deadline : Math.min(start + 7200 + confirmationAllowance(a.get), first2 - 7200);
     const swap = keccak256(AbiCoder.defaultAbiCoder().encode([abi2.getFunction("claim").inputs[0]], [tuple]));
     if (locking) {
-      check10(now5 - start < 60 && tx.data === abi2.encodeFunctionData("lock", [tuple, deadline2]));
+      check10(now5 - start < 60 && tx.data === abi2.encodeFunctionData("lock", [tuple, deadline3]));
       return;
     }
     if (claim) {
@@ -31008,9 +31008,9 @@ zoo`.split("\n"));
       check10(s.stage === "awaiting escrow release" && s.funding && m.length === 4 && m[3].signer === a.maker && m[3].dst === a.taker && hex2(notice[1]) === bid.id && text7(notice[2]) === t2.owner && times.every((v, i) => notice[3 + i] === BigInt(v)) && "0x" + hex2(notice[6]) === s.lock && notice[7] === BigInt(t2.deadline) && t2.deadline > start + 1800 && t2.deadline <= first2 - 7200 && (now5 < second - 3600 || now5 >= third));
     } else {
       const lock3 = s.ownerHistory.lock;
-      check10(lock3.hash === s.lock && lock3.chain === t2.chain && lock3.owner === t2.owner && lock3.swap === swap && lock3.start === start && lock3.deadline === deadline2 && t2.deadline === deadline2 && !s.ownerHistory[action] && (s.stage === "owner locked" && !s.ready && !s.ownerHistory.release || s.stage === "owner released" && word(s.ready) && s.ownerHistory.release.hash === s.ready && action === "refund"));
+      check10(lock3.hash === s.lock && lock3.chain === t2.chain && lock3.owner === t2.owner && lock3.swap === swap && lock3.start === start && lock3.deadline === deadline3 && t2.deadline === deadline3 && !s.ownerHistory[action] && (s.stage === "owner locked" && !s.ready && !s.ownerHistory.release || s.stage === "owner released" && word(s.ready) && s.ownerHistory.release.hash === s.ready && action === "refund"));
       if (action === "release") check10(now5 < first2 - 3600);
-      else check10(!s.ready && !s.funding && now5 >= deadline2 && now5 < first2 - 3600 || now5 >= second && now5 < third - 3600);
+      else check10(!s.ready && !s.funding && now5 >= deadline3 && now5 < first2 - 3600 || now5 >= second && now5 < third - 3600);
     }
     const data = action === "release" ? abi2.encodeFunctionData("setReady", [tuple]) : abi2.encodeFunctionData(action, [tuple, "0x" + hex2(k.share)]);
     check10(tx.data === data);
@@ -31948,11 +31948,11 @@ zoo`.split("\n"));
     }
   }
   function advance(s, { history: history2, review: review4, outbox = [] }, keys, now5) {
-    const { pins, next, deadline: deadline2 } = review4;
+    const { pins, next, deadline: deadline3 } = review4;
     const approved2 = { ...s.approved, ...pins };
     if (approved2.stockOffer && !s.messages) approved2.stockBid = history2[0].id;
     checkLocal(approved2, keys, s.account);
-    const result = { ...s, approved: approved2, messages: history2, outbox, fragments: [], deadline: deadline2, revision: s.revision + 1 };
+    const result = { ...s, approved: approved2, messages: history2, outbox, fragments: [], deadline: deadline3, revision: s.revision + 1 };
     if (next) {
       result.stage = next.fromTaker ? "needs contract" : "awaiting maker";
     } else {
@@ -32988,19 +32988,19 @@ zoo`.split("\n"));
   });
   function xmrFundingDeadline(start, duration, legacy2, advertised) {
     const latest = Math.min(start + 7200 + legacyAllowance, start + duration - 2 * margin2);
-    const deadline2 = advertised ?? (legacy2 ? latest : Math.min(start + 3600 + allowance, latest));
-    check19(positive3(deadline2) && deadline2 > start + 1800 && deadline2 <= latest, "funding deadline");
-    return deadline2;
+    const deadline3 = advertised ?? (legacy2 ? latest : Math.min(start + 3600 + allowance, latest));
+    check19(positive3(deadline3) && deadline3 > start + 1800 && deadline3 <= latest, "funding deadline");
+    return deadline3;
   }
-  function shape(c, start, deadline2) {
+  function shape(c, start, deadline3) {
     const { owner, claimer: claimer2, claim, refund, nonce, duration, arc: arc4, value: value2, contract } = c;
     check19(positive3(start) && start < 1e11, "start");
     const deadlines = [1, 2, 3].map((i) => start + i * duration);
-    deadline2 = xmrFundingDeadline(start, duration, c.legacyLock, deadline2);
+    deadline3 = xmrFundingDeadline(start, duration, c.legacyLock, deadline3);
     const tuple = [owner, claimer2, claim, refund, ...deadlines, ...arc4 ? [] : [ZeroAddress], value2, nonce];
     const type = contract.getFunction("claim").inputs[0];
     const id5 = keccak256(AbiCoder.defaultAbiCoder().encode([type], [tuple]));
-    return { start, deadline: deadline2, deadlines, tuple, id: id5 };
+    return { start, deadline: deadline3, deadlines, tuple, id: id5 };
   }
   function readNotice(row2, leader, follower, a) {
     const { bid, lock: duration } = a;
@@ -33055,10 +33055,10 @@ zoo`.split("\n"));
       const block = await req("eth_getBlockByNumber", receipt.blockNumber, false);
       const mined2 = Number(block.timestamp);
       const swap = shape(c, c.start ?? mined2, c.deadline);
-      const { id: id5, start, deadlines, deadline: deadline2 } = swap;
+      const { id: id5, start, deadlines, deadline: deadline3 } = swap;
       check19(start <= mined2 && mined2 <= finalized && block.hash === receipt.blockHash && block.number === receipt.blockNumber, "lock inclusion");
       await inclusion(req, c, lock3, arc4 ? "Locked" : "New", arc4 ? [id5] : [id5, swap.tuple], owner);
-      const e = await observe({ ...c, start, deadline: deadline2 }, abi2, provider, lock3, settlement2);
+      const e = await observe({ ...c, start, deadline: deadline3 }, abi2, provider, lock3, settlement2);
       check19(
         e.now === finalized && e.id === id5 && (!arc4 || e.payout?.toLowerCase() === arcPayout(id5)),
         "wrong escrow"
@@ -33066,7 +33066,7 @@ zoo`.split("\n"));
       const state = {
         id: id5,
         start,
-        deadline: deadline2,
+        deadline: deadline3,
         deadlines,
         finalized,
         lock: lock3,
@@ -33243,9 +33243,9 @@ zoo`.split("\n"));
           verifyXmr(request, receipt);
         }
         state = await read2();
-        const { stage, finalized, start, deadline: deadline2, deadlines: [first2, second, third] } = state;
+        const { stage, finalized, start, deadline: deadline3, deadlines: [first2, second, third] } = state;
         check19(stage === 1 || stage === 2, "already settled");
-        args = [shape(c, start, deadline2).tuple];
+        args = [shape(c, start, deadline3).tuple];
         if (release) {
           check19(stage === 1 && s.readySigned === false, "release stage");
           method = "setReady";
@@ -33469,16 +33469,16 @@ zoo`.split("\n"));
     return { fees: fees2, balanceWei };
   }
   async function verifyExpiredXmrEvmBid(raw, s, verifyProof2) {
-    const { approved: a, settlementAccount: d, messages, deadline: deadline2, xmrEvm: e } = s;
+    const { approved: a, settlementAccount: d, messages, deadline: deadline3, xmrEvm: e } = s;
     const owner = a.get === "XMR", role = owner ? "leader" : "follower", bid = messages[0];
-    check20(s.xmrVersion === 1 && s.network === "main-v1-" + layout(raw) && !s.historyOnly && !s.imported && a.kind === 7 && a.offer === s.offer && s.local === a.taker && a.bid === bid.id && messages.length === 5 && Number.isSafeInteger(deadline2) && deadline2 === bid.sent + 600 && now() >= deadline2 && s.acceptedAt === void 0 && s.joint === void 0 && s.readySigned === false && !s.lock && !s.notice && !s.start && !s.payment && !s.xmrTxid && !s.sweep && !s.settlement && !s.pendingTx && !s.transferPending && !s.ownerPending && !s.disclosed && !s.funding && !s.transferHistory && a[role]?.parent === a.bid && !a[owner ? "follower" : "leader"] && (owner ? a.claimer === void 0 : a.claimer === s.account) && s.account === d.address && d.chain === ((owner ? a.pay : a.get) === "ETH" ? 1 : 5042) && d.address === await settlementAddress(raw, d.chain, d.index));
+    check20(s.xmrVersion === 1 && s.network === "main-v1-" + layout(raw) && !s.historyOnly && !s.imported && a.kind === 7 && a.offer === s.offer && s.local === a.taker && a.bid === bid.id && messages.length === 5 && Number.isSafeInteger(deadline3) && deadline3 === bid.sent + 600 && now() >= deadline3 && s.acceptedAt === void 0 && s.joint === void 0 && s.readySigned === false && !s.lock && !s.notice && !s.start && !s.payment && !s.xmrTxid && !s.sweep && !s.settlement && !s.pendingTx && !s.transferPending && !s.ownerPending && !s.disclosed && !s.funding && !s.transferHistory && a[role]?.parent === a.bid && !a[owner ? "follower" : "leader"] && (owner ? a.claimer === void 0 : a.claimer === s.account) && s.account === d.address && d.chain === ((owner ? a.pay : a.get) === "ETH" ? 1 : 5042) && d.address === await settlementAddress(raw, d.chain, d.index));
     if (e) {
       check20(e.expiredBid === true && e.outcome === "unused" && e.terminal === "draft cancelled" && Object.keys(e.history).length === 0 && !s.outbox.length && s.route === "nostr-peer" && (e.attempt ? e.attempt.action === "withdraw" && e.attempt.nonce === 0 && ["evm withdraw pending", "evm withdraw submitted"].includes(s.stage) : s.stage === "evm unused deposit" && s.pending === false));
     } else check20(s.pending === false && [0, 5].includes(s.outbox.length) && (s.stage === "awaiting maker" && s.route === "nostr-peer" || s.stage === "draft" && !s.route));
     const signed2 = await reviewMoneroOffer({ ...a, id: s.offer }, s.offerEvent, a.maker, s.local, bid.sent);
     check20(Object.entries(signed2).every(([k, v]) => a[k] === v));
     const review4 = await inspectMoneroNegotiation(a, messages, bid.sent, verifyProof2);
-    check20(review4.deadline === deadline2 && review4.next?.type === 18 && !review4.next.fromTaker && review4.proofsChecked === 1 && review4.pins.bid === a.bid);
+    check20(review4.deadline === deadline3 && review4.next?.type === 18 && !review4.next.fromTaker && review4.proofsChecked === 1 && review4.pins.bid === a.bid);
     await withMoneroBidKeys(raw, s.nonce, s.offer, (keys) => {
       const point4 = (k) => Wn.Point.BASE.multiply(BigInt("0x" + hex2(k))).toHex();
       check20(hex2(secp256k1.getPublicKey(keys.identity)) === s.local && hex2(secp256k1.getPublicKey(keys.share)) === a[role].adaptor && point4(keys.share) === a[role].spend && point4(keys.view) === a[role].view);
@@ -34404,10 +34404,10 @@ zoo`.split("\n"));
   function shape2({ t: t2, a, abi: abi2, isArc, value: value2 }, start) {
     check23(time(start), "lock time");
     const deadlines = [1, 2, 3].map((i) => start + i * t2.duration);
-    const deadline2 = Math.min(start + 7200 + confirmationAllowance(a.get), deadlines[0] - 2 * margin3);
+    const deadline3 = Math.min(start + 7200 + confirmationAllowance(a.get), deadlines[0] - 2 * margin3);
     const tuple = [t2.owner, t2.claimer, t2.claim, t2.refund, ...deadlines, ...isArc ? [] : [ZeroAddress], value2, t2.nonce];
     const swap = keccak256(AbiCoder.defaultAbiCoder().encode([abi2.getFunction("claim").inputs[0]], [tuple]));
-    return { start, deadline: deadline2, deadlines: Object.freeze(deadlines), swap, tuple };
+    return { start, deadline: deadline3, deadlines: Object.freeze(deadlines), swap, tuple };
   }
   function ownerShape(s, view2, start) {
     return shape2(terms5(s, view2), start);
@@ -37990,6 +37990,47 @@ zoo`.split("\n"));
     }
   });
 
+  // swap-inputs.mjs
+  function reservedInputs(grants = {}, last) {
+    const used = /* @__PURE__ */ new Set();
+    const now5 = Date.now();
+    for (const [id5, grant] of Object.entries(grants)) if (grant.until > now5) {
+      const check42 = last?.activity?.[id5], unused2 = check42?.unused, q = grant.chain;
+      if (last?.complete === true && last.locked === false && check42?.verified === true && unused2 && grant.id === id5 && grant.mode === "completion" && !grant.outpoints && q?.role === "leader" && q.get === "XMR" && q.pay === unused2.pay && q.bid === unused2.bid && q.offer === unused2.offer && grant.until === unused2.until && Number.isSafeInteger(unused2.at) && unused2.at <= now5 && now5 - unused2.at < 3e5 && same9(points(grant), unused2.points)) continue;
+      for (const id6 of points(grant)) used.add(id6);
+    }
+    return used;
+  }
+  async function currentReservations() {
+    const { lockGrants, lastSwapCheck } = await chrome.storage.session.get(["lockGrants", "lastSwapCheck"]);
+    return reservedInputs(lockGrants, lastSwapCheck);
+  }
+  async function withFundingInputs(quote2, submit) {
+    const ids = points(quote2);
+    if (!ids.length) return submit();
+    if (ids.length > 32 || new Set(ids).size !== ids.length) throw Error("inputs");
+    async function take(i) {
+      if (i === ids.length) {
+        const used = await currentReservations();
+        if (ids.some((id5) => used.has(id5))) throw Error("reserved");
+        return submit();
+      }
+      return navigator.locks.request("paperclip-input-" + ids[i], { ifAvailable: true }, (lock3) => {
+        if (!lock3) throw Error("reserved");
+        return take(i + 1);
+      });
+    }
+    return take(0);
+  }
+  var outpoints, points, same9;
+  var init_swap_inputs = __esm({
+    "swap-inputs.mjs"() {
+      outpoints = (input) => input ? (input.inputs ?? [input]).map((r) => r.txid + ":" + r.vout) : [];
+      points = (q) => q.outpoints ?? outpoints(q.chain?.input);
+      same9 = (a, b2) => JSON.stringify(a) === JSON.stringify(b2);
+    }
+  });
+
   // operator-auto-evm.mjs
   var operator_auto_evm_exports = {};
   __export(operator_auto_evm_exports, {
@@ -38057,12 +38098,12 @@ zoo`.split("\n"));
       new Uint8Array(await crypto.subtle.digest("SHA-256", bytes8)),
       (b2) => b2.toString(16).padStart(2, "0")
     ).join("");
-    check33(valid() && same9(s, await operatorSession(raw, s.offer)));
+    check33(valid() && same10(s, await operatorSession(raw, s.offer)));
     return navigator.locks.request("paperclip-wallet-view", async () => {
       const session9 = chrome.storage.session;
       const { lockGrants, viewUntil, swapUnlock } = await session9.get(["lockGrants", "viewUntil", "swapUnlock"]);
       const current7 = lockGrants?.[row2.autoId], now5 = Date.now();
-      check33(valid() && now5 < review4.expires && swapUnlock && viewUntil > now5 && current7 && same9(current7, grant));
+      check33(valid() && now5 < review4.expires && swapUnlock && viewUntil > now5 && current7 && same10(current7, grant));
       const retries2 = current7.evmRetry ??= {}, prior = retries2[action];
       check33(!prior || prior.pin === pin3 && Number.isSafeInteger(prior.attempts) && prior.attempts > 0 && Number.isSafeInteger(prior.next) && now5 >= prior.next);
       const attempts = Math.min(5, (prior?.attempts ?? 0) + 1);
@@ -38105,7 +38146,7 @@ zoo`.split("\n"));
         }
         const prior = grant.evmRetry?.[payout ? "payout" : transfer2.action];
         if (prior && Date.now() < prior.next) return;
-        check33(same9(s, await operatorSession(raw, offer)) && valid());
+        check33(same10(s, await operatorSession(raw, offer)) && valid());
       }
     }
     if (paying && ["awaiting maker", "escrow review"].includes(stage) && s.deadline < Math.floor(Date.now() / 1e3)) {
@@ -38145,7 +38186,7 @@ zoo`.split("\n"));
       check33(p.action === action && p.retry === !!transfer2 && p.address === d.address && p.chain === d.chain && p.asset === asset && gas(p.fees, limit2) === amount5(p.gasCost));
       if (transfer2) {
         const old = transfer2.review;
-        check33(p.hash === transfer2.hash && (!old.retry || old.hash === p.hash) && Number.isSafeInteger(p.nonce) && p.nonce >= 0 && Number.isSafeInteger(p.index) && p.index === d.index && ["nonce", "address", "destination", "amount", "chain", "asset", "index", "gasCost"].every((k) => p[k] === old[k]) && same9(p.fees, old.fees));
+        check33(p.hash === transfer2.hash && (!old.retry || old.hash === p.hash) && Number.isSafeInteger(p.nonce) && p.nonce >= 0 && Number.isSafeInteger(p.index) && p.index === d.index && ["nonce", "address", "destination", "amount", "chain", "asset", "index", "gasCost"].every((k) => p[k] === old[k]) && same10(p.fees, old.fees));
       }
       if (paying) payerReserve(s, grant, amount5(p.gasCost));
       if (action === "fee") {
@@ -38179,16 +38220,16 @@ zoo`.split("\n"));
       return owner("lock", await plan2("lock", archive));
     }
     if (stage !== "owner locked" && stage !== "owner released") return;
-    const now5 = Math.floor(Date.now() / 1e3), { start, duration, deadline: deadline2 } = s.arc;
+    const now5 = Math.floor(Date.now() / 1e3), { start, duration, deadline: deadline3 } = s.arc;
     const first2 = start + duration, locked3 = stage === "owner locked";
-    check33(Number.isSafeInteger(start) && Number.isSafeInteger(deadline2) && duration === a.lock && start < deadline2 && deadline2 < first2 && s.ownerHistory.lock.hash === s.lock);
+    check33(Number.isSafeInteger(start) && Number.isSafeInteger(deadline3) && duration === a.lock && start < deadline3 && deadline3 < first2 && s.ownerHistory.lock.hash === s.lock);
     const delivery = s.ownerNotice?.delivery;
-    if (locked3 && !delivery && now5 < deadline2) {
+    if (locked3 && !delivery && now5 < deadline3) {
       const p = await plan2("notice");
       check33(p.lock === s.lock && p.eventId && Date.now() < p.expires);
       return execute3("notice", p);
     }
-    const early = locked3 && s.xbtAnchor && !s.ready && !s.funding && now5 >= deadline2 && now5 < first2 - 3600;
+    const early = locked3 && s.xbtAnchor && !s.ready && !s.funding && now5 >= deadline3 && now5 < first2 - 3600;
     const late = now5 >= first2 + duration && now5 < first2 + 2 * duration - 3600;
     if (locked3 && delivery && now5 < first2 - 3600) {
       let release;
@@ -38196,7 +38237,7 @@ zoo`.split("\n"));
         release = await plan2("release");
       } catch (error) {
         if (!valid()) throw error;
-        if (!point4 && delivery.status === "uncertain" && Date.now() < deadline2 * 1e3 && !s.ready && !s.funding && !s.ownerHistory.release && !s.ownerHistory.refund && Date.now() < (s.ownerNotice.event?.created_at + 600) * 1e3) {
+        if (!point4 && delivery.status === "uncertain" && Date.now() < deadline3 * 1e3 && !s.ready && !s.funding && !s.ownerHistory.release && !s.ownerHistory.refund && Date.now() < (s.ownerNotice.event?.created_at + 600) * 1e3) {
           try {
             return await status();
           } catch {
@@ -38216,7 +38257,7 @@ zoo`.split("\n"));
         return status();
       }
       const { finalized, xbtScan } = refund.plan;
-      if (early) check33(finalized >= deadline2 && xbtScan?.observed >= deadline2 * 1e3 && xbtScan[a.get]?.chain === a.get && xbtScan[a.get].headerVerified === true && xbtScan[a.get].matches.length === 0 && xbtScan[a.get].anchor.height === s.xbtAnchor.height && xbtScan[a.get].anchor.hash === s.xbtAnchor.hash);
+      if (early) check33(finalized >= deadline3 && xbtScan?.observed >= deadline3 * 1e3 && xbtScan[a.get]?.chain === a.get && xbtScan[a.get].headerVerified === true && xbtScan[a.get].matches.length === 0 && xbtScan[a.get].anchor.height === s.xbtAnchor.height && xbtScan[a.get].anchor.hash === s.xbtAnchor.hash);
       else check33(finalized >= first2 + duration);
       return owner("refund", refund);
     }
@@ -38233,7 +38274,7 @@ zoo`.split("\n"));
     check33(retry() && p.offer === s.offer && p.revision === s.revision && p.lock === s.lock && p.mid === mid && p.eventId === event2.id && Date.now() < p.expires);
     return executeAction(raw, row2, retry, "notice", p);
   }
-  var check33, wei, same9;
+  var check33, wei, same10;
   var init_operator_auto_evm = __esm({
     "operator-auto-evm.mjs"() {
       init_delegation();
@@ -38247,7 +38288,7 @@ zoo`.split("\n"));
         if (!ok) throw Error("Automatic settlement unavailable");
       };
       wei = 10000000000n;
-      same9 = (a, b2) => JSON.stringify(a) === JSON.stringify(b2);
+      same10 = (a, b2) => JSON.stringify(a) === JSON.stringify(b2);
     }
   });
 
@@ -38313,13 +38354,13 @@ zoo`.split("\n"));
     check34(valid() && await authorize2(raw, account7, review4, valid) === kind + " signed");
     const signed2 = await signedReview(raw, r.offer);
     const saved = await operatorSession(raw, r.offer);
-    check34(valid() && !signed2.retry && signed2.revision === r.revision + 1 && saved.revision === signed2.revision && saved.stage === kind + " signed" && same10(review4.plan, signed2.plan) && same10(signed2.plan, saved.pendingTx.plan) && signed2.txid === saved.pendingTx.txid && transaction(unhex(saved.pendingTx.raw)).id === signed2.txid && (expected === void 0 || expected === signed2.txid));
+    check34(valid() && !signed2.retry && signed2.revision === r.revision + 1 && saved.revision === signed2.revision && saved.stage === kind + " signed" && same11(review4.plan, signed2.plan) && same11(signed2.plan, saved.pendingTx.plan) && signed2.txid === saved.pendingTx.txid && transaction(unhex(saved.pendingTx.raw)).id === signed2.txid && (expected === void 0 || expected === signed2.txid));
     await rememberSigned?.(saved.pendingTx);
     const archive = await backup2(raw);
-    check34(archive instanceof Blob && archive.size > 60 && archive.size <= backupLimit && same10(saved, await operatorSession(raw, r.offer)) && valid());
+    check34(archive instanceof Blob && archive.size > 60 && archive.size <= backupLimit && same11(saved, await operatorSession(raw, r.offer)) && valid());
     return authorize2(raw, account7, signed2, valid, archive, row2.autoId);
   }
-  var actions, check34, same10, evmHash;
+  var actions, check34, same11, evmHash;
   var init_operator_auto_utxo = __esm({
     "operator-auto-utxo.mjs"() {
       init_operator_peer();
@@ -38339,7 +38380,7 @@ zoo`.split("\n"));
       check34 = (ok) => {
         if (!ok) throw Error("Automatic UTXO settlement unavailable");
       };
-      same10 = (a, b2) => JSON.stringify(a) === JSON.stringify(b2);
+      same11 = (a, b2) => JSON.stringify(a) === JSON.stringify(b2);
       evmHash = (value2) => typeof value2 === "string" && /^0x[0-9a-f]{64}$/.test(value2) && BigInt(value2) > 0n;
     }
   });
@@ -38474,7 +38515,7 @@ zoo`.split("\n"));
       if (["ETH", "USDC"].includes(row2.pay)) return { ...cost, id: id5, payoutLimit, until: Date.now() + 6e4 };
       gasLimit = cost.gasLimit;
     }
-    const q = await checkBidFunds(raw, row2.offer, account7, row2.revision, progress, excluded, batch);
+    const q = await checkBidFunds(raw, row2.offer, account7, row2.revision, progress, excluded ?? await currentReservations(), batch);
     return {
       id: id5,
       payoutLimit,
@@ -38529,7 +38570,7 @@ zoo`.split("\n"));
       await saveApproval(raw, queued, quote2.id, lockGrants[quote2.id]);
       await session5().set({ lockGrants });
     });
-    await deliver(raw, row2.offer, {
+    await withFundingInputs(next, () => deliver(raw, row2.offer, {
       offer: row2.offer,
       event: row2.event,
       revision: row2.revision,
@@ -38537,7 +38578,7 @@ zoo`.split("\n"));
       expires,
       xbtAnchor,
       onQueued
-    }, valid);
+    }, valid));
   }
   async function completionQuote(raw, row2, live2) {
     const s = await operatorSession(raw, row2.offer);
@@ -38807,6 +38848,7 @@ zoo`.split("\n"));
       init_operator_peer();
       init_operator_settle();
       init_transaction();
+      init_swap_inputs();
       check35 = (ok) => {
         if (!ok) throw Error("Automatic lock unavailable");
       };
@@ -39364,7 +39406,7 @@ zoo`.split("\n"));
       sequence: tx.sequence
     };
   }
-  function deadline(c, kind) {
+  function deadline2(c, kind) {
     if (kind === "contract" || kind === "refundReply" || kind === "lock")
       check36(now4() < c.s.messages[0].sent + 600, "bid expired before funding");
     if (c.observed !== void 0) fresh4(c.observed);
@@ -39372,7 +39414,7 @@ zoo`.split("\n"));
   async function prepare4(raw, c, kind, io2) {
     await bind(raw, c, io2, kind === "contract");
     const { role, t: t2, payloads } = c;
-    deadline(c, kind);
+    deadline2(c, kind);
     if (kind === "contract" || kind === "lock") return fundingPlan2(raw, c, io2, kind);
     const leader = role === "leader";
     if (kind === "refundReply" || kind === "claimNotice") {
@@ -39406,12 +39448,12 @@ zoo`.split("\n"));
   async function planXmrChain(raw, session9, kind, io2) {
     const c = context(session9);
     const plan2 = await prepare4(raw, c, kind, io2);
-    deadline(c, kind);
+    deadline2(c, kind);
     return plan2;
   }
   async function current6(c, kind, recheck, phase) {
     check36(typeof recheck === "function" && await recheck(c.s.revision, c.a.bid, kind, phase) === true, "approval or revision changed");
-    deadline(c, kind);
+    deadline2(c, kind);
   }
   async function sign3(raw, c, plan2, keys) {
     const { kind, funding: f2, expectedTxid } = plan2;
@@ -39509,11 +39551,11 @@ zoo`.split("\n"));
     priorLockQuote: () => priorLockQuote,
     quoteXmrChain: () => quoteXmrChain
   });
-  function same11(a, b2) {
+  function same12(a, b2) {
     if (a === b2) return true;
     if (!a || !b2 || typeof a !== "object" || typeof b2 !== "object" || Array.isArray(a) !== Array.isArray(b2)) return false;
     const keys = Object.keys(a);
-    return keys.length === Object.keys(b2).length && keys.every((k) => Object.hasOwn(b2, k) && same11(a[k], b2[k]));
+    return keys.length === Object.keys(b2).length && keys.every((k) => Object.hasOwn(b2, k) && same12(a[k], b2[k]));
   }
   async function endpoint3(coin) {
     const { servers = {} } = await local4().get("servers");
@@ -39612,13 +39654,13 @@ zoo`.split("\n"));
   }
   async function quoteXmrChain(raw, session9, account7, excluded) {
     const s = structuredClone(session9), { coin, leader } = terms8(raw, s);
-    check37(same11(s, await operatorSession(raw, s.offer)), "stale quote");
+    check37(same12(s, await operatorSession(raw, s.offer)), "stale quote");
     const server = await endpoint3(coin);
     const io2 = sources3(server);
     if (excluded) io2.available = (coin2, input2) => !excluded.has(input2.txid + ":" + input2.vout) && available2(coin2, input2);
     const input = leader ? s.funding ?? await selectXmrFunding(raw, s, io2) : null;
     const q = await preview(raw, s, input);
-    check37(q.server === server && q.fingerprint === account7.fingerprint && same11(s, await operatorSession(raw, s.offer)), "quote changed");
+    check37(q.server === server && q.fingerprint === account7.fingerprint && same12(s, await operatorSession(raw, s.offer)), "quote changed");
     return q;
   }
   function pinnedLock(s) {
@@ -39641,7 +39683,7 @@ zoo`.split("\n"));
     const { kind } = plan2;
     check37(plan2.coin === q.coin && plan2.offer === q.offer && plan2.bid === q.bid && plan2.role === q.role && String(plan2.feeRate) === q.feeRate, "wrong chain plan");
     if (kind === "contract" || kind === "lock") {
-      check37(q.role === "leader" && same11(plan2.funding, q.input) && plan2.fee === q.fundingFee && plan2.amount === q.amount && plan2.refundDestination === q.script.slice(4), "funding cap");
+      check37(q.role === "leader" && same12(plan2.funding, q.input) && plan2.fee === q.fundingFee && plan2.amount === q.amount && plan2.refundDestination === q.script.slice(4), "funding cap");
     } else {
       const spend2 = kind === "refundReply" ? "refund" : ["xmrLock", "release", "claimNotice"].includes(kind) ? "claim" : kind;
       check37(
@@ -39697,7 +39739,7 @@ zoo`.split("\n"));
     const { input, txid: txid2, height } = candidate;
     const { tx, proof } = await confirmedInputSpend2(coin, input, txid2, height, native3);
     if (tx.id === s.lock || tx.outputs.some((o) => hex2(o.script) === lock3.script) || !live2() || (await scriptHistory(q, lock3.script)).length) return false;
-    check37(live2() && await endpoint3(coin) === q.server && same11(s, await operatorSession(raw, s.offer)) && seconds() >= s.deadline && live2(), "stale funding check");
+    check37(live2() && await endpoint3(coin) === q.server && same12(s, await operatorSession(raw, s.offer)) && seconds() >= s.deadline && live2(), "stale funding check");
     await operatorSession(raw, s.offer, {
       ...s,
       stage: "funding expired",
@@ -39711,7 +39753,7 @@ zoo`.split("\n"));
   }
   function checkedUnusedFunding(s, grant, now5 = Date.now()) {
     const at = s?.inputsUnspentAt, a = s?.approved, q = grant?.chain;
-    if (s?.fundingClosed !== true || s.lockObserved || s.historyOnly || s.imported || s.pending || s.stage !== "chain lock pending" || s.route !== "nostr-peer" || s.receipt !== "Submission uncertain" || s.chainTx?.lock?.state !== "uncertain" || !s.lock || s.chainTx.lock.txid !== s.lock || Object.keys(s.chainTx).length !== 1 || s.lockDepth || s.xmrTxid || s.payment || s.outbox?.length || a?.kind !== 5 || a.get !== "XMR" || !["BTC", "XBT", "LTC"].includes(a.pay) || !s.funding || !q || q.bid !== a.bid || q.offer !== s.offer || q.pay !== a.pay || !same11(q.input, s.funding) || !Number.isSafeInteger(s.deadline) || s.deadline <= 0 || !Number.isSafeInteger(at) || at < s.deadline * 1e3 || at > now5 || now5 - at >= 3e5) return;
+    if (s?.fundingClosed !== true || s.lockObserved || s.historyOnly || s.imported || s.pending || s.stage !== "chain lock pending" || s.route !== "nostr-peer" || s.receipt !== "Submission uncertain" || s.chainTx?.lock?.state !== "uncertain" || !s.lock || s.chainTx.lock.txid !== s.lock || Object.keys(s.chainTx).length !== 1 || s.lockDepth || s.xmrTxid || s.payment || s.outbox?.length || a?.kind !== 5 || a.get !== "XMR" || !["BTC", "XBT", "LTC"].includes(a.pay) || !s.funding || !q || q.bid !== a.bid || q.offer !== s.offer || q.pay !== a.pay || !same12(q.input, s.funding) || !Number.isSafeInteger(s.deadline) || s.deadline <= 0 || !Number.isSafeInteger(at) || at < s.deadline * 1e3 || at > now5 || now5 - at >= 3e5) return;
     const points2 = (q.input.inputs ?? [q.input]).map((i) => i.txid + ":" + i.vout);
     return { bid: a.bid, offer: s.offer, pay: a.pay, at, until: grant.until, points: points2 };
   }
@@ -39720,7 +39762,7 @@ zoo`.split("\n"));
     const { chain: q, xmrFee } = structuredClone(grant);
     const { leader, coin } = terms8(raw, s);
     check37(
-      live2() === true && s.route === "nostr-peer" && s.outbox.length === 0 && atoms5(xmrFee) && BigInt(xmrFee) <= 10000000000n && same11(q, await preview(raw, s, q.input)) && (!s.funding || same11(s.funding, q.input)),
+      live2() === true && s.route === "nostr-peer" && s.outbox.length === 0 && atoms5(xmrFee) && BigInt(xmrFee) <= 10000000000n && same12(q, await preview(raw, s, q.input)) && (!s.funding || same12(s.funding, q.input)),
       "changed grant or journal"
     );
     const io2 = sources3(q.server);
@@ -39732,7 +39774,7 @@ zoo`.split("\n"));
       payMonero: payMonero2
     } = await Promise.resolve().then(() => (init_operator_xmr(), operator_xmr_exports));
     async function current7() {
-      check37(live2() === true && same11(s, await operatorSession(raw, s.offer)) && await endpoint3(coin) === q.server && live2() === true, "grant or revision expired");
+      check37(live2() === true && same12(s, await operatorSession(raw, s.offer)) && await endpoint3(coin) === q.server && live2() === true, "grant or revision expired");
       return true;
     }
     async function save2(fields2) {
@@ -39793,7 +39835,7 @@ zoo`.split("\n"));
       if (funding4) {
         ({ plan: p, signed: signed2 } = await prepareXmrFunding(raw, s, io2, (review4) => {
           checkPlan(review4, q);
-          if (old) check37(same11({ ...old.plan, revision: s.revision }, review4), "changed funding plan");
+          if (old) check37(same12({ ...old.plan, revision: s.revision }, review4), "changed funding plan");
           return guard;
         }));
       } else {
@@ -39805,7 +39847,7 @@ zoo`.split("\n"));
         "signed transaction mismatch"
       );
       const prepared2 = funding4 && (!old || old.state === "prepared");
-      if (old) check37((prepared2 || old.state === "uncertain") && old.raw === signed2.raw && old.txid === signed2.txid && same11({ ...old.plan, revision: p.revision }, p), "different retry transaction");
+      if (old) check37((prepared2 || old.state === "uncertain") && old.raw === signed2.raw && old.txid === signed2.txid && same12({ ...old.plan, revision: p.revision }, p), "different retry transaction");
       const record = { ...signed2, plan: p, state: prepared2 ? "prepared" : "uncertain" };
       if (!old || !funding4) await save2({
         chainTx: { ...s.chainTx, [kind]: record },
@@ -39819,7 +39861,7 @@ zoo`.split("\n"));
       await guard();
       if (kind === "claim") await ready(s);
       const fresh6 = await plan2(kind);
-      check37(same11({ ...p, revision: s.revision }, fresh6), "changed chain after backup");
+      check37(same12({ ...p, revision: s.revision }, fresh6), "changed chain after backup");
       if (funding4) {
         await guard();
         check37(seconds() < s.deadline, "funding deadline");
@@ -40141,7 +40183,7 @@ zoo`.split("\n"));
     let grant = s.resumeApproval;
     const migrate = grant === void 0 && pinnedLock(s);
     if (migrate) grant = { id: id5, until, mode: "completion", chain: await priorLockQuote(raw, s), xmrFee: feeLimit(current7) };
-    check38(grant?.id === id5 && grant.mode === "completion" && grant.until === until && Number.isSafeInteger(until) && grant.chain.offer === s.offer && grant.chain.bid === current7.bid && !grant.chain.returnOnly && grant.xmrFee === feeLimit(current7) && same12(s, await operatorSession(raw, s.offer)));
+    check38(grant?.id === id5 && grant.mode === "completion" && grant.until === until && Number.isSafeInteger(until) && grant.chain.offer === s.offer && grant.chain.bid === current7.bid && !grant.chain.returnOnly && grant.xmrFee === feeLimit(current7) && same13(s, await operatorSession(raw, s.offer)));
     return navigator.locks.request("paperclip-wallet-view", async () => {
       const { lockGrants = {}, swapUnlock: v, viewUntil } = await session6().get(["lockGrants", "swapUnlock", "viewUntil"]);
       const valid = () => live2() && v && v.id === login.id && String(v.iv) === String(login.iv) && viewUntil > Date.now() && until > Date.now();
@@ -40162,6 +40204,8 @@ zoo`.split("\n"));
     if (s.stage === "draft" && !returnOnly(s)) check38(!startRestriction(s.approved));
     check38(!(await moneroRow(s)).autoId);
     const xmrFee = feeLimit(row2);
+    if (s.stage === "draft" && s.approved.kind === 5 && s.approved.pay !== "XMR")
+      excluded ??= await currentReservations();
     const chain2 = await (s.approved.kind === 5 ? quoteXmrChain : quoteXmrEvm)(raw, s, account7, s.approved.kind === 5 ? excluded : reviewedFees);
     check38(chain2.returnOnly === true === returnOnly(s) && chain2.offer === row2.offer && chain2.bid === row2.bid);
     let balance;
@@ -40177,7 +40221,7 @@ zoo`.split("\n"));
     const { chain: chain2 } = quote2, d = row2.settlementAccount;
     check38(login && row2.monero && row2.stage === "draft" && row2.approvals && !row2.route && !row2.historyOnly && !row2.returnOnly && !chain2.returnOnly && !chain2.unsettled && chain2.nonce === 0 && d?.address === chain2.address && d.external === chain2.external && d.chain === chain2.chain && BigInt(chain2.shortfall) > 0n && BigInt(chain2.available) + BigInt(chain2.shortfall) === BigInt(chain2.required));
     const fresh6 = await quoteMonero(raw, row2, null, chain2);
-    check38(fresh6.id === quote2.id && same12(fresh6.chain, chain2) && fresh6.xmrFee === quote2.xmrFee && fresh6.xmrRequired === quote2.xmrRequired && (row2.pay !== "XMR" || fresh6.xmrShortfall === "0" && quote2.xmrShortfall === "0"));
+    check38(fresh6.id === quote2.id && same13(fresh6.chain, chain2) && fresh6.xmrFee === quote2.xmrFee && fresh6.xmrRequired === quote2.xmrRequired && (row2.pay !== "XMR" || fresh6.xmrShortfall === "0" && quote2.xmrShortfall === "0"));
     return {
       monero: true,
       id: quote2.id,
@@ -40209,7 +40253,7 @@ zoo`.split("\n"));
     const valid = () => live2() && Date.now() < quote2.until;
     check38(before && valid());
     const next = await quoteMonero(raw, row2, account7, quote2.chain, excluded);
-    check38(next.id === quote2.id && next.xmrFee === quote2.xmrFee && same12(next.chain, quote2.chain) && (next.chain.shortfall ?? "0") === "0" && valid());
+    check38(next.id === quote2.id && next.xmrFee === quote2.xmrFee && same13(next.chain, quote2.chain) && (next.chain.shortfall ?? "0") === "0" && valid());
     const s = await operatorSession(raw, row2.offer);
     matches2(raw, s, row2);
     if (s.stage === "draft" && s.approved.pay === "XMR" && next.chain.returnOnly !== true)
@@ -40221,7 +40265,7 @@ zoo`.split("\n"));
     const authorize3 = () => navigator.locks.request("paperclip-wallet-view", async () => {
       const { swapUnlock: v, viewUntil, lockGrants = {} } = await session6().get(["swapUnlock", "viewUntil", "lockGrants"]);
       check38(valid() && v && v.id === before.id && String(v.iv) === String(before.iv) && viewUntil > Date.now() && (!lockGrants[next.id] || next.chain.returnOnly && lockGrants[next.id].until <= Date.now()));
-      if (!next.chain.returnOnly && !same12(s.resumeApproval, grant)) {
+      if (!next.chain.returnOnly && !same13(s.resumeApproval, grant)) {
         s.resumeApproval = grant;
         await operatorSession(raw, s.offer, s);
         check38(valid());
@@ -40231,7 +40275,7 @@ zoo`.split("\n"));
     });
     check38(next.chain.returnOnly === true === returnOnly(s));
     if (s.stage === "draft" && !next.chain.returnOnly)
-      await publishMonero(raw, s, valid, () => authorized(next.id, monitorUntil, before), authorize3, grant);
+      await withFundingInputs(next, () => publishMonero(raw, s, valid, () => authorized(next.id, monitorUntil, before), authorize3, grant));
     else await authorize3();
   }
   async function stopMonero(raw, row2) {
@@ -40264,7 +40308,7 @@ zoo`.split("\n"));
     if (s.outbox.length) {
       const event2 = s.outbox[0];
       if (s.stage === "contract notice" && s.acceptedAt && s.outbox.length === 1 && Number.isSafeInteger(event2.created_at) && Date.now() >= (event2.created_at + 3600) * 1e3) {
-        check38(await permitted() && same12(s, await operatorSession(raw, s.offer)) && valid());
+        check38(await permitted() && same13(s, await operatorSession(raw, s.offer)) && valid());
         s.expiredNotice = event2.id;
         s.outbox = [];
         s.receipt = "Notice expired \xB7 Checking settlement";
@@ -40278,7 +40322,7 @@ zoo`.split("\n"));
     const advance2 = s.approved.kind === 5 ? advanceXmrChain : advanceXmrEvm;
     return advance2(raw, s, grant, valid);
   }
-  var check38, same12, session6, finished, returnOnly;
+  var check38, same13, session6, finished, returnOnly;
   var init_operator_xmr_auto = __esm({
     "operator-xmr-auto.mjs"() {
       init_lock_policy();
@@ -40291,12 +40335,13 @@ zoo`.split("\n"));
       init_operator_xmr();
       init_operator_xmr_wallet();
       init_operator_xmr_steps();
+      init_swap_inputs();
       init_operator_xmr_steps();
       init_operator_xmr_evm_steps();
       check38 = (ok) => {
         if (!ok) throw Error("Monero settlement unavailable");
       };
-      same12 = (a, b2) => JSON.stringify(a) === JSON.stringify(b2);
+      same13 = (a, b2) => JSON.stringify(a) === JSON.stringify(b2);
       session6 = () => chrome.storage.session;
       finished = (s) => s.stage === "funding expired" || s.stage === "draft cancelled" || s.stage === "counterparty swipe" || (s.approved.kind === 7 ? s.evmComplete === true : s.stage === "recovered" || s.stage === s.approved.get + " received");
       returnOnly = (s) => s?.approved?.kind === 7 && (s.xmrEvm?.expiredBid === true || expiredXmrEvmBid(s));
@@ -40597,7 +40642,7 @@ zoo`.split("\n"));
     if (result.confirmations >= 10) s.stage = s.approved.kind === 7 ? "evm payout" : s.approved.get === "XMR" ? "XMR received" : "recovered";
     return save(raw, s, live2);
   }
-  var check39, native4, io, same13, alive, intentFields;
+  var check39, native4, io, same14, alive, intentFields;
   var init_operator_xmr = __esm({
     "operator-xmr.mjs"() {
       init_listing();
@@ -40621,8 +40666,8 @@ zoo`.split("\n"));
       };
       native4 = (msg) => globalThis.paperclip.dispatch(msg);
       io = () => ({ now: seconds(), verifyProof: verifyLocalProof, prover: native4 });
-      same13 = (a, b2) => JSON.stringify(a) === JSON.stringify(b2);
-      alive = async (raw, s, live2) => !s.historyOnly && live2() && same13(s, await operatorSession(raw, s.offer)) && live2();
+      same14 = (a, b2) => JSON.stringify(a) === JSON.stringify(b2);
+      alive = async (raw, s, live2) => !s.historyOnly && live2() && same14(s, await operatorSession(raw, s.offer)) && live2();
       intentFields = /* @__PURE__ */ new Set([
         "offer",
         "offerEvent",
@@ -40751,11 +40796,11 @@ zoo`.split("\n"));
     check40(a.kind === 7 && isUtxoChain(paying ? a.get : a.pay) && (paying || ["ETH", "USDC"].includes(a.get)));
     return paying;
   }
-  function fundingCutoff(deadline2, firstTimeout, coin = "XBT") {
+  function fundingCutoff(deadline3, firstTimeout, coin = "XBT") {
     const local6 = confirmationAllowance(coin), margin5 = 3600;
     const target = coin === "LTC" ? 150 : 600;
     const maker = Math.floor((6 + 2 * Math.sqrt(6)) * target);
-    return Math.min(deadline2 - maker, firstTimeout - 2 * margin5 - local6) - 120;
+    return Math.min(deadline3 - maker, firstTimeout - 2 * margin5 - local6) - 120;
   }
   function sendBy(s) {
     const arc4 = s.arc;
@@ -41038,9 +41083,9 @@ zoo`.split("\n"));
       } else {
         check40(!evmPayer(a) && s.stage === "awaiting escrow" && s.messages.length === 4);
         const f2 = decode(msg.payload, 19, "bbiiibi");
-        const owner = string(f2[2]).toLowerCase(), start = Number(f2[3]) - a.lock, deadline2 = Number(f2[7]);
-        check40(hex2(f2[1]) === bid && /^0x[0-9a-f]{40}$/.test(owner) && BigInt(owner) > 0n && owner !== a.destination && f2[6].length === 32 && Number.isSafeInteger(start) && start >= s.deadline - 660 && start <= now5 + 60 && f2[4] - f2[3] === BigInt(a.lock) && f2[5] - f2[4] === BigInt(a.lock) && deadline2 > start + 1800 && deadline2 <= start + a.lock - 7200);
-        Object.assign(s.arc, { owner, start, deadline: deadline2 });
+        const owner = string(f2[2]).toLowerCase(), start = Number(f2[3]) - a.lock, deadline3 = Number(f2[7]);
+        check40(hex2(f2[1]) === bid && /^0x[0-9a-f]{40}$/.test(owner) && BigInt(owner) > 0n && owner !== a.destination && f2[6].length === 32 && Number.isSafeInteger(start) && start >= s.deadline - 660 && start <= now5 + 60 && f2[4] - f2[3] === BigInt(a.lock) && f2[5] - f2[4] === BigInt(a.lock) && deadline3 > start + 1800 && deadline3 <= start + a.lock - 7200);
+        Object.assign(s.arc, { owner, start, deadline: deadline3 });
         s.lock = "0x" + hex2(f2[6]);
         s.stage = "lock evidence";
       }
@@ -41051,8 +41096,8 @@ zoo`.split("\n"));
   async function deliver(raw, id5, approval, live2) {
     const s = await operatorSession(raw, id5);
     check40(!s?.historyOnly && s?.outbox && ["draft", "refund reply"].includes(s.stage));
-    const deadline2 = sendDeadline(s);
-    check40(seconds() < deadline2);
+    const deadline3 = sendDeadline(s);
+    check40(seconds() < deadline3);
     const route2 = approval?.route ?? "private-peer";
     if (route2 === "private-peer") live2 = () => true;
     check40(["private-peer", "nostr-peer"].includes(route2) && (!s.route || s.route === route2));
@@ -41064,14 +41109,14 @@ zoo`.split("\n"));
     if (route2 === "nostr-peer" && s.stage === "draft") {
       check40(!startRestriction(s.approved));
       await checkListing(s, native5);
-      check40(live2() && seconds() < deadline2 && approval.expires > Date.now());
+      check40(live2() && seconds() < deadline3 && approval.expires > Date.now());
     }
     s.route = route2;
     s.receipt = "Delivery uncertain";
     s.stage = s.stage === "draft" ? "awaiting maker" : "awaiting claim";
     await operatorSession(raw, id5, s);
     if (approval?.onQueued) await approval.onQueued(s);
-    check40(live2() && seconds() < deadline2 && (route2 === "private-peer" || approval.expires > Date.now()));
+    check40(live2() && seconds() < deadline3 && (route2 === "private-peer" || approval.expires > Date.now()));
     const { ack, accepted } = await native5({ type: route2, event: s.outbox, ...route2 === "nostr-peer" ? { approval: s.outbox.id } : {} });
     check40(ack === s.outbox.id);
     if (route2 === "nostr-peer" && s.stage === "awaiting maker" && accepted >= 2) s.bidAckAt = seconds();
@@ -41590,20 +41635,6 @@ zoo`.split("\n"));
     smartAction: () => smartAction,
     totals: () => totals
   });
-  function reservedInputs(grants = {}, last) {
-    const used = /* @__PURE__ */ new Set();
-    const now5 = Date.now();
-    for (const [id5, grant] of Object.entries(grants)) if (grant.until > now5) {
-      const check42 = last?.activity?.[id5], unused2 = check42?.unused, q = grant.chain;
-      if (last?.complete === true && last.locked === false && check42?.verified === true && unused2 && grant.id === id5 && grant.mode === "completion" && !grant.outpoints && q?.role === "leader" && q.get === "XMR" && q.pay === unused2.pay && q.bid === unused2.bid && q.offer === unused2.offer && grant.until === unused2.until && Number.isSafeInteger(unused2.at) && unused2.at <= now5 && now5 - unused2.at < 3e5 && same14(points(grant), unused2.points)) continue;
-      for (const id6 of points(grant)) used.add(id6);
-    }
-    return used;
-  }
-  async function currentReservations() {
-    const { lockGrants, lastSwapCheck } = await session7().get(["lockGrants", "lastSwapCheck"]);
-    return reservedInputs(lockGrants, lastSwapCheck);
-  }
   function reserve(points2, used) {
     for (const id5 of points2) {
       check41(/^[a-f0-9]{64}:\d+$/.test(id5) && !used.has(id5), "inputs");
@@ -41728,7 +41759,7 @@ zoo`.split("\n"));
           }
         } else q = await lockQuote(raw, row2, account7, void 0, void 0, used, batch);
         if (!evm2(pay) && pay !== "XMR") check41(points(q).length, "inputs");
-        if (groups) check41(same14(points(q), groups[legs.length]), "inputs");
+        if (groups) check41(same15(points(q), groups[legs.length]), "inputs");
         reserve(points(q), used);
         for (const id6 of points(q)) selected4.add(id6);
         return { row: row2, q, deposit: deposit2, excluded };
@@ -41751,7 +41782,7 @@ zoo`.split("\n"));
         consent = await moneroFundingConsent(raw, row2, q, login);
       } else {
         const fresh6 = await fundingQuote(raw, s);
-        check41(fundingStillFits(deposit3, fresh6) && same14(q, await fundingConsent(s, row2, deposit3)));
+        check41(fundingStillFits(deposit3, fresh6) && same15(q, await fundingConsent(s, row2, deposit3)));
       }
       const key2 = depositKey(deposit3);
       calls.push({ to: deposit3.address, key: key2, value: String(deposit3.shortfall), consent });
@@ -41775,7 +41806,7 @@ zoo`.split("\n"));
   }
   async function execute2(raw, account7, plan2, live2) {
     const { legs, expires } = plan2;
-    check41(live2() && same14(totals(legs), plan2.total));
+    check41(live2() && same15(totals(legs), plan2.total));
     const used = await currentReservations();
     for (const l of legs) reserve(points(l.q), used);
     for (const { row: row2 } of legs) {
@@ -41807,7 +41838,7 @@ zoo`.split("\n"));
       check41(live2());
       const plan2 = prepared;
       prepared = void 0;
-      if (message.action === "approve") check41(plan2 && message.token === plan2.token && plan2.login === login && same14(plan2.pending, p) && plan2.expires > Date.now());
+      if (message.action === "approve") check41(plan2 && message.token === plan2.token && plan2.login === login && same15(plan2.pending, p) && plan2.expires > Date.now());
       raw = await sessionRaw(await storage());
       const account7 = await watch(raw);
       account7.keys = await addresses(raw);
@@ -41827,7 +41858,7 @@ zoo`.split("\n"));
       );
       const total = totals(legs), token = crypto.randomUUID();
       if (original) check41(BigInt(total.debit) - BigInt(total.fees) <= BigInt(original.budget) && BigInt(total.receive) <= BigInt(original.receive));
-      check41(live2() && expires > Date.now() + 3e3 && same14((await session7().get("pending")).pending, p));
+      check41(live2() && expires > Date.now() + 3e3 && same15((await session7().get("pending")).pending, p));
       prepared = { pending: p, login, expires, legs, total, token };
       return {
         result: "quote",
@@ -41849,7 +41880,7 @@ zoo`.split("\n"));
       raw?.fill(0);
     }
   }
-  var check41, evm2, session7, active, native6, outpoints, points, same14, unit, prepared;
+  var check41, evm2, session7, active, native6, same15, unit, prepared;
   var init_smart_buy = __esm({
     "smart-buy.mjs"() {
       init_vault();
@@ -41870,6 +41901,8 @@ zoo`.split("\n"));
       init_operator_fees();
       init_operator_settle();
       init_operator_xmr_chain();
+      init_swap_inputs();
+      init_swap_inputs();
       check41 = (ok, reason = "changed") => {
         if (!ok) throw Error(reason);
       };
@@ -41877,9 +41910,7 @@ zoo`.split("\n"));
       session7 = () => chrome.storage.session;
       active = (s) => s.swapUnlock && s.viewUntil > Date.now() && String(s.swapUnlock.iv);
       native6 = (m) => globalThis.paperclip.dispatch(m);
-      outpoints = (input) => input ? (input.inputs ?? [input]).map((r) => r.txid + ":" + r.vout) : [];
-      points = (q) => q.outpoints ?? outpoints(q.chain?.input);
-      same14 = (a, b2) => JSON.stringify(a) === JSON.stringify(b2);
+      same15 = (a, b2) => JSON.stringify(a) === JSON.stringify(b2);
       unit = 10000000000n;
     }
   });
@@ -42134,6 +42165,50 @@ zoo`.split("\n"));
     };
   }
 
+  // watch-health.mjs
+  function deadline(row2) {
+    return Math.min(
+      (earlyRefundCutoff(row2) ?? Infinity) * 1e3,
+      Number.isSafeInteger(row2.autoUntil) ? row2.autoUntil : Infinity
+    );
+  }
+  function pollOrder(rows) {
+    const rank = (r) => r.lock || r.transfer || r.funding || r.xmrTxid || r.pendingAction || r.ownerPending ? 0 : r.stage === "draft" || r.returnOnly ? 2 : 1;
+    return [...rows.entries()].sort(([, a], [, b2]) => rank(a) - rank(b2) || deadline(a) - deadline(b2));
+  }
+  function urgentDeadline(rows, now5 = Date.now()) {
+    let soonest = Infinity;
+    for (const row2 of rows) {
+      if (row2.historyOnly || row2.outcome || row2.stage === "draft" || row2.autoPaused || inactiveBid(row2, now5) || watchingUnspent(row2, now5)) continue;
+      const due2 = deadline(row2);
+      if (due2 > now5 && due2 <= now5 + 36e5) soonest = Math.min(soonest, due2);
+    }
+    return Number.isFinite(soonest) ? soonest : null;
+  }
+  function checkResult(previous2, checked, at = Date.now()) {
+    const prior = previous2?.verified ? previous2.at : previous2?.lastVerifiedAt;
+    const lastVerifiedAt = checked ? at : Number.isSafeInteger(prior) && prior > 0 && prior <= at ? prior : null;
+    return { at, verified: !!checked, lastVerifiedAt };
+  }
+  function coalesced(run3) {
+    let running, again = false;
+    return (wake = false) => {
+      if (running) {
+        if (wake) again = true;
+        return running;
+      }
+      running = (async () => {
+        do {
+          again = false;
+          await run3();
+        } while (again);
+      })().finally(() => {
+        running = void 0;
+      });
+      return running;
+    };
+  }
+
   // operator-watch.mjs
   init_recovery();
   init_operator_peer();
@@ -42366,16 +42441,16 @@ zoo`.split("\n"));
     next[id5] = sample(row2, prior?.[id5], healthy, Math.floor(Date.now() / 1e3)) ?? false;
   }
   function preference(entries, id5, maker, now5) {
-    const same15 = recent(entries, now5).filter((e) => e.maker === maker);
-    if (!same15.length) return 0;
-    same15.sort((a, b2) => b2.at - a.at);
+    const same16 = recent(entries, now5).filter((e) => e.maker === maker);
+    if (!same16.length) return 0;
+    same16.sort((a, b2) => b2.at - a.at);
     let count2 = 0, last = Infinity;
-    for (const e of same15) if (last - e.at >= 600) {
+    for (const e of same16) if (last - e.at >= 600) {
       count2++;
       last = e.at;
     }
-    const age = now5 - same15[0].at;
-    if (same15.some((e) => e.offer === id5 && now5 - e.at < hour) || count2 >= 3 && age < 3 * day) return 2;
+    const age = now5 - same16[0].at;
+    if (same16.some((e) => e.offer === id5 && now5 - e.at < hour) || count2 >= 3 && age < 3 * day) return 2;
     return count2 >= 2 && age < day ? 1 : 0;
   }
   async function rankOffers(raw, offers) {
@@ -42632,7 +42707,7 @@ zoo`.split("\n"));
       const samples = {};
       const prior = before.lastSwapCheck?.samples;
       const online = () => live2() && navigator.onLine !== false && lastOffline <= cutoff * 1e3;
-      for (const [index, previous2] of rows.entries()) {
+      for (const [index, previous2] of pollOrder(rows)) {
         if (!live2()) return;
         let row2 = previous2;
         const returning = !row2.route && row2.monero && row2.returnOnly && row2.autoId;
@@ -42648,7 +42723,7 @@ zoo`.split("\n"));
           const start = (row2.expires - 600) * 1e3;
           observe3(row2, prior, samples, complete && status?.inbox === true && online() && lastOffline < start && unlockedAt(before.swapUnlock) < start);
         }
-        if (id5) activity[id5] = { at: Date.now(), verified: !!status?.checked };
+        if (id5) activity[id5] = checkResult(before.lastSwapCheck?.activity?.[id5], status?.checked);
         if (id5 && complete && status?.unused && status.row.autoId === id5) activity[id5].unused = status.unused;
         if (status?.checked) checked++;
         if (status?.row && status.row.revision !== row2.revision) {
@@ -42668,6 +42743,8 @@ zoo`.split("\n"));
         });
       }
       if (live2()) await session8.set({ lastSwapCheck: { at: Date.now(), locked: false, checked, activity, complete, samples } });
+      if (live2() && complete) remind(urgentDeadline(rows)).catch(() => {
+      });
       if (live2() && complete && !rows.some((r) => r.autoId && !watchingUnspent(r)) && !Object.keys(before.depositBids ?? {}).length && rows.some((r) => r.monero && r.returnOnly)) {
         const { checkableReturn: checkableReturn2, checkReturn: checkReturn2 } = await Promise.resolve().then(() => (init_operator_xmr_auto(), operator_xmr_auto_exports));
         const due2 = (r) => !r.returnChecked || Date.now() - r.returnChecked >= (r.emptyReturnUntil ? 54e4 : 6e4);
@@ -42695,9 +42772,28 @@ zoo`.split("\n"));
       raw?.fill(0);
     }
   }
-  function tick2() {
-    return navigator.locks.request(alarm, { ifAvailable: true }, (lock3) => lock3 && checkSwaps()).catch(() => {
+  var tick2 = coalesced(() => navigator.locks.request(alarm, { ifAvailable: true }, (lock3) => lock3 && checkSwaps()).catch(() => {
+  }));
+  var reminder = "paperclip-swap-reminder";
+  async function remind(due2) {
+    if (!(await local5.get("swapReminders")).swapReminders || !chrome.notifications) return;
+    const { lastReminder } = await session8.get("lastReminder");
+    if (!due2) {
+      if (lastReminder) {
+        await chrome.notifications.clear(reminder);
+        await session8.remove("lastReminder");
+      }
+      return;
+    }
+    if (lastReminder === due2 || !await needed()) return;
+    if (due2 === "locked" && (await session8.get("swapUnlock")).swapUnlock) return;
+    await chrome.notifications.create(reminder, {
+      type: "basic",
+      iconUrl: chrome.runtime.getURL("mark-128.png"),
+      title: "Paperclip DEX Wallet",
+      message: due2 === "locked" ? "Unlock to recheck pending swaps." : "A swap deadline is less than an hour away. Open Swap activity."
     });
+    await session8.set({ lastReminder: due2 });
   }
   var expiry2 = "paperclip-wallet-expiry";
   function setExpiry() {
@@ -42715,14 +42811,21 @@ zoo`.split("\n"));
     if (event2.name === expiry2) setExpiry();
   });
   chrome.runtime.onInstalled.addListener(schedule);
-  chrome.runtime.onStartup.addListener(schedule);
+  chrome.runtime.onStartup.addListener(() => schedule().then(() => remind("locked")).catch(() => {
+  }));
+  globalThis.addEventListener?.("online", () => schedule().then(() => tick2(true)).catch(() => {
+  }));
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === "local" && Object.keys(changes).some((k) => /^addresses-[0-9a-f]{8}-(BTC|XBT|LTC)-last$/.test(k))) {
       navigator.locks.request("paperclip-portfolio", () => chrome.storage.session.remove("walletPortfolio")).catch(() => {
       });
     }
-    if (area === "local" && changes.swapAttention) schedule().catch(() => {
-    });
+    if (area === "local" && changes.swapAttention) {
+      schedule().catch(() => {
+      });
+      if (!changes.swapAttention.newValue) remind(null).catch(() => {
+      });
+    }
     if (area === "session" && changes.viewUntil) setExpiry();
     if (area === "session" && changes.returnChecks?.newValue) tick2();
     if (area === "session" && (changes.lockGrants || changes.depositBids)) schedule().catch(() => {
@@ -42730,6 +42833,6 @@ zoo`.split("\n"));
     if (area === "session" && changes.depositBids && Object.keys(changes.depositBids.newValue ?? {}).length) tick2();
     if (area === "session" && changes.swapUnlock?.newValue) schedule().catch(() => {
     });
-    if (area === "session" && (changes.swapUnlock?.newValue || changes.lockGrants?.newValue)) tick2();
+    if (area === "session" && (changes.swapUnlock?.newValue || changes.lockGrants?.newValue)) tick2(!!changes.swapUnlock?.newValue);
   });
 })();

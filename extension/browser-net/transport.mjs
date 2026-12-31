@@ -16,6 +16,7 @@ export class Unavailable extends Error {}
 export const btcPeerCoolingDown=()=>remaining(btcFallback)>0;
 export function retryAfter(coin) {
   const primary=remaining(origins[coin]);
+  if(coin==="LTC")return Math.min(primary,...ltcPeers.map(remaining));
   return coin==="BTC"?Math.min(primary,remaining(btcFallback)):primary;
 }
 
@@ -61,6 +62,10 @@ async function download(url,body,limit,timeout) {
     let at=0;
     for (const chunk of chunks) { raw.set(chunk,at); at+=chunk.length; }
     return raw;
+  } catch(error) {
+    if(body===undefined&&url.startsWith(origins.LTC+"/")&&
+      (error.name==="AbortError"||error instanceof TypeError))throw new Unavailable();
+    throw error;
   } finally {
     clearTimeout(timer);
     controller.abort();
@@ -91,7 +96,7 @@ export async function esplora(coin,origin=origins[coin]) {
   if(remaining(origin))throw new Unavailable();
   const base=origin+"/";
   const get=async (path,limit)=>{
-    try{return await read(base+path,undefined,limit,coin==="BTC"?25000:12000)}
+    try{return await read(base+path,undefined,limit,coin==="BTC"?25000:coin==="LTC"?5000:12000)}
     catch(e){
       if(coin==="BTC"&&(e instanceof TypeError||e.name==="AbortError"||e instanceof Unavailable)){
         cooldowns.set(origin,Date.now()+45000);
@@ -127,7 +132,8 @@ export async function esplora(coin,origin=origins[coin]) {
   check(integer(height,1,0x7fffffff) && hash(tip));
   if (coin==="LTC") {
     const b=await decode(coin,height,wire(latest[0],coin));
-    check(b.digest===tip && Math.abs(Date.now()/1000-b.time)<7200);
+    check(b.digest===tip && b.time<Date.now()/1000+7200);
+    if(Date.now()/1000-b.time>=7200)throw new Unavailable("Litecoin explorer behind");
   }
   // Electrum uses reversed SHA-256. These Esplora APIs use digest order.
   const path=key=>{
@@ -227,13 +233,42 @@ export function wsURL(endpoint) {
 }
 
 export async function walletServer(coin,endpoint,operation,timeout) {
+  if(coin==="LTC"&&endpoint===defaults.LTC)return publicLitecoin(operation,timeout);
   const net=await connect(coin,endpoint,timeout);
   try { return await operation(net,net.broadcast); }
   finally { net.close(); }
 }
 
-// One socket for the lifetime of a request. No reconnects, provider switching
-// or automatic retries, especially after an uncertain broadcast.
+// Retry a complete public read, never an individual proof or a broadcast.
+// These two endpoints are mirrors of one provider, never two witnesses.
+const ltcPeers=["wss://ltc.electrum1.cipig.net:30063/","wss://ltc.electrum2.cipig.net:30063/"];
+async function publicLitecoin(operation,timeout){
+  const until=performance.now()+(timeout??45000);
+  let failure;
+  for(const server of [origins.LTC,...ltcPeers]){
+    if(remaining(server))continue;
+    const left=until-performance.now();
+    if(left<=0)break;
+    let net,submitted=false;
+    try{
+      net=server===origins.LTC?await shared("ltc-space",()=>esplora("LTC")):
+        await electrum("LTC",server,true,left);
+      if(!operation)return net;
+      return await operation(net,raw=>{
+        check(!submitted);
+        submitted=true;
+        return net.broadcast(raw);
+      });
+    }catch(error){
+      if(submitted||!(error instanceof Unavailable))throw error;
+      cooldowns.set(server,Date.now()+45000);
+      failure=error;
+    }finally{if(operation)net?.close()}
+  }
+  throw failure??new Unavailable("Litecoin providers unavailable");
+}
+
+// One socket for the lifetime of each attempt.
 const feeCache=new Map();
 export function validStatus(value) {
   return value===null || typeof value==="string" && /^[0-9a-f]{64}$/.test(value);
@@ -252,10 +287,13 @@ async function electrum(coin,endpoint,publicServer=false,timeout=45000) {
   const pending=new Map();
   let currentTip;
   const timer=setTimeout(close,timeout);
+  const publicLtc=publicServer&&coin==="LTC";
+  const handshake=publicLtc?setTimeout(close,Math.min(4500,timeout)):null;
   function close(invalid=false) {
     if (stopped) return;
     stopped=true;
     clearTimeout(timer);
+    clearTimeout(handshake);
     failure=invalid?Error("Invalid Electrum response"):new Unavailable("Electrum unavailable");
     for (const {reject} of pending.values()) reject(failure);
     pending.clear();
@@ -303,7 +341,11 @@ async function electrum(coin,endpoint,publicServer=false,timeout=45000) {
     if(stopped)throw failure;
     check(ws.readyState===1);
     const id=++serial;
-    pending.set(id,{resolve,reject,method});
+    if(publicLtc){
+      const timer=setTimeout(close,5000);
+      pending.set(id,{method,resolve:value=>{clearTimeout(timer);resolve(value)},
+        reject:error=>{clearTimeout(timer);reject(error)}});
+    }else pending.set(id,{resolve,reject,method});
     ws.send(JSON.stringify({id,jsonrpc:"2.0",method,params})+"\n");
   });
   try {
@@ -332,11 +374,20 @@ async function electrum(coin,endpoint,publicServer=false,timeout=45000) {
     check(integer(height,1,0x7fffffff));
     currentTip={height,hex};
     const head=await decode(coin,height,hex);
-    if (coin==="LTC") check(Math.abs(Date.now()/1000-head.time)<7200);
+    if (coin==="LTC"){
+      check(head.time<Date.now()/1000+7200);
+      if(Date.now()/1000-head.time>=7200)throw new Unavailable("Litecoin server behind");
+    }
+    clearTimeout(handshake);
     const tip=head.digest;
     const history=key=>ask("blockchain.scripthash.get_history",key);
     return {
       height,tip,header,history,close,protocol,parallel:20,
+      async latestTip(){
+        const latest=await ask("blockchain.headers.subscribe");
+        check(latest.height===height&&latest.hex===hex);
+        return tip;
+      },
       async batch(lo,n) {
         const {hex,headers,count}=await ask("blockchain.block.headers",lo,n);
         const width=coin==="XBT" ? 328 : 160;
@@ -369,24 +420,28 @@ async function electrum(coin,endpoint,publicServer=false,timeout=45000) {
       proof:(id,h)=>ask("blockchain.transaction.get_merkle",id,h),
       raw:id=>ask("blockchain.transaction.get",id,false),
       broadcast:raw=>ask("blockchain.transaction.broadcast",raw),
-      async rate() {
+      async feePolicy() {
         const k=coin+"|"+endpoint;
         const [estimate,relay]=await Promise.all([
           ask("blockchain.estimatefee",6).catch(error=>{
             const cached=feeCache.get(k),age=Date.now()-cached?.time;
-            if(!(error instanceof EstimateUnavailable&&age>=0&&age<60000&&cached.tip===tip))throw error;
+            if(!(error instanceof EstimateUnavailable&&age>=0&&age<60000&&cached.tip===tip)){
+              if(publicLtc&&error instanceof EstimateUnavailable)throw new Unavailable("No Litecoin fee estimate");
+              throw error;
+            }
             return cached;
           }),ask("blockchain.relayfee")]);
         if(estimate && estimate===feeCache.get(k)){
           const cached=feeCache.get(k);
           check(cached?.tip===tip&&Date.now()-cached.time<60000);
-          return boundedRate(cached.estimate,relay);
+          return {rate:boundedRate(cached.estimate,relay),floor:boundedRate(0,relay)};
         }
         const rate=boundedRate(estimate,relay);
         if(feeCache.size>=16)feeCache.delete(feeCache.keys().next().value);
         feeCache.set(k,{time:Date.now(),tip,estimate});
-        return rate;
-      }
+        return {rate,floor:boundedRate(0,relay)};
+      },
+      async rate(){return (await this.feePolicy()).rate}
     };
   } catch (e) {
     close();
@@ -400,6 +455,6 @@ export function connect(coin,endpoint,timeout) {
   // Existing saved public selections retain their identifiers. Custom WebSocket
   // connections always go directly to the selected host, even on failure.
   if (endpoint!==defaults[coin]) return electrum(coin,endpoint,false,timeout);
-  if (coin==="LTC") return esplora(coin);
+  if (coin==="LTC") return publicLitecoin(null,timeout);
   return electrum(coin,"wss://dex.paperclip-xbt.xyz/electrum/"+coin.toLowerCase(),true,timeout);
 }

@@ -2,6 +2,7 @@ import {check} from "./bytes.mjs";
 
 // Both chains share the same provider rate limit and session cooldown.
 const active=new Map();
+export class CypherUnavailable extends Error {}
 
 // The extension can ask for several outpoints concurrently. Share only
 // in-flight public reads. A completed observation is never a readiness token.
@@ -21,7 +22,7 @@ export async function loadThrottle(){
       if(Number.isFinite(row.nextRead))nextRead=Math.max(nextRead,row.nextRead);
     }
   }
-  check(Date.now()>=cooldown);
+  if(Date.now()<cooldown)throw new CypherUnavailable();
 }
 async function saveThrottle(){
   if(session)await session.set({[throttleKey]:{cooldown,nextRead}});
@@ -40,14 +41,19 @@ async function cypherRead(url,until){
   const wait=nextRead-Date.now();
   check(performance.now()+Math.max(0,wait)<until);
   if(wait>0)await sleep(wait);
-  check(performance.now()<until&&Date.now()>=cooldown);
+  check(performance.now()<until);
+  if(Date.now()<cooldown)throw new CypherUnavailable();
   nextRead=Date.now()+370;
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),Math.min(12000,until-performance.now()));
   try{
     const res=await fetch(url,{credentials:"omit",redirect:"error",cache:"no-store",
-      referrerPolicy:"no-referrer",signal:controller.signal});
+      referrerPolicy:"no-referrer",signal:controller.signal}).catch(error=>{
+        if(error instanceof TypeError)throw new CypherUnavailable();
+        throw error;
+      });
     if(res.status===429)pause(res.headers.get("Retry-After"));
+    if(res.status===429||res.status===408||res.status>=500)throw new CypherUnavailable();
     check(res.ok&&Number(res.headers.get("Content-Length"))<=1600000);
     const reader=res.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});
     let size=0,text="";
@@ -59,6 +65,9 @@ async function cypherRead(url,until){
       text+=decoder.decode(value,{stream:true});
     }
     return JSON.parse(text+decoder.decode());
+  }catch(error){
+    if(error.name==="AbortError")throw new CypherUnavailable();
+    throw error;
   }finally{
     clearTimeout(timer);
     controller.abort();

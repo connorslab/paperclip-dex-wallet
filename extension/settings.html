@@ -36,7 +36,15 @@
   <p id="auto-note">Every minute while open. Pending and immature balances update every 30 seconds.</p>
   <label>Auto-sync Monero <input type="checkbox" id="auto-xmr" aria-describedby="xmr-note"></label>
   <p id="xmr-note">On unlock, then every two minutes while unlocked, even with the popup closed.</p>
+  <label>Swap reminders <input type="checkbox" id="swap-reminders" aria-describedby="reminder-note"></label>
+  <p id="reminder-note">Notify me after a restart and near signing or early refund deadlines. Requires an open browser. No amounts or addresses appear.</p>
 </section>
+<details class="setup-check"><summary>Support summary</summary>
+  <p>Preview locally before sharing. No addresses, amounts, server names or transaction IDs.</p>
+  <button type="button" id="preview-health">Show summary</button>
+  <pre id="health-output" aria-live="polite" hidden></pre>
+  <button type="button" id="copy-health" hidden>Copy summary</button>
+</details>
 <p class="privacy-note">Paperclip’s BTC and XBT bridge sees your IP and script hashes. Swap checks also use independent public sources. Tests contact servers without sending funds.</p>
 <details><summary>How the wallet uses data</summary>
 <p>The DEX can check the wallet version and fee rate. Max shares an estimated spendable amount with the page. Connected wallets receive account and payment requests.</p>

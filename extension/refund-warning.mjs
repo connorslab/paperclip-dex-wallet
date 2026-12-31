@@ -3,6 +3,6 @@ export function refundWarning(coin){
 }
 
 export function refundPrivacy(coin){
-  const index=coin==="BTC"?"mempool.space":"litecoinspace.org";
-  return "Lock checks share the "+coin+" script hash with your server and "+index+", and the lock address with BlockCypher.";
+  if(coin==="LTC")return "Lock checks share the LTC script hash with your server and LitecoinSpace or CIPIG, and the lock address with BlockCypher or LitecoinBlockExplorer.";
+  return "Lock checks share the BTC script hash with your server and mempool.space, and the lock address with BlockCypher.";
 }

@@ -18,7 +18,7 @@ async function digest(stripped) {
 
 // The scan consumes a whole raw block. Keep only the input outpoints and
 // output data for later inspection. Every txid must still enter the Merkle tree.
-export async function blockTransactions(b,coin="XBT") {
+export async function blockTransactions(b,coin="XBT",height) {
   check(b instanceof Uint8Array && integer(b.length,165,4000000));
   const view=new DataView(b.buffer,b.byteOffset,b.byteLength);
   check(["BTC","LTC","XBT"].includes(coin));
@@ -32,10 +32,15 @@ export async function blockTransactions(b,coin="XBT") {
   check(integer(count,1,32768));
   if(coin==="XBT")check(count===view.getUint16(108,true));
   const list=[];
+  let hogEx=false;
   while (list.length<count) {
     const work=[];
     for (let i=0;i<64 && list.length<count;i++) {
-      const {tx,end,stripped}=parseAt(b,at,true,coin);
+      const {tx,end,stripped,extension}=parseAt(b,at,true,coin);
+      if(extension){
+        check(count>=2&&list.length===count-1&&/^5820[0-9a-f]{64}$/.test(tx.outputs[0].script));
+        hogEx=true;
+      }
       check(tx.coinbase===(list.length===0));
       list.push(tx);
       at=end;
@@ -43,7 +48,22 @@ export async function blockTransactions(b,coin="XBT") {
     }
     await Promise.all(work);
   }
-  check(at===b.length);
+  if(at!==b.length){
+    // Full Litecoin nodes can append an MWEB block after HogEx. Only the
+    // base transaction vector (including HogEx peg-outs) can pay a P2WPKH
+    // lock. Its entire Merkle root is checked by the caller. Never use the
+    // MWEB payload as evidence. Require its presence flag and header height.
+    check(coin==="LTC"&&hogEx&&b[at++]===1&&integer(height,1,0x7fffffff));
+    let h=0;
+    for(;;){
+      const v=b[at++];
+      h=h*128+(v&127);
+      check(h<=height);
+      if(!(v&128))break;
+      h++;
+    }
+    check(h===height&&b.length-at>=5*32+2+3);
+  }
   return list;
 }
 
@@ -113,7 +133,7 @@ function parseAt(b,offset,scan,coin) {
   stripped.set(b.subarray(start,end),4);
   stripped.set(b.subarray(at-4,at),stripped.length-4);
   check(stripped.length!==64);
-  return {tx:{version,locktime,coinbase,segwit,inputs,outputs},end:at,stripped};
+  return {tx:{version,locktime,coinbase,segwit,inputs,outputs},end:at,stripped,extension:!!(flags&8)};
 }
 
 export async function decodeTransaction(rawHex, expectedTxid, vout) {

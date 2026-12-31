@@ -1,0 +1,54 @@
+name: Wallet checkpoint deadlines
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3,15 * * *'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Measure public tips against current source and published wallet
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          gh release download -p paperclip-dex-wallet-chromium.zip -p paperclip-dex-wallet-firefox.zip -p SHA256SUMS -D "$work"
+          for browser in chromium firefox; do
+            zip="paperclip-dex-wallet-$browser.zip"
+            (cd "$work" && awk -v z="$zip" '$2 == z {print $1 "  " z}' SHA256SUMS | sha256sum --strict --check -)
+            python tools/release-windows.py "$work/$zip" > "$work/$browser.json"
+          done
+          cmp "$work/chromium.json" "$work/firefox.json"
+          node tools/check-windows.mjs "$work/chromium.json" "$RUNNER_TEMP/window-warning"
+      - name: Notify on a deadline or a failed measurement
+        if: failure()
+        env:
+          WINDOW_NTFY_URL: ${{ secrets.WINDOW_NTFY_URL }}
+        run: |
+          node --input-type=module <<'JS'
+          import {readFile} from 'node:fs/promises';
+          if (!process.env.WINDOW_NTFY_URL) process.exit(0);
+          try {
+            const url=new URL(process.env.WINDOW_NTFY_URL);
+            if (url.protocol!=='https:' || url.username || url.password) throw Error();
+            const body=await readFile(process.env.RUNNER_TEMP+'/window-warning','utf8')
+              .catch(()=>'Could not verify wallet checkpoint deadlines. Check the workflow.');
+            const response=await fetch(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),
+              headers:{Title:'Paperclip wallet checkpoint review'},body});
+            if (!response.ok) throw Error();
+          } catch {
+            console.error('Checkpoint notification failed');
+            process.exitCode=1;
+          }
+          JS

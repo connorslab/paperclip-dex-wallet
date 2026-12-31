@@ -6,6 +6,7 @@ import {check,hash,hex,integer,reverse,sha} from '../browser-net/bytes.mjs';
 import {blockTransactions,parseTransaction} from '../browser-net/transaction.mjs';
 import {xbtPeer,snapshot,pendingTransactions} from '../browser-net/xbt-index.mjs';
 import {lockScan,root} from "./lock-scan.mjs";
+import {canAnchor} from "./windows.mjs";
 import {inclusion,transaction as ltcTransaction} from "../browser-ltc/proof.mjs";
 import {START,END,verifyHeaders} from "../browser-ltc/headers.mjs";
 import {ltc,lockChain,readiness as ltcReady} from '../browser-ltc/index.mjs';
@@ -407,22 +408,26 @@ async function payerWitness(msg,coin){
     check(integer(msg.anchor.height,first,last)&&hash(msg.anchor.hash)&&
       typeof msg.script==="string"&&/^0014[0-9a-f]{40}$/.test(msg.script));
   }
-  const net=btc?await esplora("BTC"):null;
-  try{
-    const {chain,finish}=btc?{chain:await verify(net,"BTC"),finish:row=>currentTip(row,btcPeer(until),false)}:
-      await lockChain(until,msg.anchor?.height);
+  const inspect=async(chain,net,backup)=>{
     const {height,tip}=chain;
     const head=btc?chain.blocks.get(height):chain.block(height);
     check(head.digest===tip&&Math.abs(Date.now()/1000-head.time)<7200);
     const row={chain:coin,height,hash:tip,headerVerified:true};
     // Leave room for the longest supported contract through its last exit.
     // Never apply the new-start guard to an already funded recovery.
-    if(anchor)check(last-height>=(btc?144:576)*14);
-    else Object.assign(row,await lockScan(coin,chain,msg,until));
-    await finish(row);
-    check(performance.now()<until&&integer(Date.now()-observed,0,25000));
-    return {observed,[coin]:row};
-  }finally{net?.close()}
+    if(anchor)check(canAnchor(coin,height));
+    else Object.assign(row,await lockScan(coin,chain,msg,until,net,backup));
+    if(btc)await currentTip(row,btcPeer(until),false);
+    return row;
+  };
+  let row;
+  if(btc){
+    const net=await esplora("BTC");
+    try{row=await inspect(await verify(net,"BTC"),net)}
+    finally{net.close()}
+  }else row=await lockChain(until,msg.anchor?.height,inspect);
+  check(performance.now()<until&&integer(Date.now()-observed,0,25000));
+  return {observed,[coin]:row};
 }
 // Read-only popup count. Never return raw transactions, spendability or a
 // settlement snapshot. The approval worker still requires full evidence.

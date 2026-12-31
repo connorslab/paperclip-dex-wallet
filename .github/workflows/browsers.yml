@@ -30,9 +30,19 @@ jobs:
       - run: node tools/build-workers.cjs
       - run: git diff --exit-code --stat -- extension/runtime.js extension/watch.js
       - run: git diff --exit-code --stat -- extension/browser-xmr/
-      - run: node --test tests/operator-compat.test.mjs
+      - run: node --test --test-concurrency=3 "tests/*.test.mjs"
       - run: python package.py
       - run: python -m playwright install chromium
       - run: python tests/browsers.py chromium
       - if: ${{ !cancelled() }}
         run: python tests/browsers.py firefox
+      - run: python tests/package-integrity.py
+      - uses: actions/checkout@v4
+        with:
+          ref: 4411b8677dfdc03a92c2de1cbe0f26c0302231b2
+          path: prior-wallet
+          persist-credentials: false
+      - run: python prior-wallet/package.py
+      - run: node tests/ltc-upgrade.mjs prior-wallet
+      - run: python tests/upgrade.py chromium prior-wallet/dist
+      - run: python tests/upgrade.py firefox prior-wallet/dist

@@ -7,6 +7,7 @@ Paperclip DEX Wallet runs in normal browser profiles. The DEX requires an invita
 | storage | Save encrypted wallet data, preferences and swap state and keep approvals in session storage | vault.mjs, operator-auto.mjs, maker-responses.mjs, recovery.mjs |
 | unlimitedStorage | Keep local encrypted recovery records and Monero scan progress beyond the standard quota | recovery.mjs, browser-xmr/cache.mjs |
 | alarms | Schedule swap checks, retries, wallet locking and background sync | worker.js, operator-watch.mjs |
+| notifications (optional) | Show a generic reminder after a restart with pending activity or within an hour of an early refund or signing deadline while monitoring is active. Off by default. | settings.js, operator-watch.mjs, watch-health.mjs |
 | scripting | Request a balance or a single or batched transfer through the selected EVM provider on the DEX | swap-max.mjs, operator-deposit.js |
 | offscreen (Chromium only) | Host the bundled Monero worker while the popup is closed | browser-core/runtime.mjs, browser-xmr/client.mjs |
 
@@ -22,6 +23,8 @@ With **Prefer responsive makers** on, clicking Smart Buy review lets the DEX tab
 | mempool.kilombino.com, mempool.lazarus-xbt.xyz | Bitcoin Blake2b transaction, header and script evidence | xbt-index.mjs, blocks.mjs |
 | mempool.space, mempool.emzy.de | Bitcoin transactions, headers, fees and verification | blocks.mjs |
 | litecoinspace.org, api.blockcypher.com | Litecoin or Bitcoin chain and transaction checks | blocks.mjs, blockcypher.mjs |
+| ltc.electrum1.cipig.net, ltc.electrum2.cipig.net | Public Litecoin fallback over WSS | transport.mjs |
+| litecoinblockexplorer.net | Litecoin block, fee, transaction and refund address checks during public outages | blockbook.mjs |
 | us.node.monero.one, node.sethforprivacy.com, xmr.marritt.ca | Monero sync, transaction submission or independent transaction evidence | browser-xmr/network.mjs, browser-joint/evidence.mjs |
 | api.coingecko.com, xbt.live | Market prices for local portfolio estimates | index.mjs |
 | ethereum-rpc.publicnode.com, ethereum-rpc.polkachu.com | Ethereum settlement and verification | evm.mjs |

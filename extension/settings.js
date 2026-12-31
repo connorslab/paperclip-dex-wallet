@@ -67,6 +67,37 @@ async function init(){
   $('auto').checked=autoRefresh===true;
   $('auto-xmr').checked=autoXmr===true;
   $('auto-xmr').onchange=$('auto').onchange=changed;
+  const reminders=$('swap-reminders');
+  reminders.checked=(await chrome.storage.local.get('swapReminders')).swapReminders===true&&
+    await chrome.permissions.contains({permissions:['notifications']});
+  reminders.onchange=async()=>{
+    if(reminders.checked){
+      reminders.disabled=$('save').disabled=true;
+      try{reminders.checked=await chrome.permissions.request({permissions:['notifications']})}
+      catch{reminders.checked=false}
+      finally{reminders.disabled=$('save').disabled=false}
+      if(!reminders.checked){
+        $('status').textContent='Notifications are off. You can still check Swap activity.';
+        return;
+      }
+    }
+    changed();
+  };
+  const summary=$('health-output'),copy=$('copy-health');
+  $('preview-health').onclick=async()=>{
+    const {healthSummary}=await import("./watch-health.mjs");
+    const state=await chrome.storage.session.get(["lastSwapCheck","swapIndicator","swapUnlock"]);
+    summary.textContent=healthSummary(chrome.runtime.getManifest().version,navigator.userAgent,state);
+    summary.hidden=copy.hidden=false;
+    copy.textContent='Copy summary';
+    // The newly revealed controls can extend behind the sticky Save bar.
+    if(copy.getBoundingClientRect().bottom>actions.getBoundingClientRect().top-8)
+      copy.scrollIntoView({block:"end"});
+  };
+  copy.onclick=async()=>{
+    try{await navigator.clipboard.writeText(summary.textContent);copy.textContent='Copied'}
+    catch{copy.textContent='Select and copy the text above'}
+  };
   for(const [coin,def] of Object.entries(defaults)){
     const make=tag=>document.createElement(tag);
     const card=make('section'),line=make('div'),label=make('label'),input=make('input'),button=make('button'),result=make('small');
@@ -85,8 +116,8 @@ async function init(){
     const mode=make('select');
     mode.id=coin+'-mode';
     mode.setAttribute('aria-label',coin+' connection');
-    const origin=coin==='LTC'?'litecoinspace.org':def.split(':')[0];
-    mode.add(new Option(coin==='LTC'?'Public server':'Public Electrum','default'));
+    const origin=coin==='LTC'?'LitecoinSpace / CIPIG':def.split(':')[0];
+    mode.add(new Option(coin==='LTC'?'Public with fallback':'Public Electrum','default'));
     mode.add(new Option('Custom Electrum','custom'));
     if(servers[coin]==='rpc'){
       const previous=new Option('Previous node RPC','rpc');
@@ -187,7 +218,7 @@ async function init(){
         $('status').textContent='Wallet storage is unavailable. Check extension permissions.';
         return;
       }
-      await chrome.storage.local.set({servers,autoRefresh,autoXmr,xmrConfig});
+      await chrome.storage.local.set({servers,autoRefresh,autoXmr,xmrConfig,swapReminders:reminders.checked});
       if(revision===saving){
         savedRevision=saving;
         clearSetup();
@@ -197,7 +228,7 @@ async function init(){
     }catch{$('status').textContent='Couldn’t save connections. Check browser storage and retry.'}
     finally{$('save').disabled=false}
   };
-  $('reset').onclick=()=>{mode.value='default';show();$('auto').checked=true;$('auto-xmr').checked=false;for(const c of Object.keys(defaults)){const m=$(c+'-mode');m.value='default';m.onchange()}};
+  $('reset').onclick=()=>{mode.value='default';show();$('auto').checked=true;$('auto-xmr').checked=false;reminders.checked=false;for(const c of Object.keys(defaults)){const m=$(c+'-mode');m.value='default';m.onchange()}};
   setupCheck(()=>revision===savedRevision?revision:null);
 }
 init();

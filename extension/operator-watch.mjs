@@ -1,6 +1,7 @@
 // The alarm can advance session-authorized swaps, never create a new bid.
 import {sessionRaw,storage,unlocked,unlockedAt,watchTargets,sessionFields,sessionDeadline} from "./vault.mjs";
 import {swapIndicator,watchingUnspent} from "./operator-progress.mjs";
+import {pollOrder,urgentDeadline,checkResult,coalesced} from "./watch-health.mjs";
 import {operatorOffers} from "./recovery.mjs";
 import {resumeDrafts,reader} from "./operator-peer.mjs";
 import {canPoll,pollSwap,withSwapLock} from "./operator-poll.mjs";
@@ -275,7 +276,7 @@ async function checkSwaps(){
     const samples={};
     const prior=before.lastSwapCheck?.samples;
     const online=()=>live()&&navigator.onLine!==false&&lastOffline<=cutoff*1000;
-    for(const [index,previous] of rows.entries()){
+    for(const [index,previous] of pollOrder(rows)){
       if(!live())return;
       let row=previous;
       const returning=!row.route&&row.monero&&row.returnOnly&&row.autoId;
@@ -293,7 +294,7 @@ async function checkSwaps(){
         observe(row,prior,samples,complete&&status?.inbox===true&&online()&&
           lastOffline<start&&unlockedAt(before.swapUnlock)<start);
       }
-      if(id)activity[id]={at:Date.now(),verified:!!status?.checked};
+      if(id)activity[id]=checkResult(before.lastSwapCheck?.activity?.[id],status?.checked);
       if(id&&complete&&status?.unused&&status.row.autoId===id)activity[id].unused=status.unused;
       if(status?.checked)checked++;
       if(status?.row&&status.row.revision!==row.revision){
@@ -312,6 +313,7 @@ async function checkSwaps(){
       await updateTargets(rows,complete,live).catch(()=>{});
     }
     if(live())await session.set({lastSwapCheck:{at:Date.now(),locked:false,checked,activity,complete,samples}});
+    if(live()&&complete)remind(urgentDeadline(rows)).catch(()=>{});
     // Prioritize active settlement. Revisit at most one expired account per
     // idle tick, oldest first, without acquiring a signing grant.
     if(live()&&complete&&!rows.some(r=>r.autoId&&!watchingUnspent(r))&&!Object.keys(before.depositBids??{}).length&&
@@ -337,8 +339,21 @@ async function checkSwaps(){
     raw?.fill(0);
   }
 }
-function tick(){
-  return navigator.locks.request(alarm,{ifAvailable:true},lock=>lock&&checkSwaps()).catch(()=>{});
+const tick=coalesced(()=>navigator.locks.request(alarm,{ifAvailable:true},lock=>lock&&checkSwaps()).catch(()=>{}));
+const reminder="paperclip-swap-reminder";
+async function remind(due){
+  if(!(await local.get("swapReminders")).swapReminders||!chrome.notifications)return;
+  const {lastReminder}=await session.get("lastReminder");
+  if(!due){
+    if(lastReminder){await chrome.notifications.clear(reminder);await session.remove("lastReminder")}
+    return;
+  }
+  if(lastReminder===due||!await needed())return;
+  if(due==="locked"&&(await session.get("swapUnlock")).swapUnlock)return;
+  await chrome.notifications.create(reminder,{type:"basic",iconUrl:chrome.runtime.getURL("mark-128.png"),
+    title:"Paperclip DEX Wallet",message:due==="locked"?"Unlock to recheck pending swaps.":
+      "A swap deadline is less than an hour away. Open Swap activity."});
+  await session.set({lastReminder:due});
 }
 const expiry="paperclip-wallet-expiry";
 function setExpiry(){
@@ -355,18 +370,22 @@ chrome.alarms.onAlarm.addListener(event=>{
   if(event.name===expiry)setExpiry();
 });
 chrome.runtime.onInstalled.addListener(schedule);
-chrome.runtime.onStartup.addListener(schedule);
+chrome.runtime.onStartup.addListener(()=>schedule().then(()=>remind("locked")).catch(()=>{}));
+globalThis.addEventListener?.("online",()=>schedule().then(()=>tick(true)).catch(()=>{}));
 chrome.storage.onChanged.addListener((changes,area)=>{
   // An outgoing transfer can invalidate a displayed balance before the next
   // interval. Serialize with in-flight dashboard reads, including popup close.
   if(area==="local"&&Object.keys(changes).some(k=>/^addresses-[0-9a-f]{8}-(BTC|XBT|LTC)-last$/.test(k))){
     navigator.locks.request("paperclip-portfolio",()=>chrome.storage.session.remove("walletPortfolio")).catch(()=>{});
   }
-  if(area==="local"&&changes.swapAttention)schedule().catch(()=>{});
+  if(area==="local"&&changes.swapAttention){
+    schedule().catch(()=>{});
+    if(!changes.swapAttention.newValue)remind(null).catch(()=>{});
+  }
   if(area==="session"&&changes.viewUntil)setExpiry();
   if(area==="session"&&changes.returnChecks?.newValue)tick();
   if(area==="session"&&(changes.lockGrants||changes.depositBids))schedule().catch(()=>{});
   if(area==="session"&&changes.depositBids&&Object.keys(changes.depositBids.newValue??{}).length)tick();
   if(area==="session"&&changes.swapUnlock?.newValue)schedule().catch(()=>{});
-  if(area==="session"&&(changes.swapUnlock?.newValue||changes.lockGrants?.newValue))tick();
+  if(area==="session"&&(changes.swapUnlock?.newValue||changes.lockGrants?.newValue))tick(!!changes.swapUnlock?.newValue);
 });

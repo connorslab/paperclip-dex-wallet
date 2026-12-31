@@ -1,5 +1,5 @@
 import {check,hash,hex,integer,reverse,sha} from "./bytes.mjs";
-import {connect,defaults,mapLimit,read,retryAfter,walletServer} from "./transport.mjs";
+import {defaults,mapLimit,read,retryAfter,walletServer} from "./transport.mjs";
 import {verify,proof,minimum,rewardFloor,depth} from "./headers.mjs";
 import {parseTransaction} from "./transaction.mjs";
 import {validate} from "./broadcast.mjs";
@@ -159,8 +159,7 @@ async function probe(msg) {
   if (watch!==undefined) check(coin!=="LTC" && hash(watch));
   if (inclusion!==undefined) check(coin!=="LTC" && Object.keys(inclusion).length===2 &&
     hash(inclusion.txid) && integer(inclusion.height,minimum[coin],0x7fffffff));
-  const net=await connect(coin,endpoint);
-  try {
+  return walletServer(coin,endpoint,async net=>{
     if (inclusion) check(inclusion.height<=net.height);
     const chain=await verify(net,coin,inclusion?.height);
     const {height,tip,mtp}=chain;
@@ -173,7 +172,7 @@ async function probe(msg) {
     const amounts=await mapLimit(scripts,net.confirmed);
     check(amounts.every(n=>integer(n,0,Number.MAX_SAFE_INTEGER)));
     return {ok:true,height,amount:String(BigInt(amounts[0])+BigInt(amounts[1]))};
-  } finally { net.close(); }
+  });
 }
 
 export async function handle(message) {

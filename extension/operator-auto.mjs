@@ -7,6 +7,7 @@ import {operatorSession,exportJournal,backupLimit} from "./recovery.mjs";
 import {canApprove,deliver,retryEnvelope,retryableBid,fundedUtxo,armed,sendBy} from "./operator-peer.mjs";
 import {authorize,checkBidFunds,prepare,signedReview,reviewRetry} from "./operator-settle.mjs";
 import {hex} from "./transaction.mjs";
+import {currentReservations,withFundingInputs} from "./swap-inputs.mjs";
 
 const check=ok=>{if(!ok)throw Error("Automatic lock unavailable")};
 const digest=async data=>hex(new Uint8Array(await crypto.subtle.digest("SHA-256",data)));
@@ -151,7 +152,7 @@ export async function lockQuote(raw,row,account,deposit,progress,excluded,batch)
     if(["ETH","USDC"].includes(row.pay))return {...cost,id,payoutLimit,until:Date.now()+60000};
     gasLimit=cost.gasLimit;
   }
-  const q=await checkBidFunds(raw,row.offer,account,row.revision,progress,excluded,batch);
+  const q=await checkBidFunds(raw,row.offer,account,row.revision,progress,excluded??await currentReservations(),batch);
   return {id,payoutLimit,gasLimit,input:await inputPin(q.input,q.server),outpoints:selected(q.input),
     networkFee:String(q.networkFee),charge:String(q.coordinationFee),feeScript:q.feeScript,
     total:String(q.debit),until:Date.now()+60000};
@@ -196,8 +197,8 @@ export async function approveSwap(raw,row,account,quote,live,expires,excluded,ba
     await saveApproval(raw,queued,quote.id,lockGrants[quote.id]);
     await session().set({lockGrants});
   });
-  await deliver(raw,row.offer,{offer:row.offer,event:row.event,revision:row.revision,
-    route:"nostr-peer",expires,xbtAnchor,onQueued},valid);
+  await withFundingInputs(next,()=>deliver(raw,row.offer,{offer:row.offer,event:row.event,revision:row.revision,
+    route:"nostr-peer",expires,xbtAnchor,onQueued},valid));
 }
 
 // An older or explicitly locked session may no longer have an approval.

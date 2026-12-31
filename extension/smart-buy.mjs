@@ -18,34 +18,14 @@ import {depositKey} from "./settlement-deposit.mjs";
 import {feePreview} from "./operator-fees.mjs";
 import {fundingPool} from "./operator-settle.mjs";
 import {fitXmrBuy} from "./operator-xmr-chain.mjs";
+import {points,currentReservations} from "./swap-inputs.mjs";
+export {reservedInputs} from "./swap-inputs.mjs";
 
 const check=(ok,reason="changed")=>{if(!ok)throw Error(reason)};
 const evm=c=>c==="ETH"||c==="USDC";
 const session=()=>chrome.storage.session;
 const active=s=>s.swapUnlock&&s.viewUntil>Date.now()&&String(s.swapUnlock.iv);
 const native=m=>globalThis.paperclip.dispatch(m);
-const outpoints=input=>input?(input.inputs??[input]).map(r=>r.txid+":"+r.vout):[];
-const points=q=>q.outpoints??outpoints(q.chain?.input);
-// Active Monero grants pin the selected UTXOs in chain.input. Other
-// grants store their outpoints directly. Reserve both before each phase.
-export function reservedInputs(grants={},last){
-  const used=new Set();
-  const now=Date.now();
-  for(const [id,grant] of Object.entries(grants))if(grant.until>now){
-    const check=last?.activity?.[id],unused=check?.unused,q=grant.chain;
-    if(last?.complete===true&&last.locked===false&&check?.verified===true&&unused&&
-       grant.id===id&&grant.mode==="completion"&&!grant.outpoints&&q?.role==="leader"&&
-       q.get==="XMR"&&q.pay===unused.pay&&q.bid===unused.bid&&q.offer===unused.offer&&
-       grant.until===unused.until&&Number.isSafeInteger(unused.at)&&
-       unused.at<=now&&now-unused.at<300000&&same(points(grant),unused.points))continue;
-    for(const id of points(grant))used.add(id);
-  }
-  return used;
-}
-async function currentReservations(){
-  const {lockGrants,lastSwapCheck}=await session().get(["lockGrants","lastSwapCheck"]);
-  return reservedInputs(lockGrants,lastSwapCheck);
-}
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const unit=10000000000n;
 let prepared;

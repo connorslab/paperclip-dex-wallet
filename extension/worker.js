@@ -9,15 +9,16 @@ function forgetWalletView(){
 chrome.runtime.onStartup.addListener(forgetWalletView);
 function refreshBadge(){
   return navigator.locks.request("paperclip-toolbar",async()=>{
-    const {pending,swapIndicator}=await chrome.storage.session.get(["pending","swapIndicator"]);
+    const {pending,swapIndicator,swapUnlock}=await chrome.storage.session.get(["pending","swapIndicator","swapUnlock"]);
+    const resume=!swapUnlock&&!swapIndicator&&(await chrome.storage.local.get("swapAttention")).swapAttention;
     const review=pending?.expires>Date.now(),active=swapIndicator?.active||0;
     const {attention,checking,incomplete}=swapIndicator||{};
     const label=active+" active swap"+(active===1?"":"s");
-    const status=incomplete?"Couldn’t check all swaps":attention?(active?"Another swap needs review":"Swap needs review"):
+    const status=resume?"Unlock to recheck swaps":incomplete?"Couldn’t check all swaps":attention?(active?"Another swap needs review":"Swap needs review"):
       review?"Request ready for review":active?label:checking?"Expired bid balance check pending":"";
     await chrome.action.setTitle({title:"Paperclip DEX Wallet"+(status?" · "+status:"")});
-    await chrome.action.setBadgeBackgroundColor({color:attention?"#A3420C":review?"#2254AB":"#00775B"});
-    await chrome.action.setBadgeText({text:attention?"!":review?"1":active?String(Math.min(active,999)):""});
+    await chrome.action.setBadgeBackgroundColor({color:attention||resume?"#A3420C":review?"#2254AB":"#00775B"});
+    await chrome.action.setBadgeText({text:attention||resume?"!":review?"1":active?String(Math.min(active,999)):""});
   });
 }
 chrome.runtime.onStartup.addListener(refreshBadge);
@@ -37,7 +38,8 @@ chrome.runtime.onConnect.addListener(port=>{
 chrome.storage.onChanged.addListener((changes,area)=>{
   if(area==="local"&&Object.keys(changes).some(k=>/^sent-(BTC|XBT|LTC)-/.test(k)))
     navigator.locks.request("paperclip-portfolio",()=>chrome.storage.session.remove("walletPortfolio")).catch(()=>{});
-  if(area==="session"&&(changes.pending||changes.swapIndicator))refreshBadge().catch(()=>{});
+  if(area==="session"&&(changes.pending||changes.swapIndicator||changes.swapUnlock)||
+     area==="local"&&changes.swapAttention)refreshBadge().catch(()=>{});
 });
 chrome.windows.onRemoved.addListener(async id=>{
   if(claim?.windowId===id){

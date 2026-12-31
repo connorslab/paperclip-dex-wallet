@@ -1,4 +1,5 @@
 import {refundWarning,refundPrivacy} from "./refund-warning.mjs";
+import {checkMessage} from "./watch-health.mjs";
 import {sessionRaw,unlocked} from "./vault.mjs";
 import {canPoll,refundDue,pollSwap,withSwapLock,peerStages,settlementStages} from "./operator-poll.mjs";
 import {feePreview} from "./operator-fees.mjs";
@@ -378,11 +379,10 @@ export function panel(slot,account,record,visible,{el,button},directView){
           const {lastSwapCheck}=await chrome.storage.session.get("lastSwapCheck");
           if(!live())return;
           const result=lastSwapCheck?.activity?.[row.autoId??row.pausedGrant?.id];
-          const stamp=result?"Last check "+new Date(result.at).toLocaleTimeString():"Monitoring in background";
+          const stamp=checkMessage(result);
           if(changed(latest,row)||automation(latest)!==automation(row))
             return detail(latest,returnToList,stamp);
-          note.textContent=stamp+(!result?"":Date.now()-result.at>120000?
-            " · Check background connection":result.verified?"":" · Waiting for verification");
+          note.textContent=stamp;
           return;
         }
         // The resume preview already rechecks this lock. Keep the swap mutex
